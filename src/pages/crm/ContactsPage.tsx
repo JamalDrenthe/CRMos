@@ -11,7 +11,7 @@ import { TwilioDialerModal } from '@/components/telephony/TwilioDialerModal';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
-import { filterRecordsForUser, isCoreEcosystemCompany } from '@/lib/companyAccess';
+import { filterRecordsForUser, isCoreEcosystemCompany, isSuperAdminUser } from '@/lib/companyAccess';
 import {
   smartSearchContacts,
   isReferredByJamal,
@@ -83,10 +83,7 @@ export function ContactsPage() {
   const { user, organization, adminCompanyFilter } = useAuthStore();
   const { addAuditLog } = useEnhancedStore();
 
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);

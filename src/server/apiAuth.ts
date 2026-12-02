@@ -20,17 +20,16 @@ export interface ApiKeyMeta {
   via: 'api_key' | 'firebase_auth';
 }
 
-/** SHA-256 hex digest; werkt op Cloudflare Workers én Node 18+. */
+/** SHA-256 hex digest via standaard Web Crypto API (werkt op Cloudflare Workers én Node 18+). */
 export async function sha256Hex(input: string): Promise<string> {
-  const subtle = (globalThis as any).crypto?.subtle;
-  if (subtle) {
-    const buf = await subtle.digest('SHA-256', new TextEncoder().encode(input));
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('Web Crypto API (crypto.subtle) is niet beschikbaar in deze runtime.');
   }
-  const { createHash } = await import('node:crypto');
-  return createHash('sha256').update(input).digest('hex');
+  const buf = await subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 const KEYS_CACHE_TTL_MS = 60_000;

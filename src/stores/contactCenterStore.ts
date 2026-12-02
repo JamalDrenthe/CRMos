@@ -9,6 +9,7 @@ import {
 } from '@/services/firestoreService';
 import { useAuthStore } from '@/stores/authStore';
 import { isFirebaseConfigured } from '@/lib/firebase';
+import { getWriteOrgId } from '@/lib/companyAccess';
 
 if (typeof window !== 'undefined') {
   window.localStorage.removeItem('crmos-contactcenter-storage');
@@ -110,12 +111,13 @@ export const useContactCenterStore = create<ContactCenterState>()(
       },
 
       addCall: (callData) => {
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId((callData as { org_id?: string }).org_id, authState.user, authState.organization);
         const newCall: Call = {
           ...callData,
           id: generateId(),
         };
         set((state) => ({ calls: [newCall, ...state.calls] }));
-        const orgId = useAuthStore.getState().organization?.id || 'default_org';
         saveCallToFirestore(newCall, orgId);
         return newCall;
       },
@@ -125,7 +127,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
           const updatedCalls = state.calls.map((c) => (c.id === id ? { ...c, ...updates } : c));
           const updated = updatedCalls.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
             saveCallToFirestore(updated, orgId);
           }
           return { calls: updatedCalls };
@@ -149,7 +152,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
           );
           const updated = updatedCalls.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
             saveCallToFirestore(updated, orgId);
           }
           return { calls: updatedCalls, activeCall: null };
@@ -157,6 +161,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
       },
 
       addCampaign: (campaignData) => {
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId((campaignData as { org_id?: string }).org_id, authState.user, authState.organization);
         const newCampaign: Campaign = {
           ...campaignData,
           id: generateId(),
@@ -164,7 +170,6 @@ export const useContactCenterStore = create<ContactCenterState>()(
           updated_at: new Date().toISOString(),
         };
         set((state) => ({ campaigns: [...state.campaigns, newCampaign] }));
-        const orgId = useAuthStore.getState().organization?.id || 'default_org';
         saveCampaignToFirestore(newCampaign, orgId);
         return newCampaign;
       },
@@ -176,7 +181,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
           );
           const updated = updatedCampaigns.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
             saveCampaignToFirestore(updated, orgId);
           }
           return { campaigns: updatedCampaigns };
@@ -196,7 +202,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
           );
           const updated = updatedCampaigns.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
             saveCampaignToFirestore(updated, orgId);
           }
           return { campaigns: updatedCampaigns };
@@ -210,7 +217,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
           );
           const updated = updatedCampaigns.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
             saveCampaignToFirestore(updated, orgId);
           }
           return { campaigns: updatedCampaigns };
@@ -224,7 +232,8 @@ export const useContactCenterStore = create<ContactCenterState>()(
           );
           const updated = updatedCampaigns.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
             saveCampaignToFirestore(updated, orgId);
           }
           return { campaigns: updatedCampaigns };

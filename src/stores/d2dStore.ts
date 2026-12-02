@@ -359,6 +359,7 @@ interface D2DState {
   autoSyncKadasterTerritory: (territory: Territory) => Promise<{ success: boolean; count: number; alreadyPopulated: boolean }>;
 
   // Firestore Sync
+  clearLocalStore: () => void;
   syncWithFirestore: (orgId: string) => () => void;
 }
 
@@ -560,17 +561,25 @@ export const useD2DStore = create<D2DState>()(
         }
       },
 
-      autoSyncKadasterTerritory: async (_territory) => {
+      autoSyncKadasterTerritory: async () => {
         return { success: true, count: 0, alreadyPopulated: true };
       },
 
+      clearLocalStore: () =>
+        set({
+          pins: [],
+          selectedPin: null,
+          activeTerritoryId: null,
+          statusFilter: 'all',
+          searchQuery: '',
+          isImporting: false,
+        }),
+
       syncWithFirestore: (orgId) => {
         return subscribeToD2DPins(orgId, (pins) => {
-          if (pins.length > 0) {
-            set({
-              pins: pins.filter((p) => p.is_commercial || p.current_status !== 'unvisited'),
-            });
-          }
+          set({
+            pins: (pins || []).filter((p) => p.is_commercial || p.current_status !== 'unvisited'),
+          });
         });
       },
     }),

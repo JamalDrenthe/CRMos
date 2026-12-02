@@ -8,6 +8,7 @@ import {
 } from '@/services/firestoreService';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/authStore';
+import { getWriteOrgId } from '@/lib/companyAccess';
 
 const generateId = () => Math.random().toString(36).substring(2, 11);
 
@@ -84,6 +85,7 @@ interface QuotesState {
 
   setQuotes: (quotes: Quote[]) => void;
   selectQuote: (quote: Quote | null) => void;
+  clearLocalStore: () => void;
   addQuote: (quoteData: Omit<Quote, 'id' | 'created_at' | 'updated_at'>) => Quote;
   updateQuote: (id: string, updates: Partial<Quote>) => void;
   deleteQuote: (id: string) => void;
@@ -93,18 +95,26 @@ interface QuotesState {
 export const useQuotesStore = create<QuotesState>()(
   persist(
     (set) => ({
-      quotes: sampleQuotes,
+      quotes: isFirebaseConfigured() ? [] : sampleQuotes,
       selectedQuote: null,
       isFirestoreSynced: false,
       syncStatus: 'idle',
 
       setQuotes: (quotes) => set({ quotes }),
       selectQuote: (quote) => set({ selectedQuote: quote }),
+      clearLocalStore: () =>
+        set({
+          quotes: [],
+          selectedQuote: null,
+          isFirestoreSynced: false,
+          syncStatus: 'idle',
+        }),
 
       addQuote: (quoteData) => {
-        const authUser = useAuthStore.getState().user;
-        const orgId = authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
-        const userCompanyName = authUser?.company_name || '';
+        const authState = useAuthStore.getState();
+        const authUser = authState.user;
+        const orgId = getWriteOrgId(quoteData.org_id, authUser, authState.organization);
+        const userCompanyName = quoteData.company_name || authUser?.company_name || '';
 
         const newQuote: Quote = {
           org_id: orgId,
@@ -121,15 +131,14 @@ export const useQuotesStore = create<QuotesState>()(
       },
 
       updateQuote: (id, updates) => {
-        const authUser = useAuthStore.getState().user;
-        const orgId = authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
-
         set((state) => {
           const updatedQuotes = state.quotes.map((q) =>
             q.id === id ? { ...q, ...updates, updated_at: new Date().toISOString() } : q
           );
           const updated = updatedQuotes.find((q) => q.id === id);
           if (updated) {
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveQuoteToFirestore(updated, orgId);
           }
           return { quotes: updatedQuotes };
@@ -149,18 +158,14 @@ export const useQuotesStore = create<QuotesState>()(
           return () => {};
         }
 
-        set({ syncStatus: 'syncing' });
+        set({ syncStatus: 'syncing', isFirestoreSynced: false });
 
         return subscribeToQuotes(orgId, (firestoreQuotes) => {
-          if (firestoreQuotes && firestoreQuotes.length > 0) {
-            set({
-              quotes: firestoreQuotes,
-              syncStatus: 'synced',
-              isFirestoreSynced: true,
-            });
-          } else {
-            set({ syncStatus: 'synced', isFirestoreSynced: true });
-          }
+          set({
+            quotes: firestoreQuotes || [],
+            syncStatus: 'synced',
+            isFirestoreSynced: true,
+          });
         });
       },
     }),

@@ -12,6 +12,7 @@ import {
   isCoreEcosystemCompany,
   formatCompanyTag,
   CORE_PARTNER_OPTIONS,
+  isSuperAdminUser,
 } from '@/lib/companyAccess';
 import type { Company, Contact } from '@/types';
 import {
@@ -73,10 +74,7 @@ export function CompaniesPage() {
     ensureEcosystemCompaniesInCRM();
   }, [ensureEcosystemCompaniesInCRM]);
 
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);

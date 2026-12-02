@@ -335,6 +335,63 @@ export const DEFAULT_ECOSYSTEM_COMPANIES: Omit<Company, 'created_at' | 'updated_
   },
 ];
 
+export const SUPER_ADMIN_EMAILS = new Set([
+  'info@jamaldrenthe.com',
+  'info@crmos.one',
+]);
+
+/**
+ * Centrale Super Admin check (consistent met Firestore rules & API auth).
+ */
+export function isSuperAdminUser(
+  user?: Pick<User, 'email' | 'is_super_admin' | 'role'> | null
+): boolean {
+  if (!user) return false;
+  const emailLower = user.email?.trim().toLowerCase() || '';
+  return (
+    SUPER_ADMIN_EMAILS.has(emailLower) ||
+    user.is_super_admin === true ||
+    user.role === 'admin'
+  );
+}
+
+/**
+ * Bepaalt of een gebruiker lees/schrijfrechten heeft op de gedeelde core-pool (`default_org`).
+ */
+export function canAccessDefaultCoreOrg(user?: User | null): boolean {
+  if (!user) return false;
+  return isSuperAdminUser(user) || user.org_id === 'default_org';
+}
+
+/**
+ * Geeft de effectieve Firestore subscription-scope terug ('all' voor super-admins, anders eigen org_id).
+ */
+export function getEffectiveOrgId(
+  user?: Pick<User, 'email' | 'is_super_admin' | 'role' | 'org_id'> | null,
+  organization?: { id?: string } | null
+): string {
+  if (isSuperAdminUser(user)) return 'all';
+  return user?.org_id || organization?.id || 'default_org';
+}
+
+/**
+ * Geeft altijd een concreet org_id terug om naar Firestore te schrijven (nooit 'all' of '*').
+ * Behoudt het bestaande recordOrgId zodat een super-admin geen klantrecords naar default_org verplaatst.
+ */
+export function getWriteOrgId(
+  recordOrgId?: string | null,
+  user?: Pick<User, 'org_id'> | null,
+  organization?: { id?: string } | null
+): string {
+  const candidates = [recordOrgId, user?.org_id, organization?.id, 'default_org'];
+  for (const candidate of candidates) {
+    if (candidate && candidate !== 'all' && candidate !== '*') {
+      return candidate;
+    }
+  }
+  return 'default_org';
+}
+
 /**
  * Multi-company visibility check:
  * - Admin: sees ALL data from ALL companies.
@@ -356,13 +413,7 @@ export function canUserAccessRecord(
   if (!user) return false;
 
   // 1. Super Admin or Platform Admin sees ALL data across all companies
-  const isSuperAdmin =
-    user.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user.email?.toLowerCase() === 'info@crmos.one' ||
-    user.is_super_admin === true ||
-    user.role === 'admin';
-
-  if (isSuperAdmin) {
+  if (isSuperAdminUser(user)) {
     return true;
   }
 
@@ -426,11 +477,7 @@ export function filterRecordsForUser<
 >(user: User | null, records: T[], adminCompanyFilter?: string | null): T[] {
   if (!user) return [];
 
-  const isSuperAdmin =
-    user.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user.email?.toLowerCase() === 'info@crmos.one' ||
-    user.is_super_admin === true ||
-    user.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   // If Admin chose a specific company to view from the switcher
   if (isSuperAdmin && adminCompanyFilter && adminCompanyFilter !== 'all') {

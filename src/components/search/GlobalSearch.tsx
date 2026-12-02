@@ -16,7 +16,8 @@ import {
 } from 'lucide-react';
 import { useCRMStore } from '@/stores/crmStore';
 import { useRecruitmentStore } from '@/stores/recruitmentStore';
-import { formatCompanyTag } from '@/lib/companyAccess';
+import { useAuthStore } from '@/stores/authStore';
+import { filterRecordsForUser, formatCompanyTag } from '@/lib/companyAccess';
 import {
   smartSearchContacts,
   smartSearchCompanies,
@@ -44,19 +45,36 @@ type SearchResult = {
 export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const { contacts, companies, deals } = useCRMStore();
-  const { jobs, candidates } = useRecruitmentStore();
+  const { user, adminCompanyFilter } = useAuthStore();
+  const { contacts: rawContacts, companies: rawCompanies, deals: rawDeals } = useCRMStore();
+  const { jobs: rawJobs, candidates: rawCandidates } = useRecruitmentStore();
 
-  // Handle keyboard shortcut
+  const contacts = useMemo(
+    () => filterRecordsForUser(user, rawContacts, adminCompanyFilter),
+    [user, rawContacts, adminCompanyFilter]
+  );
+  const companies = useMemo(
+    () => filterRecordsForUser(user, rawCompanies, adminCompanyFilter),
+    [user, rawCompanies, adminCompanyFilter]
+  );
+  const deals = useMemo(
+    () => filterRecordsForUser(user, rawDeals, adminCompanyFilter),
+    [user, rawDeals, adminCompanyFilter]
+  );
+  const jobs = useMemo(
+    () => filterRecordsForUser(user, rawJobs, adminCompanyFilter),
+    [user, rawJobs, adminCompanyFilter]
+  );
+  const candidates = useMemo(
+    () => filterRecordsForUser(user, rawCandidates, adminCompanyFilter),
+    [user, rawCandidates, adminCompanyFilter]
+  );
+
+  // Handle Escape shortcut (Cmd+K / Ctrl+K toggle is managed centrally in App.tsx)
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) {
-          onClose();
-        }
-      }
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         onClose();
       }
     };

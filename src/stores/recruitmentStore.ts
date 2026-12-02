@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from '@/stores/authStore';
 import { useCRMStore } from '@/stores/crmStore';
 import { isFirebaseConfigured } from '@/lib/firebase';
+import { canAccessDefaultCoreOrg, getWriteOrgId } from '@/lib/companyAccess';
 import {
   ensureCandidateVvcTag,
   ensureAllCandidatesHaveVvcTags,
@@ -152,10 +153,16 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           set({ candidates: updatedCandidates });
 
           if (changedCount > 0 && isFirebaseConfigured()) {
+            const authState = useAuthStore.getState();
             updatedCandidates.forEach((candidate) => {
               const original = rawCandidates.find((c) => c.id === candidate.id);
               if (original !== candidate) {
-                saveCandidateToFirestore(candidate, orgId);
+                const writeOrgId = getWriteOrgId(
+                  candidate.org_id || (orgId !== 'all' ? orgId : undefined),
+                  authState.user,
+                  authState.organization
+                );
+                saveCandidateToFirestore(candidate, writeOrgId);
               }
             });
           }
@@ -173,6 +180,8 @@ export const useRecruitmentStore = create<RecruitmentState>()(
       },
 
       addCandidate: (candidateData) => {
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(candidateData.org_id, authState.user, authState.organization);
         const existingTags = new Set(
           get()
             .candidates.map((c) => getVvcTag(c)?.toLowerCase())
@@ -180,6 +189,8 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         );
 
         const baseCandidate: Candidate = {
+          org_id: orgId,
+          company_name: authState.user?.company_name || '',
           ...candidateData,
           id: generateId(),
           created_at: new Date().toISOString(),
@@ -188,7 +199,6 @@ export const useRecruitmentStore = create<RecruitmentState>()(
 
         const newCandidate = ensureCandidateVvcTag(baseCandidate, existingTags);
         set((state) => ({ candidates: [newCandidate, ...state.candidates] }));
-        const orgId = useAuthStore.getState().organization?.id || 'default_org';
         saveCandidateToFirestore(newCandidate, orgId);
 
         // Sla de kandidaat-aanmelding direct op als Contact in het CRM met dezelfde VVC tag standaard bij het contact
@@ -204,14 +214,15 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           );
           const updated = updatedCandidates.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveCandidateToFirestore(updated, orgId);
             syncCandidateAsCrmContact(updated);
             if (updates.status) {
               const isPlaced = updates.status === 'hired' || (updates.status as string) === 'placed';
               crmosApi.dispatchWebhook(
                 isPlaced ? 'candidate.placed' : 'candidate.status_changed',
-                updated as unknown as Record<string, any>
+                updated as unknown as Record<string, unknown>
               );
             }
           }
@@ -234,12 +245,13 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           );
           const updated = updatedCandidates.find((c) => c.id === candidateId);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveCandidateToFirestore(updated, orgId);
             const isPlaced = newStatus === 'hired' || (newStatus as string) === 'placed';
             crmosApi.dispatchWebhook(
               isPlaced ? 'candidate.placed' : 'candidate.status_changed',
-              updated as unknown as Record<string, any>
+              updated as unknown as Record<string, unknown>
             );
           }
           return { candidates: updatedCandidates };
@@ -247,7 +259,11 @@ export const useRecruitmentStore = create<RecruitmentState>()(
       },
 
       addJob: (jobData) => {
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(jobData.org_id, authState.user, authState.organization);
         const newJob: Job = {
+          org_id: orgId,
+          company_name: authState.user?.company_name || '',
           ...jobData,
           id: generateId(),
           candidates_count: 0,
@@ -255,7 +271,6 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           updated_at: new Date().toISOString(),
         };
         set((state) => ({ jobs: [...state.jobs, newJob] }));
-        const orgId = useAuthStore.getState().organization?.id || 'default_org';
         saveJobToFirestore(newJob, orgId);
         return newJob;
       },
@@ -267,7 +282,8 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           );
           const updated = updatedJobs.find((j) => j.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveJobToFirestore(updated, orgId);
           }
           return { jobs: updatedJobs };
@@ -289,7 +305,8 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           );
           const updated = updatedJobs.find((j) => j.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveJobToFirestore(updated, orgId);
           }
           return { jobs: updatedJobs };
@@ -303,7 +320,8 @@ export const useRecruitmentStore = create<RecruitmentState>()(
           );
           const updated = updatedJobs.find((j) => j.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveJobToFirestore(updated, orgId);
           }
           return { jobs: updatedJobs };
@@ -356,12 +374,13 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         const { candidates } = get();
         const { updatedCandidates, changedCount } = ensureAllCandidatesHaveVvcTags(candidates);
         if (changedCount > 0) {
-          const orgId = useAuthStore.getState().organization?.id || 'default_org';
+          const authState = useAuthStore.getState();
           set({ candidates: updatedCandidates });
-          if (isFirebaseConfigured()) {
+          if (isFirebaseConfigured() && authState.isAuthenticated) {
             updatedCandidates.forEach((candidate) => {
               const old = candidates.find((c) => c.id === candidate.id);
               if (old !== candidate) {
+                const orgId = getWriteOrgId(candidate.org_id, authState.user, authState.organization);
                 saveCandidateToFirestore(candidate, orgId);
               }
             });
@@ -371,6 +390,10 @@ export const useRecruitmentStore = create<RecruitmentState>()(
       },
 
       ensureNoCureNoPayJobs: () => {
+        const authState = useAuthStore.getState();
+        if (isFirebaseConfigured() && (!authState.isAuthenticated || !canAccessDefaultCoreOrg(authState.user))) {
+          return;
+        }
         const currentJobs = get().jobs;
         const missingJobs: Job[] = [];
         const now = new Date().toISOString();
@@ -406,9 +429,11 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         if (missingJobs.length > 0) {
           const updated = [...currentJobs, ...missingJobs];
           set({ jobs: updated });
-          missingJobs.forEach((job) => {
-            saveJobToFirestore(job, 'default_org');
-          });
+          if (isFirebaseConfigured() && authState.isAuthenticated && canAccessDefaultCoreOrg(authState.user)) {
+            missingJobs.forEach((job) => {
+              saveJobToFirestore(job, 'default_org');
+            });
+          }
         }
       },
 

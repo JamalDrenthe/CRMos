@@ -8,7 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Contact360View } from '@/components/360-view/Contact360View';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
-import { filterRecordsForUser, isCoreEcosystemCompany } from '@/lib/companyAccess';
+import { filterRecordsForUser, isCoreEcosystemCompany, isSuperAdminUser } from '@/lib/companyAccess';
 import {
   DndContext,
   DragOverlay,
@@ -242,10 +242,7 @@ export function DealsPage() {
   const { pipelines, deals, companies, contacts, moveDeal, addDeal, updateDeal, deleteDeal } = useCRMStore();
   const { user, organization, adminCompanyFilter } = useAuthStore();
 
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);

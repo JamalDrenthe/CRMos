@@ -59,15 +59,15 @@ export function RegisterPage() {
     setError('');
     try {
       const { user: registeredUser } = await loginWithGoogleAction();
-      const nameParts = (registeredUser.name || '').trim().split(/\s+/);
-      const firstName = nameParts[0] || registeredUser.name || 'Gebruiker';
-      const lastName = nameParts.slice(1).join(' ') || '';
       const userVvcTag =
         registeredUser.vvc_tag ||
         `vvc-usr-${registeredUser.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10)}`;
 
-      if (registeredUser.email) {
-        const createdContact = useCRMStore.getState().addContact({
+      if (!hasFirebase && registeredUser.email) {
+        const nameParts = (registeredUser.name || '').trim().split(/\s+/);
+        const firstName = nameParts[0] || registeredUser.name || 'Gebruiker';
+        const lastName = nameParts.slice(1).join(' ') || '';
+        useCRMStore.getState().addContact({
           id: `contact_usr_${registeredUser.id}`,
           first_name: firstName,
           last_name: lastName,
@@ -80,8 +80,10 @@ export function RegisterPage() {
           tags: [userVvcTag, 'Aanmelding', 'CRMos Profiel'],
           custom_fields: { user_id: registeredUser.id, vvc_tag: userVvcTag },
         });
+      }
+      if (registeredUser.email) {
         toast.success(
-          `Welkom! Je bent direct opgeslagen als CRM Contact met VVC Tag: ${createdContact.vvc_tag || userVvcTag}`
+          `Welkom! Je bent direct opgeslagen als CRM Contact met VVC Tag: ${userVvcTag}`
         );
       }
       navigate('/dashboard');
@@ -130,29 +132,32 @@ export function RegisterPage() {
 
     try {
       const { user: registeredUser } = await registerWithEmailAction(name, email, password, companyName.trim(), role);
-      const nameParts = name.trim().split(/\s+/);
-      const firstName = nameParts[0] || name.trim();
-      const lastName = nameParts.slice(1).join(' ') || '';
       const userVvcTag =
         registeredUser.vvc_tag ||
         `vvc-usr-${registeredUser.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10)}`;
 
-      const createdContact = useCRMStore.getState().addContact({
-        id: `contact_usr_${registeredUser.id}`,
-        first_name: firstName,
-        last_name: lastName,
-        email: email.trim(),
-        company: companyName.trim(),
-        title: role,
-        status: isEcosystemPartner ? 'partner' : 'customer',
-        source: 'CRMos Account Aanmelding',
-        vvc_tag: userVvcTag,
-        tags: [userVvcTag, 'Aanmelding', 'CRMos Profiel'],
-        custom_fields: { user_id: registeredUser.id, vvc_tag: userVvcTag },
-      });
+      // In live Firebase-modus maakt syncFirebaseUserWithFirestore het profielcontact al direct aan in Firestore.
+      if (!hasFirebase) {
+        const nameParts = name.trim().split(/\s+/);
+        const firstName = nameParts[0] || name.trim();
+        const lastName = nameParts.slice(1).join(' ') || '';
+        useCRMStore.getState().addContact({
+          id: `contact_usr_${registeredUser.id}`,
+          first_name: firstName,
+          last_name: lastName,
+          email: email.trim(),
+          company: companyName.trim(),
+          title: registeredUser.role,
+          status: isEcosystemPartner ? 'partner' : 'customer',
+          source: 'CRMos Account Aanmelding',
+          vvc_tag: userVvcTag,
+          tags: [userVvcTag, 'Aanmelding', 'CRMos Profiel'],
+          custom_fields: { user_id: registeredUser.id, vvc_tag: userVvcTag },
+        });
+      }
 
       toast.success(
-        `Welkom bij CRMos! Je profiel en CRM Contact zijn aangemaakt met VVC Tag: ${createdContact.vvc_tag || userVvcTag}`
+        `Welkom bij CRMos! Je profiel en CRM Contact zijn aangemaakt met VVC Tag: ${userVvcTag}`
       );
       navigate('/dashboard');
     } catch (error: unknown) {
@@ -435,13 +440,22 @@ export function RegisterPage() {
                   id="role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as User['role'])}
-                  className="flex h-10 w-full rounded-xl border border-border/70 bg-background/60 px-3 py-1.5 text-xs sm:text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={hasFirebase}
+                  className="flex h-10 w-full rounded-xl border border-border/70 bg-background/60 px-3 py-1.5 text-xs sm:text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  <option value="admin">Directie / Bedrijfsbeheerder (Company Admin)</option>
-                  <option value="manager">Sales / Recruitment Manager</option>
-                  <option value="recruiter">ATS Recruiter / Talent Consultant</option>
-                  <option value="agent">Contact Center Agent / Buitendienst Sales</option>
+                  <option value="agent">Teamlid / Agent (Standaard bij zelfregistratie)</option>
+                  {!hasFirebase && (
+                    <>
+                      <option value="recruiter">ATS Recruiter / Talent Consultant</option>
+                      <option value="manager">Sales / Recruitment Manager</option>
+                    </>
+                  )}
                 </select>
+                {hasFirebase && (
+                  <p className="text-[10px] text-muted-foreground">
+                    Nieuwe accounts starten veilig als standaard teamlid; uitgebreide beheerders- of managerrechten worden door een CRMos-admin toegekend.
+                  </p>
+                )}
               </div>
 
               {/* Automatic VVC Tag Assignment Indicator */}

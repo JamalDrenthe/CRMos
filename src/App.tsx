@@ -62,7 +62,13 @@ import { useD2DStore } from '@/stores/d2dStore';
 import { useQuotesStore } from '@/stores/quotesStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useThemeStore } from '@/stores/themeStore';
-import { formatCompanyTag } from '@/lib/companyAccess';
+import {
+  canAccessDefaultCoreOrg,
+  formatCompanyTag,
+  getEffectiveOrgId,
+  isSuperAdminUser,
+} from '@/lib/companyAccess';
+import { isFirebaseConfigured } from '@/lib/firebase';
 import { cn } from '@/lib/utils';
 
 function Layout({ children }: { children: React.ReactNode }) {
@@ -235,11 +241,23 @@ function App() {
   } = useEnhancedStore();
   const { theme } = useThemeStore();
 
-  // Zorg dat alle 13 ecosysteem-bedrijven én alle referral-teams + 7 kernteamleiders altijd in het CRM staan
+  const isSuperAdmin = isSuperAdminUser(user);
+  const canAccessCorePool = canAccessDefaultCoreOrg(user);
+
+  // Zorg dat alle 13 ecosysteem-bedrijven én referral-teams alleen worden ge-seed voor bevoegde core/admin sessies
   useEffect(() => {
+    if (isFirebaseConfigured() && (!isAuthenticated || !canAccessCorePool || !isFirestoreSynced)) {
+      return;
+    }
     ensureEcosystemCompaniesInCRM();
     ensureTeamsAndCoreReferralsInCRM();
-  }, [ensureEcosystemCompaniesInCRM, ensureTeamsAndCoreReferralsInCRM]);
+  }, [
+    isAuthenticated,
+    canAccessCorePool,
+    isFirestoreSynced,
+    ensureEcosystemCompaniesInCRM,
+    ensureTeamsAndCoreReferralsInCRM,
+  ]);
 
   // Sync theme class on document element
   useEffect(() => {
@@ -274,15 +292,15 @@ function App() {
     const defaultCompanyTag = formatCompanyTag(user.company_name || organization?.name || 'CRMos');
     const currentUserCompanyTags = Array.isArray(user.company_tags) ? user.company_tags : [];
 
-    if (!user.vvc_tag || !currentUserCompanyTags.includes(defaultCompanyTag)) {
+    if (!user.vvc_tag || (defaultCompanyTag && !currentUserCompanyTags.includes(defaultCompanyTag))) {
       updateUser({
         vvc_tag: effectiveVvcTag,
-        company_tags: Array.from(new Set([defaultCompanyTag, ...currentUserCompanyTags])),
+        company_tags: Array.from(new Set([defaultCompanyTag, ...currentUserCompanyTags].filter(Boolean))),
       });
     }
 
-    // Wacht tot initiële Firestore sync gereed is voordat we controleren of het contact al bestaat
-    if (!isFirestoreSynced && contacts.length === 0) return;
+    // Wacht in Firebase-modus altijd tot initiële Firestore snapshot binnen is om dubbele/race writes te voorkomen
+    if (isFirebaseConfigured() && !isFirestoreSynced) return;
 
     const contactId = `contact_usr_${user.id}`;
     const existingContact = contacts.find(
@@ -292,7 +310,7 @@ function App() {
         (c.vvc_tag && c.vvc_tag.toLowerCase() === effectiveVvcTag.toLowerCase())
     );
 
-    const effectiveCompanyTags = Array.from(new Set([defaultCompanyTag, ...currentUserCompanyTags]));
+    const effectiveCompanyTags = Array.from(new Set([defaultCompanyTag, ...currentUserCompanyTags].filter(Boolean)));
 
     if (!existingContact) {
       const nameParts = (user.name || '').trim().split(/\s+/);
@@ -304,7 +322,7 @@ function App() {
         last_name: lastName,
         email: user.email,
         company: user.company_name || organization?.name || 'CRMos',
-        title: user.role || 'admin',
+        title: user.role || 'agent',
         status: 'partner',
         source: 'CRMos Account Aanmelding',
         vvc_tag: effectiveVvcTag,
@@ -333,15 +351,10 @@ function App() {
     }
   }, [isAuthenticated, user, isFirestoreSynced, contacts, organization, updateUser, addContact, updateContact]);
 
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
-
   // Admin has master view to see all data, other organizations are strictly isolated
-  const effectiveOrgId = isSuperAdmin ? 'all' : (organization?.id || user?.org_id || 'default_org');
+  const effectiveOrgId = getEffectiveOrgId(user, organization);
 
-  // Sync CRM, Recruitment, Contact Center, D2D, Quotes, Workflows, Territories & Audit Logs with Firestore
+  // Sync CRM, Recruitment, Contact Center, D2D, Quotes, Workflows, Territories & (admin-only) Audit Logs with Firestore
   useEffect(() => {
     if (!isAuthenticated) return;
 
@@ -352,7 +365,8 @@ function App() {
     const unsubQuotes = syncQuotes(effectiveOrgId);
     const unsubWorkflows = syncWorkflows(effectiveOrgId);
     const unsubTerritories = syncTerritories(effectiveOrgId);
-    const unsubAuditLogs = syncAuditLogs(effectiveOrgId);
+    // Audit logs zijn in firestore.rules beperkt tot isPrivileged() (super-admins)
+    const unsubAuditLogs = isSuperAdmin ? syncAuditLogs(effectiveOrgId) : () => {};
 
     return () => {
       if (typeof unsubCRM === 'function') unsubCRM();
@@ -365,16 +379,17 @@ function App() {
       if (typeof unsubAuditLogs === 'function') unsubAuditLogs();
     };
   }, [
-    effectiveOrgId, 
-    isAuthenticated, 
-    syncWithFirestore, 
-    syncRecruitment, 
-    syncContactCenter, 
-    syncD2D, 
-    syncQuotes, 
-    syncWorkflows, 
-    syncTerritories, 
-    syncAuditLogs
+    effectiveOrgId,
+    isAuthenticated,
+    isSuperAdmin,
+    syncWithFirestore,
+    syncRecruitment,
+    syncContactCenter,
+    syncD2D,
+    syncQuotes,
+    syncWorkflows,
+    syncTerritories,
+    syncAuditLogs,
   ]);
 
   return (

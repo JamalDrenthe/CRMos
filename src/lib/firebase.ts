@@ -22,6 +22,12 @@ import {
   serverTimestamp 
 } from 'firebase/firestore';
 import type { User, Organization } from '@/types';
+import {
+  CORE_PARTNER_OPTIONS,
+  formatCompanyTag,
+  isCoreEcosystemCompany,
+  SUPER_ADMIN_EMAILS,
+} from '@/lib/companyAccess';
 
 // Environment configuration for Firebase
 const firebaseConfig = {
@@ -66,6 +72,7 @@ function createFirestoreInstance() {
   }
   try {
     return initializeFirestore(app, {
+      ignoreUndefinedProperties: true,
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
@@ -187,52 +194,49 @@ export async function syncFirebaseUserWithFirestore(
   void requestedRole;
   const userRef = doc(db, 'users', fbUser.uid);
   let existingUserData: Record<string, unknown> = {};
+  let userDocExists = false;
   const tokenResult = await fbUser.getIdTokenResult();
   const trustedClaims = tokenResult.claims;
 
   try {
     const userSnap = await getDoc(userRef);
     if (userSnap.exists()) {
+      userDocExists = true;
       existingUserData = userSnap.data() || {};
     }
   } catch (error) {
     console.warn('Kon bestaand gebruikersprofiel niet controleren in Firestore:', error);
   }
 
-  // Determine effective company name
-  const effectiveCompanyName =
-    companyName ||
-    (existingUserData.company_name as string) ||
-    'CRMos Bedrijf';
-
-  const isCoreEcosystem = [
-    'crmos',
-    'crmos.one',
-    'vvc',
-    'verdienende vrienden club',
-    'quantum initium',
-    'logs rent',
-    'djobba',
-    'trusting work',
-  ].some((c) => {
-    const norm = effectiveCompanyName.trim().toLowerCase();
-    return norm === c || norm.includes(c) || c.includes(norm);
-  });
-
   // Profile fields are client-readable, not an authority. Elevated access comes
   // only from Firebase custom claims or the explicitly trusted owner accounts.
+  const emailLower = fbUser.email?.trim().toLowerCase() || '';
   const isSuperAdmin =
-    (fbUser.emailVerified &&
-      (fbUser.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-        fbUser.email?.toLowerCase() === 'info@crmos.one')) ||
+    (fbUser.emailVerified && SUPER_ADMIN_EMAILS.has(emailLower)) ||
     trustedClaims.is_super_admin === true ||
     trustedClaims.admin === true;
+
+  // Determine effective company name (preserve existing for non-admin returning users)
+  const existingCompanyName =
+    typeof existingUserData.company_name === 'string' && existingUserData.company_name.trim()
+      ? existingUserData.company_name.trim()
+      : '';
+  const effectiveCompanyName =
+    (userDocExists && !isSuperAdmin ? existingCompanyName : '') ||
+    companyName?.trim() ||
+    existingCompanyName ||
+    'CRMos Bedrijf';
+
+  const isCoreEcosystem = isCoreEcosystemCompany(effectiveCompanyName);
 
   // Determine organization ID:
   // Only verified super admins or accounts already assigned to default_org
   // by an admin may access the core pool ('default_org').
   // Self-registered users always get an isolated organization ID.
-  const existingOrgId = existingUserData.org_id as string | undefined;
+  const existingOrgId =
+    typeof existingUserData.org_id === 'string' && existingUserData.org_id.trim()
+      ? existingUserData.org_id.trim()
+      : undefined;
   const orgId =
     isSuperAdmin || existingOrgId === 'default_org'
       ? existingOrgId || 'default_org'
@@ -284,17 +288,20 @@ export async function syncFirebaseUserWithFirestore(
   }
 
   const claimedRole = trustedClaims.role;
+  const existingRole = existingUserData.role as User['role'] | undefined;
   const userRole: User['role'] = isSuperAdmin
     ? 'admin'
     : claimedRole === 'manager' || claimedRole === 'recruiter'
       ? claimedRole
-      : 'agent';
+      : userDocExists && (existingRole === 'manager' || existingRole === 'recruiter' || existingRole === 'agent')
+        ? existingRole
+        : 'agent';
   const userVvcTag =
     (existingUserData.vvc_tag as string) ||
     `vvc-usr-${fbUser.uid.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10)}`;
 
   const fullName =
-    explicitName ||
+    explicitName?.trim() ||
     fbUser.displayName ||
     (existingUserData.name as string) ||
     fbUser.email?.split('@')[0] ||
@@ -303,37 +310,82 @@ export async function syncFirebaseUserWithFirestore(
   const firstName = nameParts[0] || fullName;
   const lastName = nameParts.slice(1).join(' ') || '';
 
-  // App User object
+  const defaultCompanyTag = formatCompanyTag(effectiveCompanyName || org.name || 'CRMos');
+  const existingCompanyTags = Array.isArray(existingUserData.company_tags)
+    ? (existingUserData.company_tags as string[])
+    : [];
+  const effectiveCompanyTags = Array.from(
+    new Set([defaultCompanyTag, ...existingCompanyTags].filter(Boolean))
+  );
+
+  const existingAllowedCompanies = Array.isArray(existingUserData.allowed_companies)
+    ? (existingUserData.allowed_companies as string[])
+    : [];
+  const effectiveAllowedCompanies = isSuperAdmin
+    ? [...CORE_PARTNER_OPTIONS]
+    : userDocExists && existingAllowedCompanies.length > 0
+      ? existingAllowedCompanies
+      : [effectiveCompanyName];
+
+  const resolvedAvatar =
+    fbUser.photoURL ||
+    (typeof existingUserData.avatar === 'string' && existingUserData.avatar ? existingUserData.avatar : undefined);
+
+  // App User object (never pass undefined fields to Firestore setDoc)
   const appUser: User = {
     id: fbUser.uid,
     email: fbUser.email || '',
     name: fullName,
-    avatar: fbUser.photoURL || undefined,
+    ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
     role: userRole,
     org_id: org.id,
     company_name: effectiveCompanyName,
+    company_tags: effectiveCompanyTags,
     is_super_admin: isSuperAdmin,
     vvc_tag: userVvcTag,
-    allowed_companies: isSuperAdmin
-      ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
-      : [effectiveCompanyName],
+    allowed_companies: effectiveAllowedCompanies,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Amsterdam',
     created_at: (existingUserData.created_at as string) || new Date().toISOString(),
   };
 
+  // 1. Schrijf gebruikersprofiel (users/{uid}) - respecteer firestore.rules voor create vs update
   try {
-    await setDoc(
-      userRef,
-      {
-        ...appUser,
-        last_login_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-      },
-      { merge: true }
-    );
+    if (userDocExists && !isSuperAdmin) {
+      // Bij update van een bestaand niet-admin profiel mogen privilege-velden
+      // (role, is_super_admin, org_id, allowed_companies, company_name) niet worden gewijzigd.
+      await setDoc(
+        userRef,
+        {
+          email: appUser.email,
+          name: appUser.name,
+          ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
+          company_tags: effectiveCompanyTags,
+          vvc_tag: userVvcTag,
+          timezone: appUser.timezone,
+          last_login_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    } else {
+      await setDoc(
+        userRef,
+        {
+          ...appUser,
+          last_login_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+  } catch (error) {
+    console.warn('Kon gebruikersdocument niet bijwerken in Firestore:', error);
+  }
 
-    // Sla de aanmelding ook direct op als Contact in het CRM (crm_contacts) met de unieke VVC tag standaard op het contact
-    const crmContactId = `contact_usr_${fbUser.uid}`;
+  const crmContactId = `contact_usr_${fbUser.uid}`;
+
+  // 2. Sla de aanmelding ook direct op als Contact in het CRM (crm_contacts) met unieke VVC tag en bedrijfstag
+  try {
     const crmContactRef = doc(db, 'crm_contacts', crmContactId);
     const crmContactPayload = {
       id: crmContactId,
@@ -347,7 +399,8 @@ export async function syncFirebaseUserWithFirestore(
       source: 'CRMos Account Aanmelding',
       score: 90,
       vvc_tag: userVvcTag,
-      tags: [userVvcTag, 'Aanmelding', 'CRMos Profiel'],
+      company_tags: effectiveCompanyTags,
+      tags: Array.from(new Set([userVvcTag, ...effectiveCompanyTags, 'Aanmelding', 'CRMos Profiel'])),
       org_id: org.id,
       allowed_companies: appUser.allowed_companies,
       custom_fields: {
@@ -360,8 +413,12 @@ export async function syncFirebaseUserWithFirestore(
       _firestore_timestamp: serverTimestamp(),
     };
     await setDoc(crmContactRef, crmContactPayload, { merge: true });
+  } catch (error) {
+    console.warn('Kon CRM profielcontact niet bijwerken in Firestore:', error);
+  }
 
-    // Synchroniseer account-aanmelding direct naar vvc_sync_codes & crm_vvc_registry zodat VVC deze via API kan ophalen
+  // 3. Synchroniseer account-aanmelding direct naar vvc_sync_codes & crm_vvc_registry
+  try {
     const vvcPayload = {
       vvc_tag: userVvcTag,
       registration_type: 'account',
@@ -384,7 +441,7 @@ export async function syncFirebaseUserWithFirestore(
     await setDoc(doc(db, 'vvc_sync_codes', userVvcTag), vvcPayload, { merge: true });
     await setDoc(doc(db, 'crm_vvc_registry', userVvcTag), vvcPayload, { merge: true });
   } catch (error) {
-    console.warn('Kon gebruikersdocument of VVC registratie niet bijwerken in Firestore:', error);
+    console.warn('Kon VVC registratie niet bijwerken in Firestore:', error);
   }
 
   return { user: appUser, org };

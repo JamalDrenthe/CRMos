@@ -48,7 +48,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { LanguageToggle } from '@/components/common/LanguageToggle';
 import { useTranslation } from '@/stores/languageStore';
 import { isCoreEcosystemCompany } from '@/types';
-import { CORE_PARTNER_OPTIONS } from '@/lib/companyAccess';
+import { CORE_PARTNER_OPTIONS, filterRecordsForUser, isSuperAdminUser } from '@/lib/companyAccess';
 import { toast } from 'sonner';
 
 interface HeaderProps {
@@ -71,10 +71,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
     });
   }, []);
 
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);
@@ -96,9 +93,9 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
     setSearchQuery(query);
     if (query.length >= 2) {
       setSearchResults({
-        contacts: searchContacts(query).slice(0, 5),
-        companies: searchCompanies(query).slice(0, 3),
-        deals: searchDeals(query).slice(0, 3),
+        contacts: filterRecordsForUser(user, searchContacts(query), adminCompanyFilter).slice(0, 5),
+        companies: filterRecordsForUser(user, searchCompanies(query), adminCompanyFilter).slice(0, 3),
+        deals: filterRecordsForUser(user, searchDeals(query), adminCompanyFilter).slice(0, 3),
       });
       setShowSearch(true);
     } else {

@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '@/components/common/DataTable';
 import { useEnhancedStore } from '@/stores/enhancedStore';
+import { useAuthStore } from '@/stores/authStore';
+import { isSuperAdminUser } from '@/lib/companyAccess';
 import { format } from 'date-fns';
 import {
   Search,
@@ -44,8 +46,32 @@ const actionColors: Record<string, string> = {
 
 export function AuditLogsPage() {
   const { auditLogs } = useEnhancedStore();
+  const { user } = useAuthStore();
+  const isSuperAdmin = isSuperAdminUser(user);
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'deals' | 'contacts' | 'users'>('all');
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Audit Logs</h1>
+          <p className="text-muted-foreground">Beveiligingsoverzicht en wijzigingshistorie</p>
+        </div>
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center gap-3">
+            <div className="rounded-full bg-muted p-3">
+              <Shield className="h-6 w-6 text-muted-foreground" />
+            </div>
+            <h2 className="text-lg font-semibold">Alleen toegankelijk voor beheerders</h2>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Audit logs bevatten organisatiebrede beveiligingsgebeurtenissen en zijn conform het CRMos-beveiligingsbeleid uitsluitend inzichtelijk voor platformbeheerders.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const filteredLogs = auditLogs.filter((log) => {
     const matchesSearch = 

@@ -49,7 +49,12 @@ import {
 } from 'lucide-react';
 import type { ApiKeyRecord } from '@/types';
 import { isCoreEcosystemCompany } from '@/types';
-import { CORE_PARTNER_OPTIONS, formatCompanyTag } from '@/lib/companyAccess';
+import {
+  CORE_PARTNER_OPTIONS,
+  formatCompanyTag,
+  getEffectiveOrgId,
+  isSuperAdminUser,
+} from '@/lib/companyAccess';
 import { 
   seedDemoDataToFirestore, 
   purgeDemoAndMockDataFromFirestore,
@@ -236,10 +241,7 @@ export function SettingsPage() {
   };
 
   const isCorePartner = isCoreEcosystemCompany(user?.company_name);
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const handleSaveOrganization = () => {
     const trimmedCompany = companyName.trim() || 'CRMos';
@@ -305,19 +307,24 @@ export function SettingsPage() {
   const [playgroundEndpoint, setPlaygroundEndpoint] = useState('/api/v1/health');
   const [playgroundBody, setPlaygroundBody] = useState('');
   const [playgroundLoading, setPlaygroundLoading] = useState(false);
-  const [playgroundResponse, setPlaygroundResponse] = useState<any>(null);
+  const [playgroundResponse, setPlaygroundResponse] = useState<unknown>(null);
   const [playgroundStatus, setPlaygroundStatus] = useState<number | null>(null);
   const [playgroundLatency, setPlaygroundLatency] = useState<number | null>(null);
   const [codeLanguage, setCodeLanguage] = useState<'curl' | 'ts' | 'python'>('curl');
 
-  const effectiveOrgId = isSuperAdmin ? 'all' : (user?.org_id || 'default_org');
+  const effectiveOrgId = getEffectiveOrgId(user);
 
   useEffect(() => {
+    // crm_api_keys is in firestore.rules beperkt tot isPrivileged() (admins/service)
+    if (!isSuperAdmin) {
+      setApiKeys([]);
+      return;
+    }
     const unsub = subscribeToApiKeys(effectiveOrgId, (keys) => {
       setApiKeys(keys);
     });
     return () => unsub();
-  }, [effectiveOrgId]);
+  }, [effectiveOrgId, isSuperAdmin]);
 
   const handleCreateApiKey = async () => {
     if (!isSuperAdmin) {
@@ -1778,7 +1785,7 @@ print(response.json())`;
               )}
 
               {/* Playground Response Display */}
-              {playgroundResponse && (
+              {playgroundResponse !== null && (
                 <div className="rounded-2xl border border-border/60 bg-black/60 p-4 space-y-2.5 animate-in fade-in">
                   <div className="flex items-center justify-between border-b border-white/10 pb-2">
                     <div className="flex items-center gap-2">

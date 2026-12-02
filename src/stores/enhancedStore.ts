@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useAuthStore } from '@/stores/authStore';
+import { getWriteOrgId } from '@/lib/companyAccess';
+import { isFirebaseConfigured } from '@/lib/firebase';
 import { 
   saveTerritoryToFirestore, 
   deleteTerritoryFromFirestore,
@@ -346,6 +348,9 @@ interface EnhancedState {
   getAuditLogsByEntity: (entityType: string, entityId: string) => AuditLog[];
   getAuditLogsByUser: (userId: string) => AuditLog[];
   syncAuditLogsWithFirestore: (orgId: string) => () => void;
+
+  // Store Cleanup
+  clearLocalStore: () => void;
 }
 
 export const useEnhancedStore = create<EnhancedState>()(
@@ -354,15 +359,24 @@ export const useEnhancedStore = create<EnhancedState>()(
       // Initial state
       gamificationProfiles: sampleGamificationProfiles,
       leaderboard: sampleLeaderboard,
-      workflows: sampleWorkflows,
+      workflows: isFirebaseConfigured() ? [] : sampleWorkflows,
       selectedWorkflow: null,
       dashboards: sampleDashboards,
       currentDashboard: sampleDashboards[0],
       pitchFlows: samplePitchFlows,
       selectedPitchFlow: null,
-      territories: sampleTerritories,
+      territories: isFirebaseConfigured() ? [] : sampleTerritories,
       selectedTerritory: null,
-      auditLogs: sampleAuditLogs,
+      auditLogs: isFirebaseConfigured() ? [] : sampleAuditLogs,
+
+      clearLocalStore: () =>
+        set({
+          workflows: [],
+          selectedWorkflow: null,
+          territories: [],
+          selectedTerritory: null,
+          auditLogs: [],
+        }),
 
       // Gamification Actions
       addPoints: (userId, points) => {
@@ -408,7 +422,8 @@ export const useEnhancedStore = create<EnhancedState>()(
 
       // Workflow Actions
       addWorkflow: (workflowData) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId((workflowData as { org_id?: string }).org_id, authState.user, authState.organization);
         const newWorkflow: Workflow = {
           ...workflowData,
           id: generateId(),
@@ -422,13 +437,14 @@ export const useEnhancedStore = create<EnhancedState>()(
       },
 
       updateWorkflow: (id, updates) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
         set((state) => {
           const updatedWorkflows = state.workflows.map((w) =>
             w.id === id ? { ...w, ...updates, updated_at: new Date().toISOString() } : w
           );
           const target = updatedWorkflows.find((w) => w.id === id);
           if (target) {
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((target as { org_id?: string }).org_id, authState.user, authState.organization);
             saveWorkflow(target, orgId);
           }
           return { workflows: updatedWorkflows };
@@ -443,13 +459,14 @@ export const useEnhancedStore = create<EnhancedState>()(
       },
 
       toggleWorkflow: (id) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
         set((state) => {
           const updatedWorkflows = state.workflows.map((w) =>
             w.id === id ? { ...w, is_active: !w.is_active, updated_at: new Date().toISOString() } : w
           );
           const target = updatedWorkflows.find((w) => w.id === id);
           if (target) {
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId((target as { org_id?: string }).org_id, authState.user, authState.organization);
             saveWorkflow(target, orgId);
           }
           return { workflows: updatedWorkflows };
@@ -460,9 +477,7 @@ export const useEnhancedStore = create<EnhancedState>()(
 
       syncWorkflowsWithFirestore: (orgId: string) => {
         return subscribeToWorkflows(orgId, (firestoreWorkflows) => {
-          if (firestoreWorkflows && firestoreWorkflows.length > 0) {
-            set({ workflows: firestoreWorkflows });
-          }
+          set({ workflows: firestoreWorkflows || [] });
         });
       },
 
@@ -558,7 +573,8 @@ export const useEnhancedStore = create<EnhancedState>()(
 
       // Territory Actions
       addTerritory: (territoryData) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId((territoryData as { org_id?: string }).org_id, authState.user, authState.organization);
         const newTerritory: Territory = {
           org_id: orgId,
           ...territoryData,
@@ -572,14 +588,15 @@ export const useEnhancedStore = create<EnhancedState>()(
       },
 
       updateTerritory: (id, updates) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
         set((state) => {
           const updatedTerritories = state.territories.map((t) =>
             t.id === id ? { ...t, ...updates, updated_at: new Date().toISOString() } : t
           );
           const updated = updatedTerritories.find((t) => t.id === id);
           if (updated) {
-            saveTerritoryToFirestore(updated, orgId);
+            const authState = useAuthStore.getState();
+            const writeOrgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
+            saveTerritoryToFirestore(updated, writeOrgId);
           }
           return { territories: updatedTerritories };
         });
@@ -593,7 +610,6 @@ export const useEnhancedStore = create<EnhancedState>()(
       },
 
       assignAgentToTerritory: (territoryId, agentId) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
         set((state) => {
           const updatedTerritories = state.territories.map((t) =>
             t.id === territoryId && !t.agent_ids.includes(agentId)
@@ -602,14 +618,15 @@ export const useEnhancedStore = create<EnhancedState>()(
           );
           const updated = updatedTerritories.find((t) => t.id === territoryId);
           if (updated) {
-            saveTerritoryToFirestore(updated, orgId);
+            const authState = useAuthStore.getState();
+            const writeOrgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
+            saveTerritoryToFirestore(updated, writeOrgId);
           }
           return { territories: updatedTerritories };
         });
       },
 
       removeAgentFromTerritory: (territoryId, agentId) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
         set((state) => {
           const updatedTerritories = state.territories.map((t) =>
             t.id === territoryId
@@ -618,7 +635,9 @@ export const useEnhancedStore = create<EnhancedState>()(
           );
           const updated = updatedTerritories.find((t) => t.id === territoryId);
           if (updated) {
-            saveTerritoryToFirestore(updated, orgId);
+            const authState = useAuthStore.getState();
+            const writeOrgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
+            saveTerritoryToFirestore(updated, writeOrgId);
           }
           return { territories: updatedTerritories };
         });
@@ -628,15 +647,14 @@ export const useEnhancedStore = create<EnhancedState>()(
 
       syncTerritoriesWithFirestore: (orgId: string) => {
         return subscribeToTerritories(orgId, (firestoreTerritories) => {
-          if (firestoreTerritories && firestoreTerritories.length > 0) {
-            set({ territories: firestoreTerritories });
-          }
+          set({ territories: firestoreTerritories || [] });
         });
       },
 
       // Audit Log Actions
       addAuditLog: (logData) => {
-        const orgId = useAuthStore.getState().user?.org_id || useAuthStore.getState().organization?.id || 'default_org';
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId((logData as { org_id?: string }).org_id, authState.user, authState.organization);
         const newLog: AuditLog = {
           ...logData,
           id: generateId(),
@@ -658,9 +676,7 @@ export const useEnhancedStore = create<EnhancedState>()(
 
       syncAuditLogsWithFirestore: (orgId: string) => {
         return subscribeToAuditLogs(orgId, (firestoreLogs) => {
-          if (firestoreLogs && firestoreLogs.length > 0) {
-            set({ auditLogs: firestoreLogs });
-          }
+          set({ auditLogs: firestoreLogs || [] });
         });
       },
     }),

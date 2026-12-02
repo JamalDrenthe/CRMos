@@ -17,7 +17,12 @@ import {
 } from '@/services/firestoreService';
 import { useAuthStore } from '@/stores/authStore';
 import { isFirebaseConfigured } from '@/lib/firebase';
-import { DEFAULT_ECOSYSTEM_COMPANIES, formatCompanyTag } from '@/lib/companyAccess';
+import {
+  DEFAULT_ECOSYSTEM_COMPANIES,
+  canAccessDefaultCoreOrg,
+  formatCompanyTag,
+  getWriteOrgId,
+} from '@/lib/companyAccess';
 import {
   ensureContactVvcTag,
   ensureAllContactsHaveVvcTags,
@@ -178,14 +183,17 @@ interface CRMState {
   syncWithFirestore: (orgId: string) => () => void;
 }
 
-const initialEnriched = deduplicateAndEnrichContactsWithTeams([], DEFAULT_CRM_TEAMS);
+const offlineMode = !isFirebaseConfigured();
+const initialEnriched = offlineMode
+  ? deduplicateAndEnrichContactsWithTeams([], DEFAULT_CRM_TEAMS)
+  : { contacts: [] as Contact[], teams: [] as CRMTeam[] };
 
 export const useCRMStore = create<CRMState>()(
   persist(
     (set, get) => ({
       contacts: initialEnriched.contacts,
       teams: initialEnriched.teams,
-      companies: mergeEcosystemCompanies([]).merged,
+      companies: offlineMode ? mergeEcosystemCompanies([]).merged : [],
       deals: [],
       pipelines: defaultPipelines,
       activities: [],
@@ -204,18 +212,21 @@ export const useCRMStore = create<CRMState>()(
       clearLocalStore: () =>
         set({
           contacts: [],
-          teams: DEFAULT_CRM_TEAMS,
+          teams: [],
           companies: [],
           deals: [],
           activities: [],
           selectedContact: null,
           selectedDeal: null,
           selectedCompany: null,
+          isFirestoreSynced: false,
+          syncStatus: 'idle',
         }),
 
       addContact: (contactData) => {
-        const authUser = useAuthStore.getState().user;
-        const orgId = contactData.org_id || authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
+        const authState = useAuthStore.getState();
+        const authUser = authState.user;
+        const orgId = getWriteOrgId(contactData.org_id, authUser, authState.organization);
         const userCompanyName = contactData.company_name || authUser?.company_name || '';
 
         const existingVvcTags = new Set(
@@ -275,7 +286,8 @@ export const useCRMStore = create<CRMState>()(
           );
           const updated = updatedContacts.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveContactToFirestore(updated, orgId);
           }
           return { contacts: updatedContacts };
@@ -290,8 +302,9 @@ export const useCRMStore = create<CRMState>()(
       },
 
       addCompany: (companyData) => {
-        const authUser = useAuthStore.getState().user;
-        const orgId = companyData.org_id || authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
+        const authState = useAuthStore.getState();
+        const authUser = authState.user;
+        const orgId = getWriteOrgId(companyData.org_id, authUser, authState.organization);
         const userCompanyName = companyData.company_name || authUser?.company_name || '';
         const primaryCompanyTag = formatCompanyTag(companyData.company_tag || companyData.name);
         const allCompanyTags = Array.from(
@@ -322,7 +335,8 @@ export const useCRMStore = create<CRMState>()(
           );
           const updated = updatedCompanies.find((c) => c.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveCompanyToFirestore(updated, orgId);
           }
           return { companies: updatedCompanies };
@@ -337,9 +351,10 @@ export const useCRMStore = create<CRMState>()(
       },
 
       addDeal: (dealData) => {
-        const authUser = useAuthStore.getState().user;
-        const orgId = authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
-        const userCompanyName = authUser?.company_name || '';
+        const authState = useAuthStore.getState();
+        const authUser = authState.user;
+        const orgId = getWriteOrgId(dealData.org_id, authUser, authState.organization);
+        const userCompanyName = dealData.company_name || authUser?.company_name || '';
 
         const newDeal: Deal = {
           org_id: orgId,
@@ -361,13 +376,14 @@ export const useCRMStore = create<CRMState>()(
           );
           const updated = updatedDeals.find((d) => d.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveDealToFirestore(updated, orgId);
             if (updates.stage) {
               const isWon = updates.stage === 'closed-won' || updates.stage === 'won';
               crmosApi.dispatchWebhook(
                 isWon ? 'deal.won' : 'deal.stage_changed',
-                updated as unknown as Record<string, any>,
+                updated as unknown as Record<string, unknown>,
                 updated.company_name
               );
             }
@@ -392,12 +408,13 @@ export const useCRMStore = create<CRMState>()(
           );
           const updated = updatedDeals.find((d) => d.id === dealId);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveDealToFirestore(updated, orgId);
             const isWon = newStage === 'closed-won' || newStage === 'won';
             crmosApi.dispatchWebhook(
               isWon ? 'deal.won' : 'deal.stage_changed',
-              updated as unknown as Record<string, any>,
+              updated as unknown as Record<string, unknown>,
               updated.company_name
             );
           }
@@ -406,9 +423,10 @@ export const useCRMStore = create<CRMState>()(
       },
 
       addActivity: (activityData) => {
-        const authUser = useAuthStore.getState().user;
-        const orgId = authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
-        const userCompanyName = authUser?.company_name || '';
+        const authState = useAuthStore.getState();
+        const authUser = authState.user;
+        const orgId = getWriteOrgId(activityData.org_id, authUser, authState.organization);
+        const userCompanyName = activityData.company_name || authUser?.company_name || '';
 
         const newActivity: Activity = {
           org_id: orgId,
@@ -430,7 +448,8 @@ export const useCRMStore = create<CRMState>()(
           );
           const updated = updatedActivities.find((a) => a.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveActivityToFirestore(updated, orgId);
           }
           return { activities: updatedActivities };
@@ -451,7 +470,8 @@ export const useCRMStore = create<CRMState>()(
           );
           const updated = updatedActivities.find((a) => a.id === id);
           if (updated) {
-            const orgId = useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveActivityToFirestore(updated, orgId);
           }
           return { activities: updatedActivities };
@@ -471,46 +491,69 @@ export const useCRMStore = create<CRMState>()(
           return () => {};
         }
 
-        set({ syncStatus: 'syncing' });
+        set({ syncStatus: 'syncing', isFirestoreSynced: false });
 
         const unsubs: (() => void)[] = [];
+        const canSeedCore =
+          orgId === 'all' ||
+          orgId === 'default_org' ||
+          canAccessDefaultCoreOrg(useAuthStore.getState().user);
 
-        // Contacts subscription (replace state directly with real Firestore records, deduplicating & enriching with Teams + VVC tags)
+        // Contacts subscription (replace state directly with real Firestore records)
         const unsubContacts = subscribeToContacts(orgId, (firestoreContacts) => {
           const rawContacts = firestoreContacts || [];
           const { updatedContacts } = ensureAllContactsHaveVvcTags(rawContacts);
-          const {
-            contacts: enrichedContacts,
-            teams: enrichedTeams,
-            addedOrUpdatedCoreContacts,
-          } = deduplicateAndEnrichContactsWithTeams(updatedContacts, get().teams);
 
-          set({
-            contacts: enrichedContacts,
-            teams: enrichedTeams,
-            syncStatus: 'synced',
-            isFirestoreSynced: true,
-          });
+          if (canSeedCore) {
+            const {
+              contacts: enrichedContacts,
+              teams: enrichedTeams,
+              addedOrUpdatedCoreContacts,
+            } = deduplicateAndEnrichContactsWithTeams(updatedContacts, get().teams);
 
-          // Sla eventueel nieuw aangemaakte kernteamleden (zoals Boas Salesmates) op in Firestore
-          if (addedOrUpdatedCoreContacts.length > 0 && isFirebaseConfigured()) {
-            addedOrUpdatedCoreContacts.forEach((contact) => {
-              saveContactToFirestore(contact, 'default_org');
+            set({
+              contacts: enrichedContacts,
+              teams: enrichedTeams,
+              syncStatus: 'synced',
+              isFirestoreSynced: true,
+            });
+
+            // Sla eventueel nieuw aangemaakte kernteamleden alleen op voor bevoegde core/admin sessies
+            if (addedOrUpdatedCoreContacts.length > 0 && isFirebaseConfigured()) {
+              addedOrUpdatedCoreContacts.forEach((contact) => {
+                saveContactToFirestore(contact, 'default_org');
+              });
+            }
+          } else {
+            // Geïsoleerde tenant: geen core-ecosysteem kernteamleden injecteren of naar default_org schrijven
+            set({
+              contacts: updatedContacts,
+              syncStatus: 'synced',
+              isFirestoreSynced: true,
             });
           }
         });
         unsubs.push(unsubContacts);
 
-        // Companies subscription (garandeer altijd alle 13 ecosysteem-bedrijven + bedrijfstags)
+        // Companies subscription (ecosysteem-bedrijven alleen voor core/admin gebruikers)
         const unsubCompanies = subscribeToCompanies(orgId, (firestoreCompanies) => {
           const rawCompanies = firestoreCompanies || [];
-          const { merged, addedCompanies } = mergeEcosystemCompanies(rawCompanies);
-          set({ companies: merged });
+          if (canSeedCore) {
+            const { merged, addedCompanies } = mergeEcosystemCompanies(rawCompanies);
+            set({ companies: merged });
 
-          if (addedCompanies.length > 0 && isFirebaseConfigured()) {
-            addedCompanies.forEach((comp) => {
-              saveCompanyToFirestore(comp, comp.org_id || 'default_org');
+            if (addedCompanies.length > 0 && isFirebaseConfigured()) {
+              addedCompanies.forEach((comp) => {
+                saveCompanyToFirestore(comp, comp.org_id || 'default_org');
+              });
+            }
+          } else {
+            const normalized = rawCompanies.map((comp) => {
+              const primaryTag = comp.company_tag || formatCompanyTag(comp.name);
+              const allTags = Array.from(new Set([primaryTag, ...(comp.company_tags || [])].filter(Boolean)));
+              return { ...comp, company_tag: primaryTag, company_tags: allTags };
             });
+            set({ companies: normalized });
           }
         });
         unsubs.push(unsubCompanies);
@@ -526,8 +569,6 @@ export const useCRMStore = create<CRMState>()(
           set({ activities: firestoreActivities || [] });
         });
         unsubs.push(unsubActivities);
-
-        set({ isFirestoreSynced: true, syncStatus: 'synced' });
 
         return () => {
           unsubs.forEach((u) => u());
@@ -613,15 +654,15 @@ export const useCRMStore = create<CRMState>()(
         const { contacts } = get();
         const { updatedContacts, changedCount } = ensureAllContactsHaveVvcTags(contacts);
         if (changedCount > 0) {
-          const authUser = useAuthStore.getState().user;
-          const orgId = authUser?.org_id || useAuthStore.getState().organization?.id || 'default_org';
+          const authState = useAuthStore.getState();
 
           set({ contacts: updatedContacts });
 
-          if (isFirebaseConfigured()) {
+          if (isFirebaseConfigured() && authState.isAuthenticated) {
             updatedContacts.forEach((contact) => {
               const oldContact = contacts.find((c) => c.id === contact.id);
               if (oldContact !== contact) {
+                const orgId = getWriteOrgId(contact.org_id, authState.user, authState.organization);
                 saveContactToFirestore(contact, orgId);
               }
             });
@@ -631,10 +672,14 @@ export const useCRMStore = create<CRMState>()(
       },
 
       ensureEcosystemCompaniesInCRM: () => {
+        const authState = useAuthStore.getState();
+        if (isFirebaseConfigured() && (!authState.isAuthenticated || !canAccessDefaultCoreOrg(authState.user))) {
+          return 0;
+        }
         const currentCompanies = get().companies;
         const { merged, addedCompanies } = mergeEcosystemCompanies(currentCompanies);
         set({ companies: merged });
-        if (isFirebaseConfigured()) {
+        if (isFirebaseConfigured() && authState.isAuthenticated && canAccessDefaultCoreOrg(authState.user)) {
           addedCompanies.forEach((comp) => {
             saveCompanyToFirestore(comp, comp.org_id || 'default_org');
           });
@@ -643,13 +688,22 @@ export const useCRMStore = create<CRMState>()(
       },
 
       ensureTeamsAndCoreReferralsInCRM: () => {
+        const authState = useAuthStore.getState();
+        if (isFirebaseConfigured() && (!authState.isAuthenticated || !canAccessDefaultCoreOrg(authState.user))) {
+          return;
+        }
         const state = get();
         const { contacts, teams, addedOrUpdatedCoreContacts } = deduplicateAndEnrichContactsWithTeams(
           state.contacts,
           state.teams
         );
         set({ contacts, teams });
-        if (addedOrUpdatedCoreContacts.length > 0 && isFirebaseConfigured()) {
+        if (
+          addedOrUpdatedCoreContacts.length > 0 &&
+          isFirebaseConfigured() &&
+          authState.isAuthenticated &&
+          canAccessDefaultCoreOrg(authState.user)
+        ) {
           addedOrUpdatedCoreContacts.forEach((c) => {
             saveContactToFirestore(c, 'default_org');
           });
@@ -676,7 +730,8 @@ export const useCRMStore = create<CRMState>()(
           });
           const updated = updatedContacts.find((c) => c.id === contactId);
           if (updated) {
-            saveContactToFirestore(updated, updated.org_id || 'default_org');
+            const authState = useAuthStore.getState();
+            saveContactToFirestore(updated, getWriteOrgId(updated.org_id, authState.user, authState.organization));
           }
           return { contacts: updatedContacts };
         });
@@ -696,7 +751,8 @@ export const useCRMStore = create<CRMState>()(
           });
           const updated = updatedContacts.find((c) => c.id === contactId);
           if (updated) {
-            saveContactToFirestore(updated, updated.org_id || 'default_org');
+            const authState = useAuthStore.getState();
+            saveContactToFirestore(updated, getWriteOrgId(updated.org_id, authState.user, authState.organization));
           }
           return { contacts: updatedContacts };
         });
@@ -864,7 +920,8 @@ export const useCRMStore = create<CRMState>()(
           });
           const updated = updatedContacts.find((c) => c.id === contactId);
           if (updated) {
-            const orgId = updated.org_id || useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveContactToFirestore(updated, orgId);
           }
           return { contacts: updatedContacts };
@@ -885,7 +942,8 @@ export const useCRMStore = create<CRMState>()(
           });
           const updated = updatedContacts.find((c) => c.id === contactId);
           if (updated) {
-            const orgId = updated.org_id || useAuthStore.getState().organization?.id || 'default_org';
+            const authState = useAuthStore.getState();
+            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
             saveContactToFirestore(updated, orgId);
           }
           return { contacts: updatedContacts };

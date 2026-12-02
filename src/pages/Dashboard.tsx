@@ -25,7 +25,7 @@ import { useContactCenterStore } from '@/stores/contactCenterStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useD2DStore } from '@/stores/d2dStore';
-import { filterRecordsForUser } from '@/lib/companyAccess';
+import { filterRecordsForUser, isSuperAdminUser } from '@/lib/companyAccess';
 import { isCoreEcosystemCompany, type Candidate, type Deal, type Contact, type Activity as ActivityType, type Job } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -633,11 +633,7 @@ export function Dashboard() {
   const { user, adminCompanyFilter } = useAuthStore();
 
   const isCore = isCoreEcosystemCompany(user?.company_name);
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.email?.toLowerCase() === 'info@crmos.one' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const defaultPipeline = pipelines[0];
 

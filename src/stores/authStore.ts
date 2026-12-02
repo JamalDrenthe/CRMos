@@ -212,10 +212,17 @@ export const useAuthStore = create<AuthState>()(
         } catch (err) {
           console.warn('Fout bij uitloggen uit Firebase:', err);
         }
+        try {
+          const { clearAllTenantStores } = await import('@/stores/resetStores');
+          clearAllTenantStores();
+        } catch (err) {
+          console.warn('Fout bij opschonen van lokale stores:', err);
+        }
         set({
           user: null,
           organization: null,
           isAuthenticated: false,
+          adminCompanyFilter: 'all',
           error: null,
         });
       },
@@ -235,8 +242,12 @@ export const useAuthStore = create<AuthState>()(
               // Only sync if user was not already loaded or if different
               const currentUser = get().user;
               if (!currentUser || currentUser.id !== fbUser.uid || !currentUser.vvc_tag) {
+                if (currentUser && currentUser.id !== fbUser.uid) {
+                  const { clearAllTenantStores } = await import('@/stores/resetStores');
+                  clearAllTenantStores();
+                }
                 const { user, org } = await syncFirebaseUserWithFirestore(fbUser);
-                set({ user, organization: org, isAuthenticated: true });
+                set({ user, organization: org, isAuthenticated: true, adminCompanyFilter: 'all' });
               }
             } catch (e) {
               console.error('Fout bij synchroniseren van auth state:', e);
@@ -245,7 +256,13 @@ export const useAuthStore = create<AuthState>()(
             // Only clear if logged in via firebase
             const currentUser = get().user;
             if (currentUser && currentUser.id.length > 20) {
-              set({ user: null, organization: null, isAuthenticated: false });
+              try {
+                const { clearAllTenantStores } = await import('@/stores/resetStores');
+                clearAllTenantStores();
+              } catch (err) {
+                console.warn('Fout bij opschonen van lokale stores:', err);
+              }
+              set({ user: null, organization: null, isAuthenticated: false, adminCompanyFilter: 'all' });
             }
           }
         });

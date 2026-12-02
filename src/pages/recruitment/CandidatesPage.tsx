@@ -9,7 +9,7 @@ import { Contact360View } from '@/components/360-view/Contact360View';
 import { useRecruitmentStore } from '@/stores/recruitmentStore';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
-import { filterRecordsForUser, isCoreEcosystemCompany } from '@/lib/companyAccess';
+import { filterRecordsForUser, isCoreEcosystemCompany, isSuperAdminUser } from '@/lib/companyAccess';
 import { smartSearchCandidates } from '@/services/crmSearchEngine';
 import type { Candidate } from '@/types';
 import { getVvcTag } from '@/services/vvcTagService';
@@ -65,10 +65,7 @@ export function CandidatesPage() {
   const { contacts, addActivity, addContact, addTagToContact } = useCRMStore();
   const { user, organization, adminCompanyFilter } = useAuthStore();
 
-  const isSuperAdmin =
-    user?.email?.toLowerCase() === 'info@jamaldrenthe.com' ||
-    user?.is_super_admin === true ||
-    user?.role === 'admin';
+  const isSuperAdmin = isSuperAdminUser(user);
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);

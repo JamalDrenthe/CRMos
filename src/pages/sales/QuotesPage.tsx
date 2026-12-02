@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import type { ComponentProps } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { DataTable } from '@/components/common/DataTable';
 import { useCRMStore } from '@/stores/crmStore';
 import { useQuotesStore } from '@/stores/quotesStore';
 import { useAuthStore } from '@/stores/authStore';
+import { filterRecordsForUser, getWriteOrgId } from '@/lib/companyAccess';
 import { formatCurrency } from '@/lib/utils';
 import { format } from 'date-fns';
 import type { Quote, QuoteItem } from '@/types';
@@ -43,9 +44,22 @@ import {
 import { toast } from 'sonner';
 
 export function QuotesPage() {
-  const { deals, companies } = useCRMStore();
-  const { quotes, addQuote, updateQuote, deleteQuote, syncWithFirestore } = useQuotesStore();
-  const { user, organization } = useAuthStore();
+  const { deals: rawDeals, companies: rawCompanies } = useCRMStore();
+  const { quotes: rawQuotes, addQuote, updateQuote, deleteQuote } = useQuotesStore();
+  const { user, organization, adminCompanyFilter } = useAuthStore();
+
+  const deals = useMemo(
+    () => filterRecordsForUser(user, rawDeals, adminCompanyFilter),
+    [user, rawDeals, adminCompanyFilter]
+  );
+  const companies = useMemo(
+    () => filterRecordsForUser(user, rawCompanies, adminCompanyFilter),
+    [user, rawCompanies, adminCompanyFilter]
+  );
+  const quotes = useMemo(
+    () => filterRecordsForUser(user, rawQuotes, adminCompanyFilter),
+    [user, rawQuotes, adminCompanyFilter]
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [viewingQuote, setViewingQuote] = useState<Quote | null>(null);
@@ -59,13 +73,6 @@ export function QuotesPage() {
   const [quoteItems, setQuoteItems] = useState<Array<{ name: string; quantity: number; unit_price: number }>>([
     { name: 'CRMos Pro Bedrijfslicentie (12 mnd)', quantity: 1, unit_price: 2400 },
   ]);
-
-  // Firestore sync on mount
-  useEffect(() => {
-    const orgId = user?.org_id || organization?.id || 'default_org';
-    const unsub = syncWithFirestore(orgId);
-    return () => unsub();
-  }, [user?.org_id, organization?.id, syncWithFirestore]);
 
   // Calculate live totals
   const subtotal = quoteItems.reduce((sum, item) => sum + (item.quantity * item.unit_price || 0), 0);
@@ -124,7 +131,7 @@ export function QuotesPage() {
       status: 'draft',
       valid_until: new Date(Date.now() + validUntilDays * 86400000).toISOString(),
       created_by: user?.name || 'Accountmanager',
-      org_id: organization?.id || 'default_org',
+      org_id: getWriteOrgId(undefined, user, organization),
       company_name: user?.company_name || 'CRMos',
     });
 

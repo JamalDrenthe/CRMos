@@ -19,6 +19,7 @@ import {
   deleteProductFromFirestore,
 } from '@/services/firestoreService';
 import { useAuthStore } from '@/stores/authStore';
+import { getEffectiveOrgId, getWriteOrgId } from '@/lib/companyAccess';
 import type { Product } from '@/types';
 import { toast } from 'sonner';
 import {
@@ -37,8 +38,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 export function ProductsPage() {
-  const { organization } = useAuthStore();
-  const orgId = organization?.id || 'default_org';
+  const { user, organization } = useAuthStore();
+  const effectiveOrgId = getEffectiveOrgId(user, organization);
+  const orgId = getWriteOrgId(undefined, user, organization);
   const defaultProducts: Product[] = [
     {
       id: 'prod_1',
@@ -87,13 +89,13 @@ export function ProductsPage() {
   });
 
   useEffect(() => {
-    const unsub = subscribeToProducts(orgId, (items) => {
+    const unsub = subscribeToProducts(effectiveOrgId, (items) => {
       if (items && items.length > 0) {
         setProducts(items);
       }
     });
     return () => unsub();
-  }, [orgId]);
+  }, [effectiveOrgId]);
 
   const handleAddProduct = async () => {
     if (!newProduct.name.trim()) {
