@@ -74,7 +74,8 @@ service cloud.firestore {
       // Profielen van andere users in dezelfde org zijn leesbaar (team-overzichten)
       allow list: if isPrivileged() ||
         (isAuthenticated() && resource.data.org_id == userOrg());
-      // Aanmaken van je eigen profiel bij registratie: geen privilege-velden en geen default_org
+      // Aanmaken van je eigen profiel bij registratie: alleen als er een goedgekeurde
+      // aanvraag bestaat in crm_access_requests (of door admin/service), zonder privilege-velden.
       allow create: if isPrivileged() ||
         (isAuthenticated() && request.auth.uid == userId &&
          request.resource.data.get('is_super_admin', false) == false &&
@@ -83,7 +84,9 @@ service cloud.firestore {
          request.resource.data.get('org_id', '') != 'default_org' &&
          request.resource.data.get('allowed_companies', []).size() == 1 &&
          request.resource.data.get('allowed_companies', [])[0] ==
-           request.resource.data.get('company_name', ''));
+           request.resource.data.get('company_name', '') &&
+         exists(/databases/$(database)/documents/crm_access_requests/$(request.auth.token.email.lower())) &&
+         get(/databases/$(database)/documents/crm_access_requests/$(request.auth.token.email.lower())).data.status == 'approved');
       // Bijwerken van je eigen profiel: privilege-velden (role, is_super_admin,
       // org_id, company_name) mogen niet wijzigen; admin mag alles.
       allow update: if isPrivileged() ||

@@ -56,6 +56,70 @@ try {
     })
   );
 
+  // Toegangsaanvragen (crm_access_requests):
+  // 1. Anonieme bezoeker mag een 'pending' aanvraag indienen, maar niet zelf 'approved' zetten of de lijst opvragen
+  await assertSucceeds(
+    setDoc(doc(unauthenticatedDb, 'crm_access_requests', 'nieuw@bedrijf.nl'), {
+      email: 'nieuw@bedrijf.nl',
+      name: 'Nieuwe Gebruiker',
+      company_name: 'Bedrijf BV',
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    })
+  );
+  await assertFails(
+    setDoc(doc(unauthenticatedDb, 'crm_access_requests', 'hacker@bedrijf.nl'), {
+      email: 'hacker@bedrijf.nl',
+      name: 'Hacker',
+      company_name: 'Bedrijf BV',
+      status: 'approved',
+      created_at: new Date().toISOString(),
+    })
+  );
+  await assertFails(getDocs(collection(unauthenticatedDb, 'crm_access_requests')));
+
+  // 2. Gebruiker zonder goedgekeurde aanvraag mag GEEN users-profiel aanmaken
+  const unapprovedDb = testEnv
+    .authenticatedContext('unapproved-uid', { email: 'wachtend@bedrijf.nl', email_verified: true })
+    .firestore();
+  await assertFails(
+    setDoc(doc(unapprovedDb, 'users', 'unapproved-uid'), {
+      email: 'wachtend@bedrijf.nl',
+      role: 'agent',
+      is_super_admin: false,
+      org_id: 'org_bedrijf_123',
+      company_name: 'Bedrijf BV',
+      allowed_companies: ['Bedrijf BV'],
+    })
+  );
+
+  // 3. Admin (info@jamaldrenthe.com) keurt aanvraag goed; daarna mag de gebruiker wél zijn eigen geïsoleerde profiel aanmaken
+  const adminDb = testEnv
+    .authenticatedContext('jamal-admin', { email: 'info@jamaldrenthe.com', email_verified: true })
+    .firestore();
+  await assertSucceeds(getDocs(collection(adminDb, 'crm_access_requests')));
+  await assertSucceeds(
+    setDoc(
+      doc(adminDb, 'crm_access_requests', 'nieuw@bedrijf.nl'),
+      { status: 'approved' },
+      { merge: true }
+    )
+  );
+
+  const approvedDb = testEnv
+    .authenticatedContext('approved-uid', { email: 'nieuw@bedrijf.nl', email_verified: true })
+    .firestore();
+  await assertSucceeds(
+    setDoc(doc(approvedDb, 'users', 'approved-uid'), {
+      email: 'nieuw@bedrijf.nl',
+      role: 'agent',
+      is_super_admin: false,
+      org_id: 'org_bedrijf_456',
+      company_name: 'Bedrijf BV',
+      allowed_companies: ['Bedrijf BV'],
+    })
+  );
+
   console.log('Firestore rules emulator checks passed.');
 } finally {
   await testEnv.cleanup();
