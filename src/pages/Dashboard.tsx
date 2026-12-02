@@ -1,5 +1,5 @@
 // Dashboard page
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
@@ -26,6 +26,11 @@ import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useD2DStore } from '@/stores/d2dStore';
 import { filterRecordsForUser, isSuperAdminUser } from '@/lib/companyAccess';
+import {
+  reviewAccessRequest,
+  subscribeToAccessRequests,
+  type AccessRequest,
+} from '@/lib/firebase';
 import { isCoreEcosystemCompany, type Candidate, type Deal, type Contact, type Activity as ActivityType, type Job } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -48,6 +53,9 @@ import {
   Sparkles,
   Bot,
   FileText,
+  UserPlus,
+  XCircle,
+  Mail,
 } from 'lucide-react';
 
 interface StatCardProps {
@@ -62,24 +70,24 @@ interface StatCardProps {
 
 function StatCard({ title, value, description, trend, trendValue, icon: Icon, iconColor = 'text-primary' }: StatCardProps) {
   return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            <p className="mt-2 text-3xl font-bold">{value}</p>
+    <Card className="rounded-2xl border-border/60 shadow-xs">
+      <CardContent className="p-3.5 sm:p-5 lg:p-6">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs sm:text-sm font-medium text-muted-foreground truncate">{title}</p>
+            <p className="mt-1 sm:mt-2 text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">{value}</p>
             {description && (
-              <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+              <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">{description}</p>
             )}
             {trend && trendValue && (
-              <div className={`mt-2 flex items-center gap-1 text-sm ${trend === 'up' ? 'text-green-500' : 'text-red-500'}`}>
-                {trend === 'up' ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
+              <div className={`mt-1.5 sm:mt-2 flex items-center gap-1 text-xs sm:text-sm ${trend === 'up' ? 'text-green-500' : 'text-red-500'}`}>
+                {trend === 'up' ? <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" /> : <ArrowDownRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
                 <span>{trendValue}</span>
               </div>
             )}
           </div>
-          <div className={`rounded-lg bg-primary/10 p-3 ${iconColor}`}>
-            <Icon className="h-6 w-6" />
+          <div className={`rounded-xl bg-primary/10 p-2 sm:p-3 shrink-0 ${iconColor}`}>
+            <Icon className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
           </div>
         </div>
       </CardContent>
@@ -100,10 +108,10 @@ function PipelineOverview({ deals }: { deals: Deal[] }) {
   const totalValue = deals.reduce((sum, d) => sum + d.value, 0);
 
   return (
-    <Card className="col-span-2">
-      <CardHeader>
-        <CardTitle>Pipeline Overview</CardTitle>
-        <CardDescription>{defaultPipeline?.name}</CardDescription>
+    <Card className="lg:col-span-2 rounded-2xl border-border/60">
+      <CardHeader className="pb-3 sm:pb-4">
+        <CardTitle className="text-base sm:text-lg">Pipeline Overview</CardTitle>
+        <CardDescription className="text-xs">{defaultPipeline?.name}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
@@ -852,6 +860,38 @@ export function Dashboard() {
     });
   };
 
+  // Access requests state (exclusief voor Jamal / super-admin)
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
+  useEffect(() => {
+    if (!isSuperAdmin) {
+      setAccessRequests([]);
+      return;
+    }
+    const unsub = subscribeToAccessRequests((items) => {
+      setAccessRequests(items);
+    });
+    return () => unsub();
+  }, [isSuperAdmin]);
+
+  const pendingRequests = useMemo(
+    () => accessRequests.filter((r) => r.status === 'pending'),
+    [accessRequests]
+  );
+
+  const handleReviewRequest = async (req: AccessRequest, decision: 'approved' | 'rejected') => {
+    try {
+      await reviewAccessRequest(req.id, decision, user?.email || 'info@jamaldrenthe.com');
+      toast.success(
+        decision === 'approved'
+          ? `${req.name} (${req.email}) is goedgekeurd en kan nu zijn/haar account activeren.`
+          : `Aanvraag van ${req.name} is afgewezen.`
+      );
+    } catch (err) {
+      console.error('Fout bij beoordelen aanvraag:', err);
+      toast.error('Kon de aanvraagstatus niet bijwerken.');
+    }
+  };
+
   // Calculate stats from accessible records
   const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + d.value, 0);
   const wonDeals = accessibleDeals.filter((d) => d.stage === 'closed-won');
@@ -859,11 +899,11 @@ export function Dashboard() {
   const activeDeals = accessibleDeals.filter((d) => d.stage !== 'closed-won' && d.stage !== 'closed-lost').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header & Multi-Tenant Company Badge */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">
             Welkom terug, {user?.name?.split(' ')[0] || 'Gebruiker'}!
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -872,29 +912,97 @@ export function Dashboard() {
         </div>
 
         {/* Company Isolation Status Pill */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {isCore ? (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-600 dark:text-emerald-400 font-medium shadow-xs">
-              <Layers className="h-4 w-4" />
-              <span>Core Ecosysteem ({user?.company_name || 'CRMos'})</span>
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-[11px] sm:text-xs text-emerald-600 dark:text-emerald-400 font-medium shadow-xs">
+              <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+              <span className="truncate">Core ({user?.company_name || 'CRMos'})</span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 text-xs text-indigo-500 font-medium shadow-xs">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Geïsoleerd Bedrijf: {user?.company_name || 'Eigen Workspace'}</span>
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 text-[11px] sm:text-xs text-indigo-500 font-medium shadow-xs">
+              <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+              <span className="truncate">Workspace: {user?.company_name || 'Eigen Bedrijf'}</span>
             </div>
           )}
 
           {isSuperAdmin && adminCompanyFilter && adminCompanyFilter !== 'all' && (
-            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-xs">
+            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-[11px]">
               Filter: {adminCompanyFilter === 'crmos_core' ? 'CRMos Core' : adminCompanyFilter}
             </Badge>
           )}
         </div>
       </div>
 
-      {/* Main Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
+      {/* Admin Access Requests Panel (Exclusief voor Jamal) */}
+      {isSuperAdmin && pendingRequests.length > 0 && (
+        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5 shadow-xs">
+          <CardHeader className="pb-2.5 sm:pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="rounded-xl bg-amber-500/15 p-2 text-amber-600 dark:text-amber-400">
+                  <UserPlus className="h-4 w-4" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm sm:text-base">
+                    Openstaande Toegangsaanvragen ({pendingRequests.length})
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Nieuwe gebruikers kunnen pas een account activeren na jouw goedkeuring.
+                  </CardDescription>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/80 p-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-xs sm:text-sm text-foreground">{req.name}</span>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {req.company_name}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1 truncate">
+                    <Mail className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{req.email}</span>
+                  </p>
+                  {req.motivation && (
+                    <p className="text-[11px] text-muted-foreground/90 italic line-clamp-2">
+                      “{req.motivation}”
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleReviewRequest(req, 'rejected')}
+                    className="h-8 rounded-full text-xs text-destructive border-destructive/30 hover:bg-destructive/10 flex-1 sm:flex-none"
+                  >
+                    <XCircle className="h-3.5 w-3.5 mr-1" />
+                    Afwijzen
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleReviewRequest(req, 'approved')}
+                    className="h-8 rounded-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex-1 sm:flex-none"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                    Goedkeuren
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Main Stats (Mobile-first 2 columns, desktop 4 columns) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <StatCard
           title="Pipeline Value"
           value={`€${totalPipelineValue.toLocaleString()}`}
@@ -919,7 +1027,7 @@ export function Dashboard() {
           iconColor="text-purple-500"
         />
         <StatCard
-          title="Toegankelijke Contacten"
+          title="Mijn Contacten"
           value={accessibleContacts.length}
           trend="up"
           trendValue="+24"
@@ -928,13 +1036,13 @@ export function Dashboard() {
         />
       </div>
 
-      {/* Tabs for different views */}
+      {/* Tabs for different views (horizontally scrollable on small screens) */}
       <Tabs defaultValue="sales" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="sales">Sales &amp; Deals</TabsTrigger>
-          <TabsTrigger value="field-sales">Field Sales (D2D)</TabsTrigger>
-          <TabsTrigger value="recruitment">Recruitment</TabsTrigger>
-          <TabsTrigger value="contact-center">Contact Center</TabsTrigger>
+        <TabsList className="w-full sm:w-auto overflow-x-auto flex-nowrap justify-start h-auto p-1">
+          <TabsTrigger value="sales" className="shrink-0 text-xs sm:text-sm">Sales &amp; Deals</TabsTrigger>
+          <TabsTrigger value="field-sales" className="shrink-0 text-xs sm:text-sm">Field Sales (D2D)</TabsTrigger>
+          <TabsTrigger value="recruitment" className="shrink-0 text-xs sm:text-sm">Recruitment</TabsTrigger>
+          <TabsTrigger value="contact-center" className="shrink-0 text-xs sm:text-sm">Contact Center</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sales" className="space-y-4">

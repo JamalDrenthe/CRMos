@@ -417,48 +417,30 @@ export function canUserAccessRecord(
     return true;
   }
 
-  const userCompanyName = normalizeCompanyName(user.company_name);
   const userOrgId = user.org_id;
-  const isUserInCoreEcosystem = isCoreEcosystemCompany(user.company_name);
+  const hasCoreOrgAssignment = userOrgId === 'default_org';
 
-  // 2. Direct organization ID match
+  // 2. Direct organization ID match (primaire tenant-grens, gelijk aan firestore.rules)
   if (record.org_id && userOrgId && record.org_id === userOrgId) {
     return true;
   }
 
-  // 3. Direct company name match (only match tenant company name, not customer company)
-  const recordCompanyName = normalizeCompanyName(record.company_name);
-  if (recordCompanyName && userCompanyName && recordCompanyName === userCompanyName) {
-    return true;
+  // 3. Explicit multi-company sharing ONLY for users assigned to the shared core pool
+  if (hasCoreOrgAssignment) {
+    const isCoreRecord =
+      record.is_crmos_core === true ||
+      record.org_id === 'default_org' ||
+      record.org_id === 'crmosone-dev' ||
+      record.org_id === 'org1' ||
+      record.source === 'HubSpot CRM' ||
+      (record.allowed_companies && record.allowed_companies.some((c) => isCoreEcosystemCompany(c)));
+
+    if (isCoreRecord) {
+      return true;
+    }
   }
 
-  // 4. Explicit multi-company sharing array
-  if (record.allowed_companies && Array.isArray(record.allowed_companies)) {
-    const hasExplicitAccess = record.allowed_companies.some((ac) => {
-      const normalizedAllowed = normalizeCompanyName(ac);
-      return (
-        normalizedAllowed === userCompanyName ||
-        (isUserInCoreEcosystem && isCoreEcosystemCompany(normalizedAllowed))
-      );
-    });
-    if (hasExplicitAccess) return true;
-  }
-
-  // 5. CRMos Core Data (HubSpot data, default_org, crmosone-dev):
-  // Visibile to CRMos, VVC, Quantum Initium, Logs Rent, Djobba, and Trusting Work
-  const isCoreRecord =
-    record.is_crmos_core === true ||
-    record.org_id === 'default_org' ||
-    record.org_id === 'crmosone-dev' ||
-    record.org_id === 'org1' ||
-    record.source === 'HubSpot CRM' ||
-    (record.allowed_companies && record.allowed_companies.some((c) => isCoreEcosystemCompany(c)));
-
-  if (isCoreRecord && isUserInCoreEcosystem) {
-    return true;
-  }
-
-  // 6. Otherwise: denied (strictly isolated)
+  // 4. Otherwise: denied (nieuwe/externe gebruikers zien NOOIT contacten of data van andere gebruikers)
   return false;
 }
 

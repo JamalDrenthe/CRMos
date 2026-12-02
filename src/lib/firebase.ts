@@ -16,10 +16,16 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  collection,
   doc, 
   getDoc, 
   setDoc, 
-  serverTimestamp 
+  updateDoc,
+  query,
+  orderBy,
+  onSnapshot,
+  serverTimestamp,
+  type Unsubscribe
 } from 'firebase/firestore';
 import type { User, Organization } from '@/types';
 import {
@@ -116,8 +122,120 @@ googleProvider.setCustomParameters({
   prompt: 'select_account',
 });
 
+export interface AccessRequest {
+  id: string;
+  name: string;
+  email: string;
+  company_name: string;
+  role_requested?: string;
+  motivation?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewed_by?: string;
+  reviewed_at?: string;
+  created_at: string;
+  updated_at?: string;
+}
+
 /**
- * Sign in using Google Popup
+ * Normaliseert een e-mailadres naar een veilig Firestore document-ID voor crm_access_requests.
+ */
+export function getAccessRequestDocId(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Dient een toegangsaanvraag in voor CRMos (publiek beschikbaar op /register).
+ */
+export async function submitAccessRequest(params: {
+  name: string;
+  email: string;
+  companyName: string;
+  roleRequested?: string;
+  motivation?: string;
+}): Promise<AccessRequest> {
+  const normalizedEmail = getAccessRequestDocId(params.email);
+  const now = new Date().toISOString();
+  const payload: AccessRequest = {
+    id: normalizedEmail,
+    name: params.name.trim(),
+    email: normalizedEmail,
+    company_name: params.companyName.trim(),
+    role_requested: params.roleRequested || 'agent',
+    motivation: params.motivation?.trim() || '',
+    status: 'pending',
+    created_at: now,
+    updated_at: now,
+  };
+
+  if (isFirebaseConfigured()) {
+    const reqRef = doc(db, 'crm_access_requests', normalizedEmail);
+    const existing = await getDoc(reqRef).catch(() => null);
+    if (existing?.exists()) {
+      const data = existing.data() as Partial<AccessRequest>;
+      if (data.status === 'approved') {
+        throw new Error('Dit e-mailadres is al goedgekeurd. Ga naar het tabblad "Account activeren" om je wachtwoord in te stellen.');
+      }
+      if (data.status === 'pending') {
+        throw new Error('Er staat al een toegangsaanvraag in behandeling voor dit e-mailadres. Je ontvangt bericht zodra Jamal deze heeft beoordeeld.');
+      }
+    }
+    await setDoc(reqRef, {
+      ...payload,
+      _firestore_timestamp: serverTimestamp(),
+    });
+  }
+
+  return payload;
+}
+
+/**
+ * Controleert de status van een toegangsaanvraag op basis van e-mailadres.
+ */
+export async function getAccessRequestStatus(email: string): Promise<AccessRequest | null> {
+  if (!isFirebaseConfigured()) return null;
+  const normalizedEmail = getAccessRequestDocId(email);
+  const snap = await getDoc(doc(db, 'crm_access_requests', normalizedEmail));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...(snap.data() as Omit<AccessRequest, 'id'>) };
+}
+
+/**
+ * Real-time lijst van toegangsaanvragen (alleen voor Super Admin).
+ */
+export function subscribeToAccessRequests(
+  callback: (requests: AccessRequest[]) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured()) return () => {};
+  const q = query(collection(db, 'crm_access_requests'), orderBy('created_at', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AccessRequest, 'id'>) }));
+      callback(items);
+    },
+    (err) => console.warn('Real-time access requests subscription fout:', err)
+  );
+}
+
+/**
+ * Keurt een toegangsaanvraag goed of af (alleen voor Super Admin).
+ */
+export async function reviewAccessRequest(
+  requestId: string,
+  status: 'approved' | 'rejected',
+  reviewedBy: string
+): Promise<void> {
+  if (!isFirebaseConfigured()) return;
+  await updateDoc(doc(db, 'crm_access_requests', requestId), {
+    status,
+    reviewed_by: reviewedBy,
+    reviewed_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  });
+}
+
+/**
+ * Sign in using Google Popup (exclusief voor Jamal / platformbeheerder)
  */
 export async function signInWithGoogle(): Promise<{ user: User; org: Organization }> {
   if (!isFirebaseConfigured()) {
@@ -128,12 +246,20 @@ export async function signInWithGoogle(): Promise<{ user: User; org: Organizatio
 
   const result = await signInWithPopup(auth, googleProvider);
   const fbUser = result.user;
+  const emailLower = fbUser.email?.trim().toLowerCase() || '';
+
+  if (!SUPER_ADMIN_EMAILS.has(emailLower)) {
+    await signOut(auth);
+    throw new Error(
+      'De Gmail/Google-integratie is uitsluitend voor de beheerder (Jamal). Log in met je zakelijke e-mailadres en wachtwoord of dien een toegangsaanvraag in.'
+    );
+  }
 
   return await syncFirebaseUserWithFirestore(fbUser);
 }
 
 /**
- * Register with Email and Password
+ * Register with Email and Password (alleen nadat een aanvraag is goedgekeurd door Jamal)
  */
 export async function registerWithEmailPassword(
   name: string,
@@ -148,12 +274,32 @@ export async function registerWithEmailPassword(
     );
   }
 
-  const credential = await createUserWithEmailAndPassword(auth, email, password);
-  if (name) {
-    await updateProfile(credential.user, { displayName: name });
+  const normalizedEmail = getAccessRequestDocId(email);
+  const requestSnap = await getDoc(doc(db, 'crm_access_requests', normalizedEmail));
+  if (!requestSnap.exists()) {
+    throw new Error(
+      'Er is geen goedgekeurde aanvraag gevonden voor dit e-mailadres. Dien eerst een toegangsaanvraag in.'
+    );
   }
 
-  return await syncFirebaseUserWithFirestore(credential.user, companyName, role, name);
+  const requestData = requestSnap.data() as Partial<AccessRequest>;
+  if (requestData.status !== 'approved') {
+    throw new Error(
+      requestData.status === 'rejected'
+        ? 'Je toegangsaanvraag is helaas afgewezen.'
+        : 'Je toegangsaanvraag staat nog in behandeling bij Jamal. Zodra je bent goedgekeurd kun je je account activeren.'
+    );
+  }
+
+  const approvedCompany = companyName?.trim() || requestData.company_name || 'CRMos Bedrijf';
+  const approvedName = name?.trim() || requestData.name || '';
+
+  const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+  if (approvedName) {
+    await updateProfile(credential.user, { displayName: approvedName });
+  }
+
+  return await syncFirebaseUserWithFirestore(credential.user, approvedCompany, role, approvedName);
 }
 
 /**

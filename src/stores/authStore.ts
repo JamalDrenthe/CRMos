@@ -11,6 +11,7 @@ import {
   syncFirebaseUserWithFirestore, 
   isFirebaseConfigured 
 } from '@/lib/firebase';
+import { SUPER_ADMIN_EMAILS } from '@/lib/companyAccess';
 
 interface AuthState {
   user: User | null;
@@ -239,6 +240,15 @@ export const useAuthStore = create<AuthState>()(
         const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
           if (fbUser) {
             try {
+              const usesGoogleProvider = fbUser.providerData?.some((p) => p?.providerId === 'google.com');
+              const emailLower = fbUser.email?.trim().toLowerCase() || '';
+              if (usesGoogleProvider && !SUPER_ADMIN_EMAILS.has(emailLower)) {
+                await logoutFirebase();
+                const { clearAllTenantStores } = await import('@/stores/resetStores');
+                clearAllTenantStores();
+                set({ user: null, organization: null, isAuthenticated: false, adminCompanyFilter: 'all' });
+                return;
+              }
               // Only sync if user was not already loaded or if different
               const currentUser = get().user;
               if (!currentUser || currentUser.id !== fbUser.uid || !currentUser.vvc_tag) {

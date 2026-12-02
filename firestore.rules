@@ -277,5 +277,25 @@ service cloud.firestore {
       allow create: if canCreateTenant();
       allow update, delete: if canUpdateTenant();
     }
+
+    // Toegangsaanvragen: bezoekers kunnen een aanvraag indienen (pending),
+    // alleen admins mogen de lijst lezen, goedkeuren of afwijzen.
+    match /crm_access_requests/{requestId} {
+      allow get: if isPrivileged() || requestId.matches('^[^/]+@[^/]+\\.[^/]+$');
+      allow list: if isPrivileged();
+      allow create: if
+        request.resource.data.keys().hasAll(['email', 'name', 'company_name', 'status', 'created_at']) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() > 3 &&
+        request.resource.data.email.size() < 255 &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() > 0 &&
+        request.resource.data.name.size() < 120 &&
+        request.resource.data.company_name is string &&
+        request.resource.data.company_name.size() > 0 &&
+        request.resource.data.company_name.size() < 120;
+      allow update, delete: if isPrivileged();
+    }
   }
 }
