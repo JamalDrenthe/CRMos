@@ -3,18 +3,43 @@ const path = require('path');
 const sharp = require('sharp');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const MASTER_SVG_PATH = path.join(
-  __dirname,
-  '..',
-  'public',
-  'favicon.svg'
-);
 
-// Fallback to brain master vector if available
-const BRAIN_SVG_PATH =
-  '/home/jsdrenthe/.gemini/antigravity/brain/9e45151b-879f-4a4c-9444-932a3fd440a1/scratch/logo-square.svg';
-
-const sourceSvgPath = fs.existsSync(BRAIN_SVG_PATH) ? BRAIN_SVG_PATH : MASTER_SVG_PATH;
+// Clean, high-contrast transparent vector SVG (renders crisply on both light & dark backgrounds)
+const CLEAN_FAVICON_SVG = `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="45%" stop-color="#6366f1"/>
+      <stop offset="75%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#60a5fa"/>
+      <stop offset="80%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </radialGradient>
+    <linearGradient id="arc-grad" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+    <linearGradient id="chrome-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="50" cy="50" r="43" fill="url(#core-glow)" opacity="0.22"/>
+  <circle cx="50" cy="50" r="44" stroke="url(#ring-grad)" stroke-width="2.8" stroke-dasharray="4 2 12 3 24 4" opacity="0.9"/>
+  <circle cx="50" cy="6" r="2.8" fill="#38bdf8"/>
+  <circle cx="50" cy="50" r="47" stroke="url(#ring-grad)" stroke-width="1" stroke-dasharray="2 18 1 24" stroke-opacity="0.35"/>
+  <path d="M 45 22 C 28 24 16 38 16 52 C 16 67 28 80 46 80 C 58 80 68 73 73 63" stroke="url(#ring-grad)" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M 55 78 C 72 76 84 62 84 48 C 84 33 72 20 54 20 C 42 20 32 27 27 37" stroke="url(#arc-grad)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="95 15"/>
+  <polygon points="50,33 67,50 50,67 33,50" fill="#3b82f6" fill-opacity="0.16" stroke="url(#chrome-grad)" stroke-width="1.8"/>
+  <circle cx="50" cy="50" r="7.5" fill="url(#core-glow)"/>
+  <circle cx="50" cy="50" r="3.2" fill="#ffffff"/>
+</svg>`;
 
 /**
  * Packs multiple PNG buffers into a valid Windows/Browser ICO file
@@ -54,62 +79,25 @@ function createIcoFromPngs(pngBuffersWithSizes) {
 
 async function generateAllAssets() {
   console.log('🚀 LogoAnywhere: Brand Asset Generator gestart...');
-  console.log('📂 Bron SVG:', sourceSvgPath);
   console.log('📁 Doelmap:', PUBLIC_DIR);
 
-  const svgContent = fs.readFileSync(sourceSvgPath);
+  // 1. Write clean transparent Favicon SVG
+  fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon.svg'), CLEAN_FAVICON_SVG);
+  console.log('  ✓ public/favicon.svg (vector, 100% transparant)');
 
-  // 1. Transparent Master Logo (1024x1024)
+  const svgBuffer = Buffer.from(CLEAN_FAVICON_SVG);
+
+  // 2. Transparent Master Logo (1024x1024)
   console.log('Generating master transparent PNG...');
-  const masterPngBuffer = await sharp(svgContent, { density: 300 })
+  const masterPngBuffer = await sharp(svgBuffer, { density: 300 })
     .resize(1024, 1024, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'crmos-logo.png'), masterPngBuffer);
-  console.log('  ✓ public/crmos-logo.png (1024x1024, transparant)');
+  console.log('  ✓ public/crmos-logo.png (1024x1024, 100% transparant)');
 
-  // 2. Favicon SVG
-  // Modern, clean SVG favicon with dark/light mode compatibility
-  const cleanFaviconSvg = `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="45%" stop-color="#6366f1"/>
-      <stop offset="75%" stop-color="#8b5cf6"/>
-      <stop offset="100%" stop-color="#06b6d4"/>
-    </linearGradient>
-    <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="45%" stop-color="#60a5fa"/>
-      <stop offset="80%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#1e3a8a"/>
-    </radialGradient>
-    <linearGradient id="arc-grad" x1="15%" y1="15%" x2="85%" y2="85%">
-      <stop offset="0%" stop-color="#60a5fa"/>
-      <stop offset="50%" stop-color="#a855f7"/>
-      <stop offset="100%" stop-color="#ec4899"/>
-    </linearGradient>
-    <linearGradient id="chrome-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.25"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.95"/>
-      <stop offset="100%" stop-color="#64748b" stop-opacity="0.3"/>
-    </linearGradient>
-  </defs>
-  <circle cx="50" cy="50" r="43" fill="url(#core-glow)" opacity="0.35"/>
-  <circle cx="50" cy="50" r="44" stroke="url(#ring-grad)" stroke-width="2.5" stroke-dasharray="4 2 12 3 24 4" opacity="0.85"/>
-  <circle cx="50" cy="6" r="2.5" fill="#ffffff"/>
-  <circle cx="50" cy="50" r="47" stroke="#ffffff" stroke-width="1" stroke-dasharray="2 18 1 24" stroke-opacity="0.2"/>
-  <path d="M 45 22 C 28 24 16 38 16 52 C 16 67 28 80 46 80 C 58 80 68 73 73 63" stroke="url(#ring-grad)" stroke-width="6" stroke-linecap="round"/>
-  <path d="M 55 78 C 72 76 84 62 84 48 C 84 33 72 20 54 20 C 42 20 32 27 27 37" stroke="url(#arc-grad)" stroke-width="5" stroke-linecap="round" stroke-dasharray="95 15"/>
-  <polygon points="50,33 67,50 50,67 33,50" fill="#ffffff" fill-opacity="0.1" stroke="url(#chrome-grad)" stroke-width="1.5"/>
-  <circle cx="50" cy="50" r="7.5" fill="url(#core-glow)"/>
-  <circle cx="50" cy="50" r="3.2" fill="#ffffff"/>
-</svg>`;
-  fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon.svg'), cleanFaviconSvg);
-  console.log('  ✓ public/favicon.svg (vector, schaalbaar)');
-
-  // 3. Classical Multi-Size Favicon (favicon.ico: 16x16, 32x32, 48x48)
-  console.log('Generating favicon.ico...');
+  // 3. Classical Multi-Size Favicon (favicon.ico: 16x16, 32x32, 48x48, 100% transparant)
+  console.log('Generating transparent favicon.ico & PNG favicons...');
   const icoPng16 = await sharp(masterPngBuffer).resize(16, 16).png().toBuffer();
   const icoPng32 = await sharp(masterPngBuffer).resize(32, 32).png().toBuffer();
   const icoPng48 = await sharp(masterPngBuffer).resize(48, 48).png().toBuffer();
@@ -126,10 +114,10 @@ async function generateAllAssets() {
     { width: 48, height: 48, buffer: icoPng48 },
   ]);
   fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon.ico'), icoBuffer);
-  console.log('  ✓ public/favicon.ico (16, 32, 48 px multi-size ICO)');
+  console.log('  ✓ public/favicon.ico (16, 32, 48 px multi-size transparante ICO)');
   console.log('  ✓ public/favicon-16.png, favicon-32.png, favicon-48.png, favicon-64.png');
 
-  // 4. Apple Touch Icon (180x180 - Apple OLED Midnight #09090b background, 140x140 logo inner)
+  // 4. Apple Touch Icon (180x180 - vaste lichte achtergrond #f8fafc omdat iOS transparantie zwart maakt)
   console.log('Generating apple-touch-icon.png...');
   const appleInner = await sharp(masterPngBuffer).resize(140, 140, { fit: 'contain' }).png().toBuffer();
   const appleCanvas = await sharp({
@@ -137,17 +125,17 @@ async function generateAllAssets() {
       width: 180,
       height: 180,
       channels: 4,
-      background: { r: 9, g: 9, b: 11, alpha: 1 }, // #09090b
+      background: { r: 248, g: 250, b: 252, alpha: 1 }, // #f8fafc
     },
   })
     .composite([{ input: appleInner, top: 20, left: 20 }])
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'apple-touch-icon.png'), appleCanvas);
-  console.log('  ✓ public/apple-touch-icon.png (180x180, Apple OLED background)');
+  console.log('  ✓ public/apple-touch-icon.png (180x180, #f8fafc achtergrond)');
 
-  // 5. Android Chrome / PWA Icons (192x192 & 512x512 with safe-zone margin)
-  console.log('Generating Android/PWA icons...');
+  // 5. Android Chrome / PWA Icons (192x192 & 512x512 - transparant met 10% safe-zone marge)
+  console.log('Generating transparent Android/PWA icons...');
   for (const size of [192, 512]) {
     const innerSize = Math.round(size * 0.82);
     const offset = Math.round((size - innerSize) / 2);
@@ -157,7 +145,7 @@ async function generateAllAssets() {
         width: size,
         height: size,
         channels: 4,
-        background: { r: 9, g: 9, b: 11, alpha: 1 },
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
       },
     })
       .composite([{ input: pwaInner, top: offset, left: offset }])
@@ -166,10 +154,10 @@ async function generateAllAssets() {
 
     fs.writeFileSync(path.join(PUBLIC_DIR, `android-chrome-${size}x${size}.png`), pwaCanvas);
     fs.writeFileSync(path.join(PUBLIC_DIR, `favicon-${size}.png`), pwaCanvas);
-    console.log(`  ✓ public/android-chrome-${size}x${size}.png & favicon-${size}.png`);
+    console.log(`  ✓ public/android-chrome-${size}x${size}.png & favicon-${size}.png (transparant)`);
   }
 
-  // 6. Social Avatar (1000x1000 - 20% safe zone margin for circular crops on X/Twitter, LinkedIn, Instagram)
+  // 6. Social Avatar (1000x1000 - transparant met 20% safe zone margin voor ronde crops)
   console.log('Generating social-avatar.png...');
   const avatarInner = await sharp(masterPngBuffer).resize(720, 720, { fit: 'contain' }).png().toBuffer();
   const avatarCanvas = await sharp({
@@ -177,14 +165,14 @@ async function generateAllAssets() {
       width: 1000,
       height: 1000,
       channels: 4,
-      background: { r: 9, g: 9, b: 11, alpha: 1 },
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
     },
   })
     .composite([{ input: avatarInner, top: 140, left: 140 }])
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'social-avatar.png'), avatarCanvas);
-  console.log('  ✓ public/social-avatar.png (1000x1000, 20% circular safe zone)');
+  console.log('  ✓ public/social-avatar.png (1000x1000, 20% safe zone, transparant)');
 
   // 7. Open Graph Preview (1200x630 - Apple Cinematic Hero card)
   console.log('Generating og-image.png (1200x630)...');

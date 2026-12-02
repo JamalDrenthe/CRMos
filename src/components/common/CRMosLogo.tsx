@@ -51,13 +51,13 @@ export function CRMosEmblem({ className = 'h-full w-full' }: { className?: strin
           <stop offset="100%" stopColor="#64748b" stopOpacity="0.3" />
         </linearGradient>
       </defs>
-      <circle cx="50" cy="50" r="43" fill="url(#crmos-core-glow)" opacity="0.35" />
-      <circle cx="50" cy="50" r="44" stroke="url(#crmos-ring-grad)" strokeWidth="2.5" strokeDasharray="4 2 12 3 24 4" opacity="0.85" />
-      <circle cx="50" cy="6" r="2.5" fill="#ffffff" />
-      <circle cx="50" cy="50" r="47" stroke="#ffffff" strokeWidth="1" strokeDasharray="2 18 1 24" strokeOpacity="0.2" />
-      <path d="M 45 22 C 28 24 16 38 16 52 C 16 67 28 80 46 80 C 58 80 68 73 73 63" stroke="url(#crmos-ring-grad)" strokeWidth="6" strokeLinecap="round" />
-      <path d="M 55 78 C 72 76 84 62 84 48 C 84 33 72 20 54 20 C 42 20 32 27 27 37" stroke="url(#crmos-arc-grad)" strokeWidth="5" strokeLinecap="round" strokeDasharray="95 15" />
-      <polygon points="50,33 67,50 50,67 33,50" fill="#ffffff" fillOpacity="0.1" stroke="url(#crmos-chrome-grad)" strokeWidth="1.5" />
+      <circle cx="50" cy="50" r="43" fill="url(#crmos-core-glow)" opacity="0.22" />
+      <circle cx="50" cy="50" r="44" stroke="url(#crmos-ring-grad)" strokeWidth="2.8" strokeDasharray="4 2 12 3 24 4" opacity="0.9" />
+      <circle cx="50" cy="6" r="2.8" fill="#38bdf8" />
+      <circle cx="50" cy="50" r="47" stroke="url(#crmos-ring-grad)" strokeWidth="1" strokeDasharray="2 18 1 24" strokeOpacity="0.35" />
+      <path d="M 45 22 C 28 24 16 38 16 52 C 16 67 28 80 46 80 C 58 80 68 73 73 63" stroke="url(#crmos-ring-grad)" strokeWidth="6.5" strokeLinecap="round" />
+      <path d="M 55 78 C 72 76 84 62 84 48 C 84 33 72 20 54 20 C 42 20 32 27 27 37" stroke="url(#crmos-arc-grad)" strokeWidth="5.5" strokeLinecap="round" strokeDasharray="95 15" />
+      <polygon points="50,33 67,50 50,67 33,50" fill="#3b82f6" fillOpacity="0.16" stroke="url(#crmos-chrome-grad)" strokeWidth="1.8" />
       <circle cx="50" cy="50" r="7.5" fill="url(#crmos-core-glow)" />
       <circle cx="50" cy="50" r="3.2" fill="#ffffff" />
     </svg>
@@ -83,7 +83,7 @@ export const CRMosLogo: React.FC<CRMosLogoProps> = ({
         className={cn(
           'relative shrink-0 transition-all duration-300 group-hover:scale-105',
           variant === 'badge' &&
-            'rounded-2xl p-1 bg-[#09090b] shadow-lg shadow-black/20 border border-white/15',
+            'rounded-2xl p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-lg shadow-black/10 border border-border/60 dark:border-white/15',
           variant === 'badge' && animated && 'crmos-anim-badge',
           variant === 'monochrome' && 'grayscale'
         )}
