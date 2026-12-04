@@ -9,6 +9,7 @@ import {
   collection,
   doc,
   getDocs,
+  getDoc,
   setDoc,
 } from 'firebase/firestore';
 
@@ -87,7 +88,7 @@ try {
       email: 'wachtend@bedrijf.nl',
       role: 'agent',
       is_super_admin: false,
-      org_id: 'org_bedrijf_123',
+      org_id: 'org_unapproved-uid',
       company_name: 'Bedrijf BV',
       allowed_companies: ['Bedrijf BV'],
     })
@@ -109,16 +110,28 @@ try {
   const approvedDb = testEnv
     .authenticatedContext('approved-uid', { email: 'nieuw@bedrijf.nl', email_verified: true })
     .firestore();
-  await assertSucceeds(
-    setDoc(doc(approvedDb, 'users', 'approved-uid'), {
-      email: 'nieuw@bedrijf.nl',
-      role: 'agent',
-      is_super_admin: false,
-      org_id: 'org_bedrijf_456',
-      company_name: 'Bedrijf BV',
-      allowed_companies: ['Bedrijf BV'],
-    })
-  );
+  const profile = {
+    email: 'nieuw@bedrijf.nl', role: 'agent', is_super_admin: false,
+    org_id: 'org_approved-uid', company_name: 'Bedrijf BV', allowed_companies: ['Bedrijf BV'],
+  };
+  const profileRef = doc(approvedDb, 'users', 'approved-uid');
+  const unverifiedDb = testEnv.authenticatedContext('approved-uid', {
+    email: profile.email, email_verified: false,
+  }).firestore();
+  await assertFails(setDoc(doc(unverifiedDb, 'users', 'approved-uid'), profile));
+  await assertFails(setDoc(profileRef, { ...profile, org_id: 'org-acme' }));
+  await assertFails(setDoc(profileRef, { ...profile, company_name: 'Acme', allowed_companies: ['Acme'] }));
+  await assertFails(getDoc(doc(unauthenticatedDb, 'crm_access_requests', profile.email)));
+  await assertSucceeds(getDoc(doc(unauthenticatedDb, 'crm_activation_checks', profile.email)));
+  await assertFails(getDoc(doc(unauthenticatedDb, 'crm_activation_checks', 'pending@example.com')));
+  const googleDb = testEnv.authenticatedContext('approved-uid', {
+    email: profile.email, email_verified: true, firebase: { sign_in_provider: 'google.com' },
+  }).firestore();
+  await assertFails(setDoc(doc(googleDb, 'users', 'approved-uid'), profile));
+  await assertSucceeds(setDoc(profileRef, profile));
+  await assertSucceeds(setDoc(doc(approvedDb, 'organizations', profile.org_id), { name: profile.company_name }));
+  await assertFails(setDoc(doc(approvedDb, 'organizations', 'org-acme'), { name: 'Acme' }));
+  await assertFails(getDoc(doc(approvedDb, 'organizations', profile.org_id, 'integrations', 'provider')));
 
   console.log('Firestore rules emulator checks passed.');
 } finally {

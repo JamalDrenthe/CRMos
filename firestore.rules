@@ -4,7 +4,10 @@ service cloud.firestore {
 
     // Helper function om te controleren of de gebruiker ingelogd is
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null && (
+        request.auth.token.firebase.sign_in_provider != 'google.com' ||
+        (request.auth.token.email_verified && request.auth.token.email in ['info@jamaldrenthe.com', 'info@crmos.one'])
+      );
     }
 
     // Admin: primair via custom claim `admin` (gezet via Admin SDK).
@@ -68,6 +71,11 @@ service cloud.firestore {
          request.resource.data.org_id == resource.data.org_id);
     }
 
+    function approvedForCompany(email, company) {
+      let approval = get(/databases/$(database)/documents/crm_access_requests/$(email)).data;
+      return approval.status == 'approved' && approval.company_name == company && approval.email == email;
+    }
+
     // Gebruikersprofielen
     match /users/{userId} {
       allow get: if isPrivileged() || (isAuthenticated() && request.auth.uid == userId);
@@ -80,13 +88,11 @@ service cloud.firestore {
         (isAuthenticated() && request.auth.uid == userId &&
          request.resource.data.get('is_super_admin', false) == false &&
          request.resource.data.get('role', 'agent') == 'agent' &&
-         request.resource.data.get('org_id', '') != '' &&
-         request.resource.data.get('org_id', '') != 'default_org' &&
-         request.resource.data.get('allowed_companies', []).size() == 1 &&
-         request.resource.data.get('allowed_companies', [])[0] ==
-           request.resource.data.get('company_name', '') &&
-         exists(/databases/$(database)/documents/crm_access_requests/$(request.auth.token.email.lower())) &&
-         get(/databases/$(database)/documents/crm_access_requests/$(request.auth.token.email.lower())).data.status == 'approved');
+         request.auth.token.email_verified &&
+         request.resource.data.email.lower() == request.auth.token.email.lower() &&
+         request.resource.data.org_id == 'org_' + userId &&
+         request.resource.data.allowed_companies == [request.resource.data.company_name] &&
+         approvedForCompany(request.auth.token.email.lower(), request.resource.data.company_name));
       // Bijwerken van je eigen profiel: privilege-velden (role, is_super_admin,
       // org_id, company_name) mogen niet wijzigen; admin mag alles.
       allow update: if isPrivileged() ||
@@ -101,7 +107,7 @@ service cloud.firestore {
       allow read: if isPrivileged() || (isAuthenticated() && orgId == userOrg());
       // Organisatie aanmaken mag bij registratie (eigen orgId), integraties
       // en overige wijzigingen alleen binnen eigen org of door admin/service.
-      allow create: if isPrivileged() || isAuthenticated();
+      allow create: if isPrivileged() || (isAuthenticated() && orgId == userOrg());
       allow update, delete: if isPrivileged() || (isAuthenticated() && orgId == userOrg());
 
       match /integrations/{integrationId} {
@@ -109,8 +115,8 @@ service cloud.firestore {
         allow read, write: if isPrivileged();
       }
 
-      match /{allSubcollections=**} {
-        allow read, write: if isPrivileged() || (isAuthenticated() && orgId == userOrg());
+      match /{subcollection}/{nested=**} {
+        allow read, write: if isPrivileged() || (subcollection != 'integrations' && isAuthenticated() && orgId == userOrg());
       }
     }
 
@@ -281,12 +287,19 @@ service cloud.firestore {
       allow update, delete: if canUpdateTenant();
     }
 
+    // A successful single-document read confirms approval without exposing applicant details.
+    // These documents are never written; a permitted read returns a missing snapshot.
+    match /crm_activation_checks/{email} {
+      allow get: if get(/databases/$(database)/documents/crm_access_requests/$(email)).data.status == 'approved';
+    }
+
     // Toegangsaanvragen: bezoekers kunnen een aanvraag indienen (pending),
     // alleen admins mogen de lijst lezen, goedkeuren of afwijzen.
     match /crm_access_requests/{requestId} {
-      allow get: if isPrivileged() || requestId.matches('^[^/]+@[^/]+\\.[^/]+$');
-      allow list: if isPrivileged();
-      allow create: if
+      allow get: if isAdmin() || (isAuthenticated() && request.auth.token.email_verified &&
+        requestId == request.auth.token.email.lower());
+      allow list: if isAdmin();
+      allow create: if requestId == request.resource.data.email.lower() &&
         request.resource.data.keys().hasAll(['email', 'name', 'company_name', 'status', 'created_at']) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.email is string &&
@@ -298,7 +311,7 @@ service cloud.firestore {
         request.resource.data.company_name is string &&
         request.resource.data.company_name.size() > 0 &&
         request.resource.data.company_name.size() < 120;
-      allow update, delete: if isPrivileged();
+      allow update, delete: if isAdmin();
     }
   }
 }

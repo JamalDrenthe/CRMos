@@ -27,7 +27,7 @@ interface AuthState {
   setAdminCompanyFilter: (filter: string) => void;
   login: (user: User, org: Organization) => void;
   loginWithGoogleAction: () => Promise<{ user: User; org: Organization }>;
-  registerWithEmailAction: (name: string, email: string, password: string, companyName?: string, role?: User['role']) => Promise<{ user: User; org: Organization }>;
+  registerWithEmailAction: (name: string, email: string, password: string, companyName?: string, role?: User['role']) => Promise<{ user: User; org: Organization } | null>;
   loginWithEmailAction: (email: string, password: string) => Promise<{ user: User; org: Organization }>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<User>) => void;
@@ -80,15 +80,9 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true, error: null });
         try {
           if (isFirebaseConfigured()) {
-            const { user, org } = await registerWithEmailPassword(name, email, password, companyName, role);
-            set({
-              user,
-              organization: org,
-              isAuthenticated: true,
-              isLoading: false,
-              error: null,
-            });
-            return { user, org };
+            await registerWithEmailPassword(email, password);
+            set({ user: null, organization: null, isAuthenticated: false, isLoading: false });
+            return null;
           } else {
             // Local Demo/Offline Registration
             const orgId = `org_${Math.random().toString(36).substring(2, 8)}`;

@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge';
 import { useAuthStore } from '@/stores/authStore';
 import { useCRMStore } from '@/stores/crmStore';
 import {
-  getAccessRequestStatus,
   isFirebaseConfigured,
   submitAccessRequest,
 } from '@/lib/firebase';
@@ -136,31 +135,9 @@ export function RegisterPage() {
 
     setIsLoading(true);
     try {
-      let resolvedName = name.trim();
-      let resolvedCompany = companyName.trim();
-
-      if (hasFirebase) {
-        const req = await getAccessRequestStatus(email.trim());
-        if (!req) {
-          setError('Geen aanvraag gevonden voor dit e-mailadres. Vraag eerst toegang aan.');
-          setIsLoading(false);
-          return;
-        }
-        if (req.status === 'pending') {
-          setError('Je aanvraag is nog in behandeling bij Jamal. Zodra je bent goedgekeurd kun je je account activeren.');
-          setIsLoading(false);
-          return;
-        }
-        if (req.status === 'rejected') {
-          setError('Je toegangsaanvraag is helaas afgewezen.');
-          setIsLoading(false);
-          return;
-        }
-        resolvedName = resolvedName || req.name;
-        resolvedCompany = resolvedCompany || req.company_name;
-      }
-
-      const { user: registeredUser } = await registerWithEmailAction(
+      const resolvedName = name.trim();
+      const resolvedCompany = companyName.trim();
+      const result = await registerWithEmailAction(
         resolvedName || email.split('@')[0],
         email.trim(),
         password,
@@ -168,6 +145,12 @@ export function RegisterPage() {
         'agent'
       );
 
+      if (!result) {
+        toast.success('Controleer je inbox. Bevestig je e-mailadres en log daarna in.');
+        navigate('/login');
+        return;
+      }
+      const { user: registeredUser } = result;
       const userVvcTag =
         registeredUser.vvc_tag ||
         `vvc-usr-${registeredUser.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10)}`;

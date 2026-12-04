@@ -5,7 +5,7 @@ import {
   signInWithPopup, 
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  updateProfile,
+  sendEmailVerification,
   signOut, 
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -18,7 +18,8 @@ import {
   persistentMultipleTabManager,
   collection,
   doc, 
-  getDoc, 
+  getDoc,
+  getDocFromServer,
   setDoc, 
   updateDoc,
   query,
@@ -169,16 +170,6 @@ export async function submitAccessRequest(params: {
 
   if (isFirebaseConfigured()) {
     const reqRef = doc(db, 'crm_access_requests', normalizedEmail);
-    const existing = await getDoc(reqRef).catch(() => null);
-    if (existing?.exists()) {
-      const data = existing.data() as Partial<AccessRequest>;
-      if (data.status === 'approved') {
-        throw new Error('Dit e-mailadres is al goedgekeurd. Ga naar het tabblad "Account activeren" om je wachtwoord in te stellen.');
-      }
-      if (data.status === 'pending') {
-        throw new Error('Er staat al een toegangsaanvraag in behandeling voor dit e-mailadres. Je ontvangt bericht zodra Jamal deze heeft beoordeeld.');
-      }
-    }
     await setDoc(reqRef, {
       ...payload,
       _firestore_timestamp: serverTimestamp(),
@@ -262,44 +253,24 @@ export async function signInWithGoogle(): Promise<{ user: User; org: Organizatio
  * Register with Email and Password (alleen nadat een aanvraag is goedgekeurd door Jamal)
  */
 export async function registerWithEmailPassword(
-  name: string,
   email: string,
-  password: string,
-  companyName?: string,
-  role?: User['role']
-): Promise<{ user: User; org: Organization }> {
-  if (!isFirebaseConfigured()) {
-    throw new Error(
-      'Firebase is nog niet geconfigureerd. Voeg je Firebase configuratiesleutels toe aan het .env bestand.'
-    );
-  }
-
+  password: string
+): Promise<void> {
   const normalizedEmail = getAccessRequestDocId(email);
-  const requestSnap = await getDoc(doc(db, 'crm_access_requests', normalizedEmail));
-  if (!requestSnap.exists()) {
-    throw new Error(
-      'Er is geen goedgekeurde aanvraag gevonden voor dit e-mailadres. Dien eerst een toegangsaanvraag in.'
-    );
+  try {
+    await getDocFromServer(doc(db, 'crm_activation_checks', normalizedEmail));
+  } catch (error) {
+    if ((error as { code?: string }).code === 'permission-denied') {
+      throw new Error('Activeren is mogelijk zodra je aanvraag is goedgekeurd.');
+    }
+    throw error;
   }
-
-  const requestData = requestSnap.data() as Partial<AccessRequest>;
-  if (requestData.status !== 'approved') {
-    throw new Error(
-      requestData.status === 'rejected'
-        ? 'Je toegangsaanvraag is helaas afgewezen.'
-        : 'Je toegangsaanvraag staat nog in behandeling bij Jamal. Zodra je bent goedgekeurd kun je je account activeren.'
-    );
+  const { user } = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+  try {
+    await sendEmailVerification(user);
+  } finally {
+    await signOut(auth);
   }
-
-  const approvedCompany = companyName?.trim() || requestData.company_name || 'CRMos Bedrijf';
-  const approvedName = name?.trim() || requestData.name || '';
-
-  const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
-  if (approvedName) {
-    await updateProfile(credential.user, { displayName: approvedName });
-  }
-
-  return await syncFirebaseUserWithFirestore(credential.user, approvedCompany, role, approvedName);
 }
 
 /**
@@ -316,7 +287,16 @@ export async function loginWithEmailPassword(
   }
 
   const credential = await signInWithEmailAndPassword(auth, email, password);
-  return await syncFirebaseUserWithFirestore(credential.user);
+  try {
+    return await syncFirebaseUserWithFirestore(credential.user);
+  } catch (error) {
+    try {
+      if (error instanceof VerificationRequired) await sendEmailVerification(credential.user);
+    } finally {
+      await signOut(auth);
+    }
+    throw error;
+  }
 }
 
 /**
@@ -331,28 +311,18 @@ export async function logoutFirebase(): Promise<void> {
 /**
  * Synchronize Firebase User profile into Firestore users and organizations collections
  */
+class VerificationRequired extends Error {}
+
 export async function syncFirebaseUserWithFirestore(
-  fbUser: FirebaseUser,
-  companyName?: string,
-  requestedRole?: User['role'],
-  explicitName?: string
+  fbUser: FirebaseUser
 ): Promise<{ user: User; org: Organization }> {
-  void requestedRole;
   const userRef = doc(db, 'users', fbUser.uid);
-  let existingUserData: Record<string, unknown> = {};
-  let userDocExists = false;
   const tokenResult = await fbUser.getIdTokenResult();
   const trustedClaims = tokenResult.claims;
 
-  try {
-    const userSnap = await getDoc(userRef);
-    if (userSnap.exists()) {
-      userDocExists = true;
-      existingUserData = userSnap.data() || {};
-    }
-  } catch (error) {
-    console.warn('Kon bestaand gebruikersprofiel niet controleren in Firestore:', error);
-  }
+  const userSnap = await getDocFromServer(userRef);
+  const userDocExists = userSnap.exists();
+  const existingUserData: Record<string, unknown> = userSnap.data() || {};
 
   // Profile fields are client-readable, not an authority. Elevated access comes
   // only from Firebase custom claims or the explicitly trusted owner accounts.
@@ -362,6 +332,12 @@ export async function syncFirebaseUserWithFirestore(
     trustedClaims.is_super_admin === true ||
     trustedClaims.admin === true;
 
+  let approval: AccessRequest | null = null;
+  if (!userDocExists && !isSuperAdmin) {
+    if (!fbUser.emailVerified) throw new VerificationRequired('Bevestig je e-mailadres via de verificatiemail en log opnieuw in.');
+    approval = await getAccessRequestStatus(emailLower);
+    if (approval?.status !== 'approved') throw new Error('Je aanvraag is nog niet goedgekeurd.');
+  }
   // Determine effective company name (preserve existing for non-admin returning users)
   const existingCompanyName =
     typeof existingUserData.company_name === 'string' && existingUserData.company_name.trim()
@@ -369,7 +345,7 @@ export async function syncFirebaseUserWithFirestore(
       : '';
   const effectiveCompanyName =
     (userDocExists && !isSuperAdmin ? existingCompanyName : '') ||
-    companyName?.trim() ||
+    approval?.company_name ||
     existingCompanyName ||
     'CRMos Bedrijf';
 
@@ -383,11 +359,7 @@ export async function syncFirebaseUserWithFirestore(
     typeof existingUserData.org_id === 'string' && existingUserData.org_id.trim()
       ? existingUserData.org_id.trim()
       : undefined;
-  const orgId =
-    isSuperAdmin || existingOrgId === 'default_org'
-      ? existingOrgId || 'default_org'
-      : existingOrgId ||
-        `org_${effectiveCompanyName.toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 16)}_${fbUser.uid.substring(0, 6)}`;
+  const orgId = existingOrgId || (isSuperAdmin ? 'default_org' : `org_${fbUser.uid}`);
 
   const orgRef = doc(db, 'organizations', orgId);
 
@@ -418,21 +390,6 @@ export async function syncFirebaseUserWithFirestore(
 
   let org = defaultOrg;
 
-  try {
-    const orgSnap = await getDoc(orgRef);
-    if (!orgSnap.exists()) {
-      await setDoc(orgRef, {
-        ...defaultOrg,
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-      });
-    } else {
-      org = { ...defaultOrg, ...(orgSnap.data() as Organization), id: orgId };
-    }
-  } catch (error) {
-    console.warn('Kon organisatie niet ophalen uit Firestore, standaardwaarde gebruikt:', error);
-  }
-
   const claimedRole = trustedClaims.role;
   const existingRole = existingUserData.role as User['role'] | undefined;
   const userRole: User['role'] = isSuperAdmin
@@ -447,7 +404,7 @@ export async function syncFirebaseUserWithFirestore(
     `vvc-usr-${fbUser.uid.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 10)}`;
 
   const fullName =
-    explicitName?.trim() ||
+    approval?.name ||
     fbUser.displayName ||
     (existingUserData.name as string) ||
     fbUser.email?.split('@')[0] ||
@@ -495,37 +452,49 @@ export async function syncFirebaseUserWithFirestore(
   };
 
   // 1. Schrijf gebruikersprofiel (users/{uid}) - respecteer firestore.rules voor create vs update
+  if (userDocExists && !isSuperAdmin) {
+    // Bij update van een bestaand niet-admin profiel mogen privilege-velden
+    // (role, is_super_admin, org_id, allowed_companies, company_name) niet worden gewijzigd.
+    await setDoc(
+      userRef,
+      {
+        email: appUser.email,
+        name: appUser.name,
+        ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
+        company_tags: effectiveCompanyTags,
+        vvc_tag: userVvcTag,
+        timezone: appUser.timezone,
+        last_login_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } else {
+    await setDoc(
+      userRef,
+      {
+        ...appUser,
+        last_login_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  }
+
+
   try {
-    if (userDocExists && !isSuperAdmin) {
-      // Bij update van een bestaand niet-admin profiel mogen privilege-velden
-      // (role, is_super_admin, org_id, allowed_companies, company_name) niet worden gewijzigd.
-      await setDoc(
-        userRef,
-        {
-          email: appUser.email,
-          name: appUser.name,
-          ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
-          company_tags: effectiveCompanyTags,
-          vvc_tag: userVvcTag,
-          timezone: appUser.timezone,
-          last_login_at: serverTimestamp(),
-          updated_at: serverTimestamp(),
-        },
-        { merge: true }
-      );
+    const orgSnap = await getDoc(orgRef);
+    if (!orgSnap.exists()) {
+      await setDoc(orgRef, {
+        ...defaultOrg,
+        created_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+      });
     } else {
-      await setDoc(
-        userRef,
-        {
-          ...appUser,
-          last_login_at: serverTimestamp(),
-          updated_at: serverTimestamp(),
-        },
-        { merge: true }
-      );
+      org = { ...defaultOrg, ...(orgSnap.data() as Organization), id: orgId };
     }
   } catch (error) {
-    console.warn('Kon gebruikersdocument niet bijwerken in Firestore:', error);
+    console.warn('Kon organisatie niet ophalen uit Firestore, standaardwaarde gebruikt:', error);
   }
 
   const crmContactId = `contact_usr_${fbUser.uid}`;
