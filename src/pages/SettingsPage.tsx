@@ -1,3 +1,4 @@
+import { apiOrigin } from '@/lib/apiOrigin';
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -448,7 +449,7 @@ export function SettingsPage() {
           };
           result = await crmosApi.submitCandidate(body);
         } else {
-          const res = await fetch('/api/v1/candidates');
+          const res = await fetch(`${apiOrigin}/api/v1/candidates`);
           result = res.ok ? await res.json() : { success: true, count: 0, data: [] };
         }
       } else {

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAuthStore } from '@/stores/authStore';
 import { useCRMStore } from '@/stores/crmStore';
@@ -50,7 +50,7 @@ export function RegisterPage() {
   const [email, setEmail] = useState(initialEmail);
   const [motivation, setMotivation] = useState('');
   const [password, setPassword] = useState('');
-  const [agreedToTerms, setAgreedToTerms] = useState(true);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -106,13 +106,15 @@ export function RegisterPage() {
         email: email.trim(),
         companyName: companyName.trim(),
         roleRequested: 'agent',
+        planId: selectedPlan || undefined,
         motivation: motivation.trim(),
       });
       setRequestSubmitted(true);
       toast.success('Toegangsaanvraag verzonden! Jamal beoordeelt je aanvraag.');
     } catch (err: unknown) {
-      const message = (err as Error)?.message || 'Kon de aanvraag niet verzenden. Probeer het opnieuw.';
-      setError(message);
+      setError((err as { code?: string }).code === 'permission-denied'
+        ? 'Heb je al toegang aangevraagd? Na goedkeuring kun je hier je account activeren. Neem bij twijfel contact op met CRMos.'
+        : 'Verzenden is mislukt. Controleer je verbinding en probeer het opnieuw.');
     } finally {
       setIsLoading(false);
     }
@@ -177,7 +179,7 @@ export function RegisterPage() {
     } catch (err: unknown) {
       const eObj = err as { code?: string; message?: string };
       if (eObj.code === 'auth/email-already-in-use') {
-        setError('Dit e-mailadres is al geactiveerd. Log direct in via de inlogpagina.');
+        setError('Er bestaat al een account met dit e-mailadres. Controleer je verificatiemail en log in. Je kunt op de inlogpagina ook je wachtwoord herstellen.');
       } else if (eObj.code === 'auth/weak-password') {
         setError('Kies een sterker wachtwoord (minimaal 6 tekens).');
       } else {
@@ -222,9 +224,9 @@ export function RegisterPage() {
 
         <Card className="w-full rounded-[1.75rem] sm:rounded-[2rem] border border-border/60 dark:border-white/10 bg-card/90 dark:bg-[#121215]/85 backdrop-blur-2xl shadow-xl dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] overflow-hidden">
           <CardHeader className="space-y-1.5 text-center pb-4 pt-6 px-5 sm:px-7">
-            <CardTitle className="text-xl sm:text-2xl font-semibold tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
               {mode === 'request' ? 'Toegang aanvragen voor CRMos' : 'Goedgekeurd account activeren'}
-            </CardTitle>
+            </h1>
             <CardDescription className="text-xs sm:text-sm text-muted-foreground">
               {mode === 'request'
                 ? 'CRMos werkt op uitnodiging. Vraag toegang aan met je zakelijke e-mailadres.'
@@ -268,7 +270,7 @@ export function RegisterPage() {
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-xs text-destructive border border-destructive/20">
+              <div role="alert" className="flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-xs text-destructive border border-destructive/20">
                 <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -389,7 +391,7 @@ export function RegisterPage() {
                       className="h-3.5 w-3.5 mt-0.5 rounded border-muted accent-primary cursor-pointer"
                     />
                     <label htmlFor="terms" className="text-[11px] text-muted-foreground cursor-pointer">
-                      Ik ga akkoord met de <span className="underline text-foreground">Algemene Voorwaarden</span> en het <span className="underline text-foreground">Privacybeleid</span>.
+                      Ik ga akkoord met de <a className="underline text-foreground" href="mailto:info@crmos.one?subject=Algemene%20voorwaarden%20opvragen">Algemene Voorwaarden</a> en het <a className="underline text-foreground" href="mailto:info@crmos.one?subject=Privacybeleid%20opvragen">Privacybeleid</a>. Je kunt beide documenten per e-mail opvragen.
                     </label>
                   </div>
 

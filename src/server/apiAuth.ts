@@ -18,6 +18,7 @@ export interface ApiKeyMeta {
   tag: string; // 'ALL' = geen tenant-beperking
   role: 'super_admin' | 'admin' | 'partner' | 'user';
   via: 'api_key' | 'firebase_auth';
+  orgId?: string;
 }
 
 /** SHA-256 hex digest via standaard Web Crypto API (werkt op Cloudflare Workers én Node 18+). */
@@ -207,13 +208,15 @@ export async function verifyFirebaseIdToken(
       }
     }
 
-    const scopedTag = userCompany || userOrgId || `__unassigned_${user.localId}`;
+    if (!user.emailVerified || !userOrgId) return null;
+    const scopedTag = userOrgId;
 
     return {
       id: `user_${user.localId}`,
       name: user.email || 'CRMos App User',
       company: userCompany || userOrgId || '',
       tag: scopedTag,
+      orgId: userOrgId,
       role: 'user',
       via: 'firebase_auth',
     };
@@ -226,7 +229,7 @@ export async function verifyFirebaseIdToken(
 export function hasFullScope(meta: ApiKeyMeta | null): boolean {
   if (!meta) return false;
   return (
-    meta.tag === 'ALL' ||
+    (meta.via === 'api_key' && meta.tag === 'ALL') ||
     meta.role === 'super_admin' ||
     meta.role === 'admin'
   );
@@ -238,6 +241,7 @@ export function hasFullScope(meta: ApiKeyMeta | null): boolean {
  */
 export function recordInKeyScope(record: Record<string, any>, meta: ApiKeyMeta): boolean {
   if (hasFullScope(meta)) return true;
+  if (meta.via === 'firebase_auth') return Boolean(meta.orgId && record.org_id === meta.orgId);
   const scopeTag = meta.tag.toLowerCase();
   const scopeCompany = (meta.company || '').toLowerCase();
 

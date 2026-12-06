@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,15 +10,12 @@ import { useCRMStore } from '@/stores/crmStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useAuthStore } from '@/stores/authStore';
 import { Contact360View } from '@/components/360-view/Contact360View';
+import { cleanPhoneNumber } from '@/services/twilioService';
 import { smartSearchContacts } from '@/services/crmSearchEngine';
 import { toast } from 'sonner';
 import {
   Phone,
   PhoneOff,
-  Mic,
-  MicOff,
-  Pause,
-  Play,
   Star,
   Clock,
   TrendingUp,
@@ -41,11 +38,12 @@ const pitchSteps = [
 ];
 
 export function AgentWorkspace() {
-  const { activeCall, setActiveCall, endCall, todayStats, toggleMute, togglePause, isMuted, isPaused } = useContactCenterStore();
+  const { activeCall, setActiveCall, endCall, todayStats } = useContactCenterStore();
   const { contacts, addActivity, addTagToContact } = useCRMStore();
   const { addPoints } = useEnhancedStore();
   const { user, organization } = useAuthStore();
   
+  const searchInput = useRef<HTMLInputElement>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [callDuration, setCallDuration] = useState(0);
   const [callRating, setCallRating] = useState(0);
@@ -67,33 +65,33 @@ export function AgentWorkspace() {
   }, [activeCall]);
 
   const handleStartCall = useCallback((target?: typeof contacts[0]) => {
-    if (!contacts || contacts.length === 0) {
-      toast.error('Geen contacten beschikbaar in het CRM. Voeg eerst contacten toe om te kunnen bellen.');
-      return;
-    }
-    const chosenContact = target || contacts[Math.floor(Math.random() * contacts.length)];
+    if (!target) { searchInput.current?.focus(); return; }
+    const chosenContact = target;
+    const number = cleanPhoneNumber(target.phone || target.mobile);
+    if (!number) { toast.error('Vul eerst een geldig telefoonnummer in voor dit contact.'); return; }
+    window.location.href = `tel:${number}`;
     const activeUserId = user?.id || 'user1';
     const activeUserName = user?.name || 'Agent';
 
     setActiveCall({
       id: 'call-' + Date.now(),
       direction: 'outbound',
-      from_number: '+31208941200',
-      to_number: chosenContact.phone || chosenContact.mobile || '+31612345678',
+      from_number: 'Eigen telefoonkiezer',
+      org_id: user?.org_id,
+      to_number: number,
       contact_id: chosenContact.id,
       contact_name: `${chosenContact.first_name} ${chosenContact.last_name}`,
       status: 'in-progress',
       agent_id: activeUserId,
       agent_name: activeUserName,
-      campaign_id: '1',
       started_at: new Date().toISOString(),
     });
     setCallDuration(0);
     setCurrentStep(0);
     setShowDisposition(false);
     setNotes('');
-    toast.success(`Gesprek gestart met ${chosenContact.first_name} ${chosenContact.last_name} (Druk op W om af te ronden)`);
-  }, [contacts, setActiveCall, user]);
+    toast.info(`Telefoonkiezer geopend voor ${chosenContact.first_name} ${chosenContact.last_name} (Druk op W om af te ronden)`);
+  }, [setActiveCall, user]);
 
   const handleEndCall = useCallback(() => {
     setShowDisposition(true);
@@ -102,17 +100,12 @@ export function AgentWorkspace() {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.closest('input, textarea, select, button')))) return;
       if (e.key === 'c' || e.key === 'C') {
-        if (!activeCall) handleStartCall();
+        if (!activeCall) { e.preventDefault(); handleStartCall(); }
       }
       if (e.key === 'w' || e.key === 'W') {
         if (activeCall) handleEndCall();
-      }
-      if (e.key === 'm' || e.key === 'M') {
-        if (activeCall) toggleMute();
-      }
-      if (e.key === 'p' || e.key === 'P') {
-        if (activeCall) togglePause();
       }
       if (e.key >= '1' && e.key <= '5' && showDisposition) {
         setCallRating(parseInt(e.key));
@@ -121,12 +114,12 @@ export function AgentWorkspace() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeCall, handleEndCall, handleStartCall, showDisposition, toggleMute, togglePause]);
+  }, [activeCall, handleEndCall, handleStartCall, showDisposition]);
 
-  const handleDisposition = (disposition: string) => {
+  const handleDisposition = async (disposition: string) => {
     if (activeCall) {
       const activeUserId = user?.id || 'user1';
-      endCall(activeCall.id, notes, disposition, callRating);
+      if (!await endCall(activeCall.id, notes, disposition, callRating)) return;
 
       // Auto-log direct in CRM activities
       addActivity({
@@ -172,16 +165,14 @@ export function AgentWorkspace() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Agent Workspace</h1>
-          <p className="text-muted-foreground">Make calls and manage your outreach</p>
+          <h1 className="text-3xl font-bold">Belwerkplek</h1>
+          <p className="text-muted-foreground">Kies een contact, open je telefoonkiezer en registreer de uitkomst.</p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="px-3 py-1">
             <span className="mr-2">Hotkeys:</span>
-            <kbd className="rounded bg-muted px-1 text-xs">C</kbd>=Call
-            <kbd className="ml-1 rounded bg-muted px-1 text-xs">W</kbd>=End
-            <kbd className="ml-1 rounded bg-muted px-1 text-xs">M</kbd>=Mute
-            <kbd className="ml-1 rounded bg-muted px-1 text-xs">P</kbd>=Pause
+            <kbd className="rounded bg-muted px-1 text-xs">C</kbd>=Zoek
+            <kbd className="ml-1 rounded bg-muted px-1 text-xs">W</kbd>=Afronden
           </Badge>
         </div>
       </div>
@@ -218,7 +209,7 @@ export function AgentWorkspace() {
         {/* Call Controls */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Call Control</CardTitle>
+            <CardTitle>Gespreksregistratie</CardTitle>
           </CardHeader>
           <CardContent>
             {!activeCall ? (
@@ -230,12 +221,12 @@ export function AgentWorkspace() {
                   <p className="mb-1 text-lg font-bold">Bellen via Outbound Werkplek</p>
                   <p className="mb-4 text-xs text-muted-foreground">
                     {contacts.length > 0 
-                      ? `Druk op C om direct te starten of zoek hieronder een specifiek contact (${contacts.length} contacten in teams)`
+                      ? `Kies een contact om de telefoonkiezer te openen. Druk op C om te zoeken (${contacts.length} contacten in teams)`
                       : 'Geen contacten gevonden. Voeg contacten toe via het CRM menu.'}
                   </p>
                   <Button size="lg" onClick={() => handleStartCall()} disabled={contacts.length === 0} className="rounded-full px-6">
                     <Phone className="mr-2 h-5 w-5" />
-                    Start Volgend Gesprek
+                    Kies een contact
                   </Button>
                 </div>
 
@@ -244,6 +235,7 @@ export function AgentWorkspace() {
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
+                      ref={searchInput}
                       value={contactSearchQuery}
                       onChange={(e) => setContactSearchQuery(e.target.value)}
                       placeholder="Zoek contact op naam (bijv. Reyhan, Julius, Boas), 06-nummer, #tag of team..."
@@ -294,7 +286,7 @@ export function AgentWorkspace() {
                               </Button>
                               <Button
                                 size="sm"
-                                onClick={() => handleStartCall(c)}
+                                disabled={!cleanPhoneNumber(c.phone || c.mobile)} onClick={() => handleStartCall(c)}
                                 className="h-8 rounded-xl text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
                               >
                                 <Phone className="h-3.5 w-3.5" />
@@ -397,9 +389,7 @@ export function AgentWorkspace() {
                     <div className="text-right space-y-1">
                       <p className="text-3xl font-mono font-bold">{formatDuration(callDuration)}</p>
                       <div className="flex items-center gap-1.5 justify-end">
-                        <Badge variant={isPaused ? 'secondary' : 'default'}>
-                          {isPaused ? 'Paused' : 'In Progress'}
-                        </Badge>
+                        <Badge variant="secondary">Handmatige registratie</Badge>
                         {currentContact && (
                           <Button
                             size="sm"
@@ -497,20 +487,6 @@ export function AgentWorkspace() {
 
                 {/* Call Controls */}
                 <div className="flex justify-center gap-4">
-                  <Button
-                    variant={isMuted ? 'destructive' : 'outline'}
-                    size="lg"
-                    onClick={toggleMute}
-                  >
-                    {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                  </Button>
-                  <Button
-                    variant={isPaused ? 'default' : 'outline'}
-                    size="lg"
-                    onClick={togglePause}
-                  >
-                    {isPaused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
-                  </Button>
                   <Button
                     variant="destructive"
                     size="lg"

@@ -26,6 +26,13 @@
           }
         ]
       }
+    ],
+    "redirects": [
+      {
+        "source": "/api/:rest*",
+        "destination": "https://crmos.pages.dev/api/:rest",
+        "type": 307
+      }
     ]
   }
 }

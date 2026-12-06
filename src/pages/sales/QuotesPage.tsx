@@ -95,52 +95,59 @@ export function QuotesPage() {
     );
   };
 
-  const handleCreateQuote = () => {
-    if (!newQuoteTitle.trim()) {
-      toast.error('Vul een titel of omschrijving in voor de offerte');
-      return;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const handleCreateQuote = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (!newQuoteTitle.trim()) {
+        toast.error('Vul een titel of omschrijving in voor de offerte');
+        return;
+      }
+
+      const company = companies.find((c) => c.id === selectedCompanyId);
+      const deal = deals.find((d) => d.id === selectedDealId);
+
+      const formattedItems: QuoteItem[] = quoteItems.map((item, idx) => ({
+        id: `item_${idx + 1}`,
+        name: item.name || 'Dienst / Product',
+        quantity: Number(item.quantity) || 1,
+        unit_price: Number(item.unit_price) || 0,
+        discount_percent: 0,
+        total: (Number(item.quantity) || 1) * (Number(item.unit_price) || 0),
+      }));
+
+      const quoteNumber = `OFF-${new Date().getFullYear()}-${String(quotes.length + 1).padStart(3, '0')}`;
+
+      if (!await addQuote({
+        quote_number: quoteNumber,
+        title: newQuoteTitle.trim(),
+        deal_id: selectedDealId || undefined,
+        company_id: selectedCompanyId || undefined,
+        customer_name: company?.name || deal?.company_name || 'Zakelijke Klant',
+        items: formattedItems,
+        subtotal,
+        tax_rate: taxRate,
+        tax_amount: taxAmount,
+        discount_amount: 0,
+        total,
+        currency: 'EUR',
+        status: 'draft',
+        valid_until: new Date(Date.now() + validUntilDays * 86400000).toISOString(),
+        created_by: user?.name || 'Accountmanager',
+        org_id: getWriteOrgId(undefined, user, organization),
+        company_name: user?.company_name || 'CRMos',
+      })) return;
+
+      setIsAddDialogOpen(false);
+      setNewQuoteTitle('');
+      setSelectedCompanyId('');
+      setSelectedDealId('');
+      setQuoteItems([{ name: 'CRMos Pro Bedrijfslicentie (12 mnd)', quantity: 1, unit_price: 2400 }]);
+      toast.success(`Offerte ${quoteNumber} succesvol aangemaakt!`);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const company = companies.find((c) => c.id === selectedCompanyId);
-    const deal = deals.find((d) => d.id === selectedDealId);
-
-    const formattedItems: QuoteItem[] = quoteItems.map((item, idx) => ({
-      id: `item_${idx + 1}`,
-      name: item.name || 'Dienst / Product',
-      quantity: Number(item.quantity) || 1,
-      unit_price: Number(item.unit_price) || 0,
-      discount_percent: 0,
-      total: (Number(item.quantity) || 1) * (Number(item.unit_price) || 0),
-    }));
-
-    const quoteNumber = `OFF-${new Date().getFullYear()}-${String(quotes.length + 1).padStart(3, '0')}`;
-
-    addQuote({
-      quote_number: quoteNumber,
-      title: newQuoteTitle.trim(),
-      deal_id: selectedDealId || undefined,
-      company_id: selectedCompanyId || undefined,
-      customer_name: company?.name || deal?.company_name || 'Zakelijke Klant',
-      items: formattedItems,
-      subtotal,
-      tax_rate: taxRate,
-      tax_amount: taxAmount,
-      discount_amount: 0,
-      total,
-      currency: 'EUR',
-      status: 'draft',
-      valid_until: new Date(Date.now() + validUntilDays * 86400000).toISOString(),
-      created_by: user?.name || 'Accountmanager',
-      org_id: getWriteOrgId(undefined, user, organization),
-      company_name: user?.company_name || 'CRMos',
-    });
-
-    setIsAddDialogOpen(false);
-    setNewQuoteTitle('');
-    setSelectedCompanyId('');
-    setSelectedDealId('');
-    setQuoteItems([{ name: 'CRMos Pro Bedrijfslicentie (12 mnd)', quantity: 1, unit_price: 2400 }]);
-    toast.success(`Offerte ${quoteNumber} succesvol aangemaakt!`);
   };
 
   const filteredQuotes = quotes.filter(
@@ -244,8 +251,8 @@ export function QuotesPage() {
             </DropdownMenuItem>
             {row.original.status === 'draft' && (
               <DropdownMenuItem
-                onClick={() => {
-                  updateQuote(row.original.id, { status: 'sent' });
+                onClick={async () => {
+                  if (!await updateQuote(row.original.id, { status: 'sent' })) return;
                   toast.success(`Offerte ${row.original.quote_number} gemarkeerd als verzonden`);
                 }}
                 className="gap-2 cursor-pointer text-xs text-primary"
@@ -256,8 +263,8 @@ export function QuotesPage() {
             )}
             {row.original.status === 'sent' && (
               <DropdownMenuItem
-                onClick={() => {
-                  updateQuote(row.original.id, { status: 'accepted' });
+                onClick={async () => {
+                  if (!await updateQuote(row.original.id, { status: 'accepted' })) return;
                   toast.success(`🎉 Offerte ${row.original.quote_number} gemarkeerd als geaccepteerd!`);
                 }}
                 className="gap-2 cursor-pointer text-xs text-emerald-600"
@@ -268,8 +275,8 @@ export function QuotesPage() {
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => {
-                deleteQuote(row.original.id);
+              onClick={async () => {
+                if (!await deleteQuote(row.original.id)) return;
                 toast.success(`Offerte ${row.original.quote_number} verwijderd`);
               }}
               className="gap-2 cursor-pointer text-xs text-destructive"
@@ -490,7 +497,7 @@ export function QuotesPage() {
             </div>
 
             <Button
-              onClick={handleCreateQuote}
+              disabled={isSubmitting} onClick={handleCreateQuote}
               className="w-full rounded-xl h-10 font-semibold"
             >
               Offerte Opslaan & Genereren
@@ -586,8 +593,8 @@ export function QuotesPage() {
                     <Button
                       size="sm"
                       className="rounded-full gap-1.5 text-xs"
-                      onClick={() => {
-                        updateQuote(viewingQuote.id, { status: 'sent' });
+                      onClick={async () => {
+                        if (!await updateQuote(viewingQuote.id, { status: 'sent' })) return;
                         setViewingQuote({ ...viewingQuote, status: 'sent' });
                         toast.success(`Offerte ${viewingQuote.quote_number} gemarkeerd als verzonden`);
                       }}

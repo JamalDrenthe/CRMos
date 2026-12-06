@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { 
   getAuth, 
   GoogleAuthProvider, 
+  connectAuthEmulator,
   signInWithPopup, 
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -26,6 +27,7 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
+  connectFirestoreEmulator,
   type Unsubscribe
 } from 'firebase/firestore';
 import type { User, Organization } from '@/types';
@@ -92,6 +94,11 @@ function createFirestoreInstance() {
 
 export const db = createFirestoreInstance();
 
+if (import.meta.env.DEV && firebaseConfig.projectId === 'demo-crmos' && import.meta.env.VITE_USE_EMULATORS === 'true') {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9198', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8186);
+}
+
 /**
  * Checks whether the browser is currently online
  */
@@ -124,6 +131,7 @@ googleProvider.setCustomParameters({
 });
 
 export interface AccessRequest {
+  plan_id?: string;
   id: string;
   name: string;
   email: string;
@@ -151,6 +159,7 @@ export async function submitAccessRequest(params: {
   name: string;
   email: string;
   companyName: string;
+  planId?: string;
   roleRequested?: string;
   motivation?: string;
 }): Promise<AccessRequest> {
@@ -161,6 +170,7 @@ export async function submitAccessRequest(params: {
     name: params.name.trim(),
     email: normalizedEmail,
     company_name: params.companyName.trim(),
+    ...(params.planId && ['starter', 'pro', 'enterprise'].includes(params.planId) ? { plan_id: params.planId } : {}),
     role_requested: params.roleRequested || 'agent',
     motivation: params.motivation?.trim() || '',
     status: 'pending',
@@ -553,7 +563,7 @@ export async function syncFirebaseUserWithFirestore(
       _firestore_timestamp: serverTimestamp(),
     };
 
-    await setDoc(doc(db, 'vvc_sync_codes', userVvcTag), vvcPayload, { merge: true });
+    await setDoc(doc(db, 'vvc_sync_codes', userVvcTag), { vvc_tag: userVvcTag, org_id: org.id, entity_id: crmContactId, registration_type: 'account' });
     await setDoc(doc(db, 'crm_vvc_registry', userVvcTag), vvcPayload, { merge: true });
   } catch (error) {
     console.warn('Kon VVC registratie niet bijwerken in Firestore:', error);

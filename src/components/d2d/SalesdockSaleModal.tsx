@@ -19,7 +19,6 @@ import { getVvcTag, syncVvcRecordToCloud } from '@/services/vvcTagService';
 import { toast } from 'sonner';
 import {
   Building2,
-  Sparkles,
   CheckCircle2,
   CreditCard,
   FileSignature,
@@ -308,7 +307,7 @@ export function SalesdockSaleModal({
       let contactId = existingContact?.id;
       let vvcTag = existingContact ? getVvcTag(existingContact) : undefined;
       if (!existingContact) {
-        const newContact = addContact({
+        const newContact = await addContact({
           first_name: firstName,
           last_name: lastName,
           email: email || `${firstName.toLowerCase()}@${companyName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bedrijf'}.nl`,
@@ -328,6 +327,7 @@ export function SalesdockSaleModal({
           tags: ['Aanmelding', 'Field Sale', 'Salesdock Order'],
           custom_fields: {},
         });
+        if (!newContact) return;
         contactId = newContact.id;
         vvcTag = newContact.vvc_tag || getVvcTag(newContact) || `vvc-${newContact.id}`;
       } else {
@@ -367,7 +367,7 @@ export function SalesdockSaleModal({
       }
 
       // 4. Maak een Deal aan in het CRM (in stage 'closed-won')
-      addDeal({
+      if (!await addDeal({
         name: `${companyName} - ${activeProp?.name || 'Field Sale Order'}`,
         value: totalContractValue,
         currency: 'EUR',
@@ -386,7 +386,7 @@ export function SalesdockSaleModal({
         activities: [],
         expected_close_date: new Date().toISOString(),
         actual_close_date: new Date().toISOString(),
-      });
+      })) return;
 
       setCompletedOrderId(orderId);
       setCompletedVvcTag(vvcTag || null);
@@ -411,10 +411,6 @@ export function SalesdockSaleModal({
         </DialogHeader>
         {/* Top Header Strip */}
         <div className="p-6 bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-700 text-white rounded-t-3xl relative overflow-hidden">
-          <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 opacity-10 pointer-events-none">
-            <Sparkles className="h-44 w-44" />
-          </div>
-
           <div className="relative z-10 flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">

@@ -1,3 +1,4 @@
+import { handleTwilio } from './twilioApi';
 /**
  * CRMos Universal API Core Engine (v2.2.0)
  *
@@ -328,14 +329,16 @@ async function saveToFirestoreRest(
   projectId: string,
   collection: string,
   docId: string,
-  data: Record<string, any>
+  data: Record<string, any>,
+  userToken?: string
 ): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
     const fields = toFirestoreFields(data);
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${encodeURIComponent(
       docId
     )}`;
-    const res = await firestoreFetch(url, {
+    const write = userToken ? (target: string, init: RequestInit) => fetch(target, { ...init, headers: { Authorization: `Bearer ${userToken}`, 'Content-Type': 'application/json' } }) : firestoreFetch;
+    const res = await write(url, {
       method: 'PATCH',
       body: JSON.stringify({ fields }),
     });
@@ -353,13 +356,14 @@ async function saveToFirestoreRest(
 async function deleteFromFirestoreRest(
   projectId: string,
   collection: string,
-  docId: string
+  docId: string,
+  userToken?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collection}/${encodeURIComponent(
       docId
     )}`;
-    const res = await firestoreFetch(url, { method: 'DELETE' });
+    const res = userToken ? await fetch(url, { method: 'DELETE', headers: { Authorization: `Bearer ${userToken}` } }) : await firestoreFetch(url, { method: 'DELETE' });
     if (res.ok) {
       return { success: true };
     }
@@ -659,7 +663,8 @@ function recordCompanyOf(record: Record<string, any>): string {
  * (verplichte API-authenticatie wordt door een aparte fix afgedwongen).
  */
 function keyCanWriteRecord(keyMeta: any, record: Record<string, any>): boolean {
-  if (!keyMeta) return true;
+  if (!keyMeta) return false;
+  if (keyMeta.via === 'firebase_auth') return recordInKeyScope(record, keyMeta);
   if (keyMeta.tag === 'ALL' || keyMeta.role === 'super_admin' || keyMeta.role === 'admin') {
     return true;
   }
@@ -718,6 +723,11 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
       if (v !== undefined) normHeaders[k.toLowerCase()] = v;
     }
 
+    if (pathname.startsWith('/api/twilio/')) {
+      const token = /^Bearer (.+)$/i.exec(normHeaders.authorization || '')?.[1] || '';
+      return await handleTwilio(pathname.slice('/api/twilio/'.length), method, token, req.bodyText || '', projectId, runtimeEnv);
+    }
+
     const rawKeyHeader =
       normHeaders['x-crmos-api-key'] ||
       normHeaders['x-api-key'] ||
@@ -766,6 +776,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
       return jsonResponse(200, {
         status: 'online',
         service: 'crmos-api',
+        release: runtimeEnv.CF_PAGES_COMMIT_SHA || 'local',
         version: '2.2.0',
         timestamp: nowIso,
         time: nowIso,
@@ -806,6 +817,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
       );
     }
     const isFullScope = hasFullScope(keyMeta);
+    const userToken = !isFullScope && keyMeta.via === 'firebase_auth' ? apiKey : undefined;
 
     // =========================================================================
     // 3. UNIVERSELE SPOTLIGHT SEARCH (GET /api/v1/search?q=...)
@@ -916,6 +928,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
       });
 
       const matchingCompanies = allCompanies.filter((co: any) => {
+        if (!isFullScope && !recordInKeyScope(co, keyMeta)) return false;
         const name = (co.name || '').toLowerCase();
         const industry = (co.industry || '').toLowerCase();
         return name.includes(query) || industry.includes(query);
@@ -1155,7 +1168,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', match.id, updatedContact);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', match.id, updatedContact, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij bijwerken in CRMos Cloud: ${writeRes.error}`);
         }
@@ -1223,12 +1236,12 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           tags: finalTags,
           notes: mergedNotes,
           notes_history: mergedNotesHistory,
-          org_id: 'default_org',
+          org_id: keyMeta.orgId || 'default_org',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', newId, newContact);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', newId, newContact, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij aanmaken in CRMos Cloud: ${writeRes.error}`);
         }
@@ -1428,12 +1441,12 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           company_tags,
           tags,
           notes: formattedNotes,
-          org_id: 'default_org',
+          org_id: keyMeta.orgId || 'default_org',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', newId, newContact);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', newId, newContact, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij opslaan contact: ${writeRes.error}`);
         }
@@ -1504,7 +1517,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           updated_at: new Date().toISOString(),
         });
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', targetId, merged);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_contacts', targetId, merged, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij bijwerken contact: ${writeRes.error}`);
         }
@@ -1541,7 +1554,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           return errorResponse(403, 'Forbidden: dit record valt buiten de scope van deze API key');
         }
 
-        const delRes = await deleteFromFirestoreRest(projectId, 'crm_contacts', targetId);
+        const delRes = await deleteFromFirestoreRest(projectId, 'crm_contacts', targetId, userToken);
         if (!delRes.success) {
           return errorResponse(500, `Fout bij verwijderen contact: ${delRes.error}`);
         }
@@ -1610,12 +1623,12 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           expected_close_date:
             payload.expected_close_date || new Date(Date.now() + 30 * 86400000).toISOString(),
           notes: appendTimestampedNote('', payload.notes, sourceCompanyLabel),
-          org_id: 'default_org',
+          org_id: keyMeta.orgId || 'default_org',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_deals', dealId, newDeal);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_deals', dealId, newDeal, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij aanmaken deal: ${writeRes.error}`);
         }
@@ -1696,7 +1709,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           id: targetId,
           updated_at: new Date().toISOString(),
         };
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_deals', targetId, merged);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_deals', targetId, merged, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij bijwerken deal: ${writeRes.error}`);
         }
@@ -1740,7 +1753,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           return errorResponse(403, 'Forbidden: dit record valt buiten de scope van deze API key');
         }
 
-        const delRes = await deleteFromFirestoreRest(projectId, 'crm_deals', targetId);
+        const delRes = await deleteFromFirestoreRest(projectId, 'crm_deals', targetId, userToken);
         if (!delRes.success) {
           return errorResponse(500, `Fout bij verwijderen deal: ${delRes.error}`);
         }
@@ -1804,12 +1817,12 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
             type: payload.deal_id ? 'deal' : 'contact',
             id: payload.contact_id || payload.deal_id || 'api_event',
           },
-          org_id: 'default_org',
+          org_id: keyMeta.orgId || 'default_org',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_activities', actId, newActivity);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_activities', actId, newActivity, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij opslaan activiteit: ${writeRes.error}`);
         }
@@ -1887,12 +1900,12 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           company: isFullScope ? candidate.company || sourceCompanyLabel : keyMeta.company,
           vvc_tag: effectiveVvcTag,
           notes: formattedNotes,
-          org_id: 'default_org',
+          org_id: keyMeta.orgId || 'default_org',
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_candidates', candId, newCand);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_candidates', candId, newCand, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij opslaan kandidaat: ${writeRes.error}`);
         }
@@ -1985,7 +1998,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           updated_at: new Date().toISOString(),
         };
 
-        const writeRes = await saveToFirestoreRest(projectId, 'crm_candidates', targetId, merged);
+        const writeRes = await saveToFirestoreRest(projectId, 'crm_candidates', targetId, merged, userToken);
         if (!writeRes.success) {
           return errorResponse(500, `Fout bij bijwerken kandidaat: ${writeRes.error}`);
         }
@@ -2032,7 +2045,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           return errorResponse(403, 'Forbidden: dit record valt buiten de scope van deze API key');
         }
 
-        const delRes = await deleteFromFirestoreRest(projectId, 'crm_candidates', targetId);
+        const delRes = await deleteFromFirestoreRest(projectId, 'crm_candidates', targetId, userToken);
         if (!delRes.success) {
           return errorResponse(500, `Fout bij verwijderen kandidaat: ${delRes.error}`);
         }
@@ -2167,6 +2180,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
     // 11. TEAMS (GET /api/v1/teams)
     // =========================================================================
     if (pathname === '/api/v1/teams') {
+      if (keyMeta.orgId && keyMeta.orgId !== 'default_org') return jsonResponse(200, { success: true, count: 0, data: [] });
       const regUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/organizations/crmos_ecosystem_registry`;
       const fbRes = await firestoreFetch(regUrl);
       let teams: any[] = [];
@@ -2198,6 +2212,10 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
           }))
         : [];
 
+      if (!isFullScope) {
+        const scoped = firestoreCompanies.filter((record: Record<string, unknown>) => recordInKeyScope(record, keyMeta));
+        return jsonResponse(200, { success: true, count: scoped.length, data: scoped, firestore_companies: scoped, firestore_companies_count: scoped.length });
+      }
       return jsonResponse(200, {
         success: true,
         count: 13,
@@ -2228,6 +2246,7 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
     // de token nooit via de browser of een externe CORS-proxy loopt.
     // =========================================================================
     if (pathname === '/api/v1/hubspot' || pathname.startsWith('/api/v1/hubspot/')) {
+      if (keyMeta.via !== 'firebase_auth' || !isFullScope) return errorResponse(403, 'Alleen beheerders kunnen HubSpot beheren.');
       if (method !== 'GET') {
         return errorResponse(405, 'Alleen GET requests worden ondersteund op de HubSpot proxy');
       }

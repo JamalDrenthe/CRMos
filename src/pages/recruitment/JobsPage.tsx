@@ -25,7 +25,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Sparkles,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -296,8 +295,8 @@ export function JobsPage() {
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem
-                onClick={() => {
-                  deleteJob(row.original.id);
+                onClick={async () => {
+                  if (!await deleteJob(row.original.id)) return;
                   toast.success('Vacature verwijderd');
                 }}
                 className="gap-2 text-destructive focus:text-destructive cursor-pointer"
@@ -340,7 +339,6 @@ export function JobsPage() {
             onClick={() => window.open('/careers', '_blank')}
             className="border-primary/40 text-primary hover:bg-primary/5 gap-1.5"
           >
-            <Sparkles className="h-4 w-4 text-primary" />
             <span>Publieke Carrièrepagina (13 No Cure Jobs)</span>
             <ExternalLink className="h-3.5 w-3.5 opacity-70" />
           </Button>
@@ -602,8 +600,8 @@ export function JobsPage() {
                   variant="outline"
                   size="sm"
                   className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
-                  onClick={() => {
-                    deleteJob(viewingJob.id);
+                  onClick={async () => {
+                    if (!await deleteJob(viewingJob.id)) return;
                     setViewingJob(null);
                     toast.success('Vacature verwijderd');
                   }}

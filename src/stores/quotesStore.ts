@@ -1,3 +1,4 @@
+import { confirmWrite } from '@/lib/persistAction';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Quote } from '@/types';
@@ -86,15 +87,15 @@ interface QuotesState {
   setQuotes: (quotes: Quote[]) => void;
   selectQuote: (quote: Quote | null) => void;
   clearLocalStore: () => void;
-  addQuote: (quoteData: Omit<Quote, 'id' | 'created_at' | 'updated_at'>) => Quote;
-  updateQuote: (id: string, updates: Partial<Quote>) => void;
-  deleteQuote: (id: string) => void;
+  addQuote: (quoteData: Omit<Quote, 'id' | 'created_at' | 'updated_at'>) => Promise<Quote | null>;
+  updateQuote: (id: string, updates: Partial<Quote>) => Promise<boolean>;
+  deleteQuote: (id: string) => Promise<boolean>;
   syncWithFirestore: (orgId: string) => () => void;
 }
 
 export const useQuotesStore = create<QuotesState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       quotes: isFirebaseConfigured() ? [] : sampleQuotes,
       selectedQuote: null,
       isFirestoreSynced: false,
@@ -110,7 +111,7 @@ export const useQuotesStore = create<QuotesState>()(
           syncStatus: 'idle',
         }),
 
-      addQuote: (quoteData) => {
+      addQuote: async (quoteData) => {
         const authState = useAuthStore.getState();
         const authUser = authState.user;
         const orgId = getWriteOrgId(quoteData.org_id, authUser, authState.organization);
@@ -125,31 +126,28 @@ export const useQuotesStore = create<QuotesState>()(
           updated_at: new Date().toISOString(),
         };
 
-        set((state) => ({ quotes: [newQuote, ...state.quotes] }));
-        saveQuoteToFirestore(newQuote, orgId);
+        if (!await confirmWrite(saveQuoteToFirestore(newQuote, orgId))) return null;
+        set((state) => ({ quotes: [newQuote, ...state.quotes.filter(item => item.id !== newQuote.id)] }));
         return newQuote;
       },
 
-      updateQuote: (id, updates) => {
-        set((state) => {
-          const updatedQuotes = state.quotes.map((q) =>
-            q.id === id ? { ...q, ...updates, updated_at: new Date().toISOString() } : q
-          );
-          const updated = updatedQuotes.find((q) => q.id === id);
-          if (updated) {
-            const authState = useAuthStore.getState();
-            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
-            saveQuoteToFirestore(updated, orgId);
-          }
-          return { quotes: updatedQuotes };
-        });
+      updateQuote: async (id, updates) => {
+        const record = get().quotes.find(item => item.id === id);
+        if (!record) return false;
+        const updated = { ...record, ...updates, updated_at: new Date().toISOString() };
+        const { user, organization } = useAuthStore.getState();
+        const orgId = getWriteOrgId(updated.org_id, user, organization);
+        if (!await confirmWrite(saveQuoteToFirestore(updated, orgId))) return false;
+        set(state => ({ quotes: state.quotes.map(item => item.id === id ? updated : item) }));
+        return true;
       },
 
-      deleteQuote: (id) => {
+      deleteQuote: async (id) => {
+        if (!await confirmWrite(deleteQuoteFromFirestore(id))) return false;
         set((state) => ({
           quotes: state.quotes.filter((q) => q.id !== id),
         }));
-        deleteQuoteFromFirestore(id);
+        return true;
       },
 
       syncWithFirestore: (orgId: string) => {

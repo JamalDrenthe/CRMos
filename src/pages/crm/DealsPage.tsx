@@ -283,15 +283,15 @@ export function DealsPage() {
     });
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editingDeal) return;
-    updateDeal(editingDeal.id, {
+    if (!await updateDeal(editingDeal.id, {
       name: editFormData.name.trim() || editingDeal.name,
       value: Number(editFormData.value) || 0,
       stage: editFormData.stage || editingDeal.stage,
       probability: Number(editFormData.probability) || 0,
       expected_close_date: editFormData.expected_close_date,
-    });
+    })) return;
     setEditingDeal(null);
     if (viewingDeal?.id === editingDeal.id) {
       setViewingDeal((prev) =>
@@ -310,8 +310,8 @@ export function DealsPage() {
     toast.success('Deal succesvol bijgewerkt');
   };
 
-  const handleDeleteDeal = (deal: typeof deals[0]) => {
-    deleteDeal(deal.id);
+  const handleDeleteDeal = async (deal: typeof deals[0]) => {
+    if (!await deleteDeal(deal.id)) return;
     if (viewingDeal?.id === deal.id) {
       setViewingDeal(null);
     }
@@ -335,7 +335,7 @@ export function DealsPage() {
     if (deal) setActiveDeal(deal);
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     setActiveDeal(null);
 
@@ -347,7 +347,7 @@ export function DealsPage() {
     // Check if dropped on a stage
     const stage = defaultPipeline?.stages.find((s) => s.id === overId);
     if (stage) {
-      moveDeal(dealId, stage.id);
+      if (!await moveDeal(dealId, stage.id)) return;
       toast.success(`Deal moved to ${stage.name}`);
     }
   };
@@ -363,39 +363,46 @@ export function DealsPage() {
   const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + d.value, 0);
   const wonValue = accessibleDeals.filter((d) => d.stage === 'closed-won' || d.stage === 'won').reduce((sum, d) => sum + d.value, 0);
 
-  const handleAddDeal = () => {
-    if (!newDeal.name.trim()) {
-      toast.error('Vul een dealnaam in');
-      return;
-    }
-    const selectedCompany = companies.find((c) => c.id === newDeal.company_id);
-    const selectedContact = contacts.find((c) => c.id === newDeal.contact_id);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const handleAddDeal = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (!newDeal.name.trim()) {
+        toast.error('Vul een dealnaam in');
+        return;
+      }
+      const selectedCompany = companies.find((c) => c.id === newDeal.company_id);
+      const selectedContact = contacts.find((c) => c.id === newDeal.contact_id);
 
-    addDeal({
-      name: newDeal.name,
-      company_id: newDeal.company_id,
-      company_name: selectedCompany?.name || userCompanyName,
-      contact_id: newDeal.contact_id || undefined,
-      contact_name: selectedContact ? `${selectedContact.first_name} ${selectedContact.last_name}` : undefined,
-      value: newDeal.value,
-      stage: newDeal.stage,
-      expected_close_date: newDeal.expected_close_date || undefined,
-      org_id: organization?.id || 'default_org',
-      allowed_companies: isCorePartner
-        ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
-        : [userCompanyName],
-      currency: 'EUR',
-      pipeline_id: defaultPipeline?.id || '1',
-      probability: defaultPipeline?.stages.find((s) => s.id === newDeal.stage)?.probability || 10,
-      source: 'Manual',
-      assigned_to: user?.id || 'user1',
-      assigned_name: user?.name || 'Accountmanager',
-      tags: [],
-      activities: [],
-    });
-    setIsAddDialogOpen(false);
-    setNewDeal({ name: '', company_id: '', contact_id: '', value: 0, stage: 'lead', expected_close_date: '' });
-    toast.success('Deal succesvol aangemaakt');
+      if (!await addDeal({
+        name: newDeal.name,
+        company_id: newDeal.company_id,
+        company_name: selectedCompany?.name || userCompanyName,
+        contact_id: newDeal.contact_id || undefined,
+        contact_name: selectedContact ? `${selectedContact.first_name} ${selectedContact.last_name}` : undefined,
+        value: newDeal.value,
+        stage: newDeal.stage,
+        expected_close_date: newDeal.expected_close_date || undefined,
+        org_id: organization?.id || 'default_org',
+        allowed_companies: isCorePartner
+          ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
+          : [userCompanyName],
+        currency: 'EUR',
+        pipeline_id: defaultPipeline?.id || '1',
+        probability: defaultPipeline?.stages.find((s) => s.id === newDeal.stage)?.probability || 10,
+        source: 'Manual',
+        assigned_to: user?.id || 'user1',
+        assigned_name: user?.name || 'Accountmanager',
+        tags: [],
+        activities: [],
+      })) return;
+      setIsAddDialogOpen(false);
+      setNewDeal({ name: '', company_id: '', contact_id: '', value: 0, stage: 'lead', expected_close_date: '' });
+      toast.success('Deal succesvol aangemaakt');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -485,7 +492,7 @@ export function DealsPage() {
                   onChange={(e) => setNewDeal({ ...newDeal, expected_close_date: e.target.value })}
                 />
               </div>
-              <Button onClick={handleAddDeal}>Deal opslaan</Button>
+              <Button disabled={isSubmitting} onClick={handleAddDeal}>Deal opslaan</Button>
             </div>
           </DialogContent>
         </Dialog>

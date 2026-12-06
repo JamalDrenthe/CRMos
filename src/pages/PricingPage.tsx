@@ -5,7 +5,7 @@ import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useTranslation } from '@/stores/languageStore';
-import { Check, X, ChevronRight, Sparkles } from 'lucide-react';
+import { Check, X, ChevronRight } from 'lucide-react';
 
 export function PricingPage() {
   const navigate = useNavigate();
@@ -37,7 +37,7 @@ export function PricingPage() {
         t('Territory & Rayon Management'),
         t('Custom Workflows & Automations'),
       ],
-      cta: t('Start 14-Day Free Trial'),
+      cta: t('Request access'),
       buttonVariant: 'outline' as const,
     },
     {
@@ -65,7 +65,7 @@ export function PricingPage() {
         t('Territory & Rayon GeoJSON Maps'),
         t('Dedicated Cloud Infrastructure'),
       ],
-      cta: t('Start 14-Day Free Trial'),
+      cta: t('Request access'),
       buttonVariant: 'default' as const,
     },
     {
@@ -89,7 +89,7 @@ export function PricingPage() {
         t('Personal Onboarding & Migration Assistance'),
       ],
       notIncluded: [],
-      cta: t('Start Enterprise Trial'),
+      cta: t('Request access'),
       buttonVariant: 'outline' as const,
     },
   ];
@@ -143,7 +143,7 @@ export function PricingPage() {
     },
     {
       q: t('How does the 14-day free trial work?'),
-      a: 'Je krijgt 14 dagen lang volledige toegang tot alle functionaliteiten van het gekozen plan. Er is geen creditcard nodig om te starten. Aan het einde van de proefperiode beslis je zelf of je door wilt gaan.',
+      a: 'Vraag het gewenste pakket aan met je zakelijke e-mailadres. CRMos beoordeelt de aanvraag. Na goedkeuring activeer je je account.',
     },
     {
       q: t('Can I integrate with my existing Firebase project?'),
@@ -166,14 +166,13 @@ export function PricingPage() {
 
           <div className="max-w-3xl mx-auto space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary/80 text-foreground border border-border/50">
-              <Sparkles className="h-3 w-3 text-primary" />
               <span>{t('Transparent Pricing')}</span>
             </span>
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-foreground text-balance">
               {t('Simple, transparent pricing for every team')}
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
-              {t('Start for free with a 14-day trial. No credit card required. Cancel anytime.')}
+              {t('Apply with your business email. Activate your account after approval.')}
             </p>
 
             {/* Apple-style Pill Billing Toggle */}

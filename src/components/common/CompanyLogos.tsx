@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { ExternalLink, CheckCircle2, ArrowUpRight, Sparkles, Building2 } from 'lucide-react';
+import { ExternalLink, CheckCircle2, ArrowUpRight, Building2 } from 'lucide-react';
 import { CRMosEmblem } from './CRMosLogo';
 
 export type EcosystemCompanyId =
@@ -634,7 +634,6 @@ export function EcosystemShowcaseSection() {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary">
-            <Sparkles className="h-3.5 w-3.5" />
             <span>Het CRMos Ecosysteem</span>
           </div>
 

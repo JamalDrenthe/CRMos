@@ -50,7 +50,6 @@ import {
   Layers,
   MapPin,
   CheckCircle2,
-  Sparkles,
   Bot,
   FileText,
   UserPlus,
@@ -287,7 +286,6 @@ function RecentActivity({
                   : 'bg-muted/60 text-muted-foreground hover:bg-muted'
               }`}
             >
-              <Sparkles className="h-3 w-3" />
               AI Agents &amp; API
             </button>
           )}
@@ -536,8 +534,7 @@ function ContactCenterStats() {
         title="Conversion"
         value={`${todayStats.conversionRate}%`}
         description="Interest rate"
-        trend="up"
-        trendValue="+5%"
+
         icon={TrendingUp}
         iconColor="text-purple-500"
       />
@@ -816,7 +813,7 @@ export function Dashboard() {
     });
   };
 
-  const handleSaveNewDeal = (e: React.FormEvent) => {
+  const handleSaveNewDeal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dealForm.name.trim()) {
       toast.error('Vul een dealnaam in.');
@@ -826,7 +823,7 @@ export function Dashboard() {
     const stageObj = defaultPipeline?.stages.find((s) => s.id === dealForm.stage);
     const contact = accessibleContacts.find((c) => c.id === dealForm.contactId);
 
-    addDeal({
+    if (!await addDeal({
       name: dealForm.name.trim(),
       value: val,
       currency: 'EUR',
@@ -846,7 +843,7 @@ export function Dashboard() {
       company_name: user?.company_name || 'CRMos',
       org_id: user?.org_id || 'default_org',
       is_crmos_core: isCore,
-    });
+    })) return;
 
     toast.success('Nieuwe deal succesvol aangemaakt in de pipeline!');
     setIsNewDealOpen(false);
@@ -884,7 +881,16 @@ export function Dashboard() {
       toast.success(
         decision === 'approved'
           ? `${req.name} (${req.email}) is goedgekeurd en kan nu zijn/haar account activeren.`
-          : `Aanvraag van ${req.name} is afgewezen.`
+          : `Aanvraag van ${req.name} is afgewezen.`,
+        decision === 'approved' ? {
+          duration: 20000,
+          action: { label: 'Activatielink e-mailen', onClick: () => {
+            const url = new URL('/register', window.location.origin);
+            url.searchParams.set('mode', 'activate');
+            url.searchParams.set('email', req.email);
+            window.location.href = `mailto:${encodeURIComponent(req.email)}?subject=CRMos%20activeren&body=${encodeURIComponent('Je aanvraag is goedgekeurd. Activeer je account via ' + url.href)}`;
+          } },
+        } : undefined
       );
     } catch (err) {
       console.error('Fout bij beoordelen aanvraag:', err);
@@ -963,7 +969,7 @@ export function Dashboard() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-xs sm:text-sm text-foreground">{req.name}</span>
                     <Badge variant="secondary" className="text-[10px]">
-                      {req.company_name}
+                      {req.company_name}{req.plan_id && ` · Pakket ${req.plan_id}`}
                     </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground flex items-center gap-1 truncate">
@@ -1006,16 +1012,14 @@ export function Dashboard() {
         <StatCard
           title="Pipeline Value"
           value={`€${totalPipelineValue.toLocaleString()}`}
-          trend="up"
-          trendValue="+12%"
+
           icon={Euro}
           iconColor="text-green-500"
         />
         <StatCard
           title="Won Revenue"
           value={`€${wonRevenue.toLocaleString()}`}
-          trend="up"
-          trendValue="+8%"
+
           icon={TrendingUp}
           iconColor="text-blue-500"
         />
@@ -1029,8 +1033,7 @@ export function Dashboard() {
         <StatCard
           title="Mijn Contacten"
           value={accessibleContacts.length}
-          trend="up"
-          trendValue="+24"
+
           icon={Users}
           iconColor="text-orange-500"
         />

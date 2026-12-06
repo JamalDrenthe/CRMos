@@ -1,3 +1,4 @@
+import { confirmWrite } from '@/lib/persistAction';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Candidate, Job, JobApplication } from '@/types';
@@ -102,14 +103,14 @@ interface RecruitmentState {
   clearLocalStore: () => void;
   syncWithFirestore: (orgId: string) => () => void;
 
-  addCandidate: (candidate: Omit<Candidate, 'id' | 'created_at' | 'updated_at'>) => Candidate;
-  updateCandidate: (id: string, updates: Partial<Candidate>) => void;
-  deleteCandidate: (id: string) => void;
-  moveCandidate: (candidateId: string, newStatus: Candidate['status']) => void;
+  addCandidate: (candidate: Omit<Candidate, 'id' | 'created_at' | 'updated_at'>) => Promise<Candidate | null>;
+  updateCandidate: (id: string, updates: Partial<Candidate>) => Promise<boolean>;
+  deleteCandidate: (id: string) => Promise<boolean>;
+  moveCandidate: (candidateId: string, newStatus: Candidate['status']) => Promise<boolean>;
 
   addJob: (job: Omit<Job, 'id' | 'created_at' | 'updated_at'>) => Job;
   updateJob: (id: string, updates: Partial<Job>) => void;
-  deleteJob: (id: string) => void;
+  deleteJob: (id: string) => Promise<boolean>;
   publishJob: (id: string) => void;
   closeJob: (id: string) => void;
   ensureNoCureNoPayJobs: () => void;
@@ -162,7 +163,7 @@ export const useRecruitmentStore = create<RecruitmentState>()(
                   authState.user,
                   authState.organization
                 );
-                saveCandidateToFirestore(candidate, writeOrgId);
+                void confirmWrite(saveCandidateToFirestore(candidate, writeOrgId));
               }
             });
           }
@@ -179,7 +180,7 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         };
       },
 
-      addCandidate: (candidateData) => {
+      addCandidate: async (candidateData) => {
         const authState = useAuthStore.getState();
         const orgId = getWriteOrgId(candidateData.org_id, authState.user, authState.organization);
         const existingTags = new Set(
@@ -198,8 +199,9 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         };
 
         const newCandidate = ensureCandidateVvcTag(baseCandidate, existingTags);
-        set((state) => ({ candidates: [newCandidate, ...state.candidates] }));
-        saveCandidateToFirestore(newCandidate, orgId);
+        if (!await confirmWrite(saveCandidateToFirestore(newCandidate, orgId))) return null;
+        set((state) => ({ candidates: [newCandidate, ...state.candidates.filter(c => c.id !== newCandidate.id)] }));
+
 
         // Sla de kandidaat-aanmelding direct op als Contact in het CRM met dezelfde VVC tag standaard bij het contact
         syncCandidateAsCrmContact(newCandidate);
@@ -207,56 +209,31 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         return newCandidate;
       },
 
-      updateCandidate: (id, updates) => {
-        set((state) => {
-          const updatedCandidates = state.candidates.map((c) =>
-            c.id === id ? { ...c, ...updates, updated_at: new Date().toISOString() } : c
-          );
-          const updated = updatedCandidates.find((c) => c.id === id);
-          if (updated) {
-            const authState = useAuthStore.getState();
-            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
-            saveCandidateToFirestore(updated, orgId);
-            syncCandidateAsCrmContact(updated);
-            if (updates.status) {
-              const isPlaced = updates.status === 'hired' || (updates.status as string) === 'placed';
-              crmosApi.dispatchWebhook(
-                isPlaced ? 'candidate.placed' : 'candidate.status_changed',
-                updated as unknown as Record<string, unknown>
-              );
-            }
-          }
-          return { candidates: updatedCandidates };
-        });
+      updateCandidate: async (id, updates) => {
+        const record = get().candidates.find(item => item.id === id);
+        if (!record) return false;
+        const updated = { ...record, ...updates, updated_at: new Date().toISOString() };
+        const { user, organization } = useAuthStore.getState();
+        const orgId = getWriteOrgId(updated.org_id, user, organization);
+        if (!await confirmWrite(saveCandidateToFirestore(updated, orgId))) return false;
+        set(state => ({ candidates: state.candidates.map(item => item.id === id ? updated : item) }));
+        syncCandidateAsCrmContact(updated);
+        if (updates.status) {
+          crmosApi.dispatchWebhook(updates.status === 'hired' ? 'candidate.placed' : 'candidate.status_changed', updated as unknown as Record<string, unknown>);
+        }
+        return true;
       },
 
-      deleteCandidate: (id) => {
+      deleteCandidate: async (id) => {
+        if (!await confirmWrite(deleteCandidateFromFirestore(id))) return false;
         set((state) => ({
           candidates: state.candidates.filter((c) => c.id !== id),
           applications: state.applications.filter((a) => a.candidate_id !== id),
         }));
-        deleteCandidateFromFirestore(id);
+        return true;
       },
 
-      moveCandidate: (candidateId, newStatus) => {
-        set((state) => {
-          const updatedCandidates = state.candidates.map((c) =>
-            c.id === candidateId ? { ...c, status: newStatus, updated_at: new Date().toISOString() } : c
-          );
-          const updated = updatedCandidates.find((c) => c.id === candidateId);
-          if (updated) {
-            const authState = useAuthStore.getState();
-            const orgId = getWriteOrgId(updated.org_id, authState.user, authState.organization);
-            saveCandidateToFirestore(updated, orgId);
-            const isPlaced = newStatus === 'hired' || (newStatus as string) === 'placed';
-            crmosApi.dispatchWebhook(
-              isPlaced ? 'candidate.placed' : 'candidate.status_changed',
-              updated as unknown as Record<string, unknown>
-            );
-          }
-          return { candidates: updatedCandidates };
-        });
-      },
+      moveCandidate: (id, status) => get().updateCandidate(id, { status }),
 
       addJob: (jobData) => {
         const authState = useAuthStore.getState();
@@ -290,12 +267,13 @@ export const useRecruitmentStore = create<RecruitmentState>()(
         });
       },
 
-      deleteJob: (id) => {
+      deleteJob: async (id) => {
+        if (!await confirmWrite(deleteJobFromFirestore(id))) return false;
         set((state) => ({
           jobs: state.jobs.filter((j) => j.id !== id),
           applications: state.applications.filter((a) => a.job_id !== id),
         }));
-        deleteJobFromFirestore(id);
+        return true;
       },
 
       publishJob: (id) => {

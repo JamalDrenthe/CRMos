@@ -10,7 +10,6 @@ import {
   Users,
   Phone,
   Tag,
-  Sparkles,
   Crown,
   X,
 } from 'lucide-react';
@@ -312,7 +311,6 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
                                 : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
                             }`}
                           >
-                            <Sparkles className="w-2.5 h-2.5" />
                             {result.teamInfo} ({result.teamStatus === 'active' ? 'Actief' : 'Passief'})
                           </span>
                         )}

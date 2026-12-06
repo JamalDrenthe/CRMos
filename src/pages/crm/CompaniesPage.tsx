@@ -37,7 +37,6 @@ import {
   CheckCircle2,
   Tag,
   Copy,
-  Sparkles,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -322,8 +321,8 @@ export function CompaniesPage() {
     toast.success('Bedrijfsgegevens en bedrijfstag succesvol bijgewerkt');
   };
 
-  const handleDeleteCompany = (company: Company) => {
-    deleteCompany(company.id);
+  const handleDeleteCompany = async (company: Company) => {
+    if (!await deleteCompany(company.id)) return;
     if (viewingCompany?.id === company.id) {
       setViewingCompany(null);
     }
@@ -498,7 +497,7 @@ export function CompaniesPage() {
         <div>
           <h1 className="text-3xl font-bold">Bedrijven (Companies)</h1>
           <p className="text-muted-foreground text-sm">
-            Beheer alle 13 CRMos ecosysteem-bedrijven en aangesloten organisaties, zoek medewerkers op bedrijfstag en nodig ze uit.
+            Voeg een bedrijf toe en koppel je contactpersonen en deals.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -728,7 +727,7 @@ export function CompaniesPage() {
         </Card>
         <Card className="rounded-2xl border-border/60">
           <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground">Ecosysteem Bedrijven</p>
+            <p className="text-xs text-muted-foreground">Bedrijven</p>
             <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
               {accessibleCompanies.filter((c) => c.is_crmos_core).length}
             </p>
@@ -1152,7 +1151,6 @@ export function CompaniesPage() {
                     }
                     className="h-9 rounded-xl text-xs gap-1.5"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
                     <span>
                       Alleen met {invitingCompany.company_tag || formatCompanyTag(invitingCompany.name)}
                     </span>

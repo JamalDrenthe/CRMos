@@ -1,3 +1,4 @@
+import { apiOrigin } from '@/lib/apiOrigin';
 /**
  * CRMos Universal REST API Client & Ecosystem SDK
  *
@@ -44,7 +45,7 @@ export class CRMosClient {
 
   constructor(config: CRMosClientConfig = {}) {
     this.apiKey = config.apiKey || (typeof window !== 'undefined' ? (window as any).__CRMOS_API_KEY__ || '' : '');
-    this.baseUrl = config.baseUrl || '';
+    this.baseUrl = config.baseUrl ?? apiOrigin;
   }
 
   private async getHeaders(): Promise<Record<string, string>> {

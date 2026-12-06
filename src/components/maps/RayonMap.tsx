@@ -29,7 +29,6 @@ import { Button } from '@/components/ui/button';
 import {
   Compass,
   Layers,
-  Sparkles,
   ExternalLink,
   Navigation,
   Search,
@@ -549,7 +548,6 @@ export function RayonMap({
                     disabled={isLoadingPOIs}
                     className="h-7 text-xs rounded-lg gap-1 border-primary/30 text-primary"
                   >
-                    <Sparkles className="h-3 w-3" />
                     <span>{isLoadingPOIs ? 'Scannen...' : 'Zoek Voorzieningen'}</span>
                   </Button>
                 </div>

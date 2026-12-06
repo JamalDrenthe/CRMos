@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   XCircle,
   ChevronRight,
-  Sparkles,
   Layers,
   ArrowRight,
   Cpu,
@@ -146,7 +145,6 @@ export function DataIntelligencePage() {
 
           <div className="relative mx-auto max-w-4xl space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20 shadow-xs">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span>Kadaster BAG &amp; Open Geodata Engine</span>
             </div>
 

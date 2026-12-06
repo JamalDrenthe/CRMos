@@ -38,7 +38,6 @@ import {
   RefreshCw,
   Users,
   Crown,
-  Sparkles,
   Clock,
   X,
 } from 'lucide-react';
@@ -225,70 +224,78 @@ export function ContactsPage() {
     return filteredContacts.slice(start, start + pageSize);
   }, [filteredContacts, currentPage, pageSize]);
 
-  const handleAddContact = () => {
-    if (!newContact.first_name.trim()) {
-      toast.error('Vul minimaal een voornaam in');
-      return;
-    }
-    const extraTags = customTagsString
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-    const jamalReferred = isReferredByJamal(newContact.referred_by_name);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const handleAddContact = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (!newContact.first_name.trim()) {
+        toast.error('Vul minimaal een voornaam in');
+        return;
+      }
+      const extraTags = customTagsString
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const jamalReferred = isReferredByJamal(newContact.referred_by_name);
 
-    const contact = addContact({
-      ...newContact,
-      can_start_team: jamalReferred,
-      team_role: 'member',
-      team_request_status: 'none',
-      tags: Array.from(
-        new Set([
-          ...newContact.tags,
-          ...extraTags,
-          newContact.team_name,
-          newContact.team_status === 'active' ? 'Actief Team' : 'Passief Team',
-          ...(jamalReferred ? ['Door Jamal Drenthe', 'Mag Team Starten'] : [`Via ${newContact.referred_by_name}`]),
-        ])
-      ),
-      org_id: organization?.id || 'default_org',
-      company_name: userCompanyName,
-    });
-    addAuditLog({
-      action: 'contact_created',
-      entity_type: 'contact',
-      entity_id: contact.id,
-      user_id: user?.id || 'user1',
-      user_name: user?.name || 'CRMos Gebruiker',
-      new_values: newContact,
-    });
-    setIsAddDialogOpen(false);
-    setCustomTagsString('');
-    setNewContact({
-      first_name: '',
-      last_name: '',
-      email: '',
-      phone: '',
-      company: 'VVC (Verdienende Vrienden Club)',
-      company_id: '',
-      title: 'Sales Representative',
-      status: 'lead',
-      source: 'Referral / Recruit',
-      team_id: 'team_jamal_drenthe',
-      team_name: 'Team Jamal Drenthe',
-      team_status: 'active',
-      referred_by_name: 'Jamal Drenthe',
-      tags: [],
-      custom_fields: {},
-      allowed_companies: isCorePartner
-        ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
-        : [userCompanyName],
-    });
-    toast.success(`Contact ${contact.first_name} ${contact.last_name} opgeslagen in ${contact.team_name}`);
+      const contact = await addContact({
+        ...newContact,
+        can_start_team: jamalReferred,
+        team_role: 'member',
+        team_request_status: 'none',
+        tags: Array.from(
+          new Set([
+            ...newContact.tags,
+            ...extraTags,
+            newContact.team_name,
+            newContact.team_status === 'active' ? 'Actief Team' : 'Passief Team',
+            ...(jamalReferred ? ['Door Jamal Drenthe', 'Mag Team Starten'] : [`Via ${newContact.referred_by_name}`]),
+          ])
+        ),
+        org_id: organization?.id || 'default_org',
+        company_name: userCompanyName,
+      });
+      if (!contact) return;
+      addAuditLog({
+        action: 'contact_created',
+        entity_type: 'contact',
+        entity_id: contact.id,
+        user_id: user?.id || 'user1',
+        user_name: user?.name || 'CRMos Gebruiker',
+        new_values: newContact,
+      });
+      setIsAddDialogOpen(false);
+      setCustomTagsString('');
+      setNewContact({
+        first_name: '',
+        last_name: '',
+        email: '',
+        phone: '',
+        company: 'VVC (Verdienende Vrienden Club)',
+        company_id: '',
+        title: 'Sales Representative',
+        status: 'lead',
+        source: 'Referral / Recruit',
+        team_id: 'team_jamal_drenthe',
+        team_name: 'Team Jamal Drenthe',
+        team_status: 'active',
+        referred_by_name: 'Jamal Drenthe',
+        tags: [],
+        custom_fields: {},
+        allowed_companies: isCorePartner
+          ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
+          : [userCompanyName],
+      });
+      toast.success(`Contact ${contact.first_name} ${contact.last_name} opgeslagen in ${contact.team_name}`);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleDeleteContact = useCallback(
-    (id: string) => {
-      deleteContact(id);
+    async (id: string) => {
+      if (!await deleteContact(id)) return;
       toast.success('Contact verwijderd');
     },
     [deleteContact]
@@ -376,7 +383,6 @@ export function ContactsPage() {
                 >
                   {status === 'active' ? (
                     <>
-                      <Sparkles className="h-2.5 w-2.5" />
                       <span>Actief Team</span>
                     </>
                   ) : (
@@ -685,16 +691,16 @@ export function ContactsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Contacten &amp; Referral Teams</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Contacten</h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Iedereen komt binnen via referral / recruit en is ingedeeld in een Actief of Passief Team. Personen aangeleverd door Jamal Drenthe kunnen direct een eigen team starten.
+            Zoek een contact, voeg iemand toe of plan de volgende afspraak.
           </p>
         </div>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button className="rounded-full shadow-sm gap-1.5 h-10 px-5 text-xs font-semibold">
               <Plus className="h-4 w-4" />
-              <span>Nieuw Contact / Recruit</span>
+              <span>Nieuw contact</span>
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
@@ -883,7 +889,7 @@ export function ContactsPage() {
                 />
               </div>
 
-              <Button onClick={handleAddContact} className="mt-1 rounded-xl h-10 font-semibold">
+              <Button disabled={isSubmitting} onClick={handleAddContact} className="mt-1 rounded-xl h-10 font-semibold">
                 Contact &amp; Team Indeling Opslaan
               </Button>
             </div>

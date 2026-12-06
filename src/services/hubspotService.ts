@@ -1,3 +1,4 @@
+import { apiOrigin } from '@/lib/apiOrigin';
 import {
   saveContactToFirestore,
   saveCompanyToFirestore,
@@ -41,20 +42,11 @@ export interface HubSpotConfig {
 
 const HUBSPOT_STORAGE_KEY = 'crmos-hubspot-config';
 
-export function getSavedHubSpotConfig(): HubSpotConfig | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(HUBSPOT_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+if (typeof window !== 'undefined') {
+  try { localStorage.removeItem(HUBSPOT_STORAGE_KEY); } catch { /* storage is optional */ }
 }
 
 export async function saveHubSpotConfig(config: HubSpotConfig, orgId: string): Promise<void> {
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(HUBSPOT_STORAGE_KEY, JSON.stringify(config));
-  }
   if (isFirebaseConfigured()) {
     try {
       await setDoc(
@@ -68,26 +60,23 @@ export async function saveHubSpotConfig(config: HubSpotConfig, orgId: string): P
         { merge: true }
       );
     } catch (err) {
-      console.warn('Kon HubSpot configuratie niet in Firestore opslaan:', err);
+      throw err;
     }
   }
 }
 
 export async function loadHubSpotConfigFromFirestore(orgId: string): Promise<HubSpotConfig | null> {
-  if (!isFirebaseConfigured()) return getSavedHubSpotConfig();
+  if (!isFirebaseConfigured()) return null;
   try {
     const snap = await getDoc(doc(db, 'crm_integrations', `${orgId}_hubspot`));
     if (snap.exists()) {
       const data = snap.data() as HubSpotConfig;
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(HUBSPOT_STORAGE_KEY, JSON.stringify(data));
-      }
       return data;
     }
   } catch (err) {
     console.warn('Kon HubSpot config niet laden uit Firestore:', err);
   }
-  return getSavedHubSpotConfig();
+  return null;
 }
 
 // HubSpot API requests lopen via de eigen server-side proxy (`/api/v1/hubspot/*`),
@@ -100,7 +89,7 @@ async function fetchHubSpotEndpoint(path: string, orgId: string): Promise<Record
   }
   const idToken = await user.getIdToken();
   const sep = path.includes('?') ? '&' : '?';
-  const response = await fetch(`/api/v1/hubspot${path}${sep}org_id=${encodeURIComponent(orgId)}`, {
+  const response = await fetch(`${apiOrigin}/api/v1/hubspot${path}${sep}org_id=${encodeURIComponent(orgId)}`, {
     headers: {
       Authorization: `Bearer ${idToken}`,
       'Content-Type': 'application/json',

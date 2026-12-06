@@ -1,5 +1,6 @@
+import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary';
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, NavLink, Link, useLocation } from 'react-router-dom';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { Toaster } from '@/components/ui/sonner';
@@ -76,6 +77,8 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  const location = useLocation();
+
   // Global Spotlight Keyboard Listener (Cmd+K / Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -104,7 +107,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <main className={cn(
           "flex-1 overflow-auto p-3.5 sm:p-5 md:p-6 pb-20 md:pb-6 transition-all duration-300",
         )}>
-          {children}
+          <RouteErrorBoundary key={location.pathname}>{children}</RouteErrorBoundary>
         </main>
       </div>
 
@@ -219,12 +222,24 @@ function Layout({ children }: { children: React.ReactNode }) {
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuthStore();
+  const location = useLocation();
   
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location.pathname + location.search + location.hash }} replace />;
   }
 
   return <Layout>{children}</Layout>;
+}
+
+function PageTitle() {
+  const { pathname } = useLocation();
+  const labels: Record<string, string> = { login: 'Inloggen', register: 'Toegang aanvragen', pricing: 'Prijzen', solutions: 'Oplossingen', compare: 'Vergelijken', careers: 'Vacatures', contacts: 'Contacten', companies: 'Bedrijven', quotes: 'Offertes', candidates: 'Kandidaten', workspace: 'Belwerkplek' };
+  const last = pathname.split('/').filter(Boolean).pop() || '';
+  useEffect(() => {
+    const title = labels[last] || last.replace(/-/g, ' ');
+    document.title = title ? title.charAt(0).toUpperCase() + title.slice(1) + ' · CRMos' : 'CRMos · Sales, klantcontact en recruitment';
+  }, [last]);
+  return null;
 }
 
 function App() {
@@ -352,6 +367,10 @@ function App() {
   }, [isAuthenticated, user, isFirestoreSynced, contacts, organization, updateUser, addContact, updateContact]);
 
   // Admin has master view to see all data, other organizations are strictly isolated
+  useEffect(() => {
+    if (isAuthenticated && user?.org_id) return useEnhancedStore.getState().syncTeamContent();
+  }, [isAuthenticated, user?.id, user?.org_id]);
+
   const effectiveOrgId = getEffectiveOrgId(user, organization);
 
   // Sync CRM, Recruitment, Contact Center, D2D, Quotes, Workflows, Territories & (admin-only) Audit Logs with Firestore
@@ -395,6 +414,7 @@ function App() {
   return (
     <TooltipProvider>
       <BrowserRouter>
+        <PageTitle />
         <Suspense fallback={<PageLoader />}>
           <Routes>
           {/* Public Routes */}
@@ -605,7 +625,7 @@ function App() {
           />
 
           {/* Catch all */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<main className="mx-auto max-w-xl px-5 py-20 space-y-4"><h1 className="text-3xl font-semibold">Pagina niet gevonden</h1><p>Controleer de link of ga terug naar CRMos.</p><Link className="underline" to="/">Naar de startpagina</Link></main>} />
         </Routes>
         </Suspense>
       </BrowserRouter>

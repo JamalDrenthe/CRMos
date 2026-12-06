@@ -208,8 +208,8 @@ export function CampaignsPage() {
                 <span>Bewerken</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
-                  deleteCampaign(row.original.id);
+                onClick={async () => {
+                  if (!await deleteCampaign(row.original.id)) return;
                   toast.success('Campagne verwijderd');
                 }}
                 className="gap-2 text-destructive focus:text-destructive cursor-pointer"
@@ -423,8 +423,8 @@ export function CampaignsPage() {
                   variant="outline"
                   size="sm"
                   className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
-                  onClick={() => {
-                    deleteCampaign(viewingCampaign.id);
+                  onClick={async () => {
+                    if (!await deleteCampaign(viewingCampaign.id)) return;
                     setViewingCampaign(null);
                     toast.success('Campagne verwijderd');
                   }}

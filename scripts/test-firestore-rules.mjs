@@ -10,6 +10,8 @@ import {
   doc,
   getDocs,
   getDoc,
+  deleteDoc,
+  updateDoc,
   setDoc,
 } from 'firebase/firestore';
 
@@ -56,6 +58,23 @@ try {
       org_id: 'org-other',
     })
   );
+
+  for (const name of ['crm_contacts', 'crm_deals', 'crm_quotes', 'crm_candidates', 'crm_campaigns', 'vvc_sync_codes']) {
+    const own = doc(agentDb, name, 'lifecycle');
+    const foreign = doc(agentDb, name, 'foreign');
+    await testEnv.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), name, 'foreign'), { org_id: 'org-other' }));
+    await assertSucceeds(setDoc(own, { org_id: 'org-acme' }));
+    await assertSucceeds(updateDoc(own, { title: 'Bijgewerkt' }));
+    assert.equal((await assertSucceeds(getDoc(own))).data().title, 'Bijgewerkt');
+    await assertFails(updateDoc(own, { org_id: 'org-other' }));
+    await assertFails(deleteDoc(foreign));
+    await assertFails(getDoc(doc(unauthenticatedDb, name, 'lifecycle')));
+    await assertSucceeds(deleteDoc(own));
+    await testEnv.withSecurityRulesDisabled(async ctx => {
+      assert.equal((await getDoc(doc(ctx.firestore(), name, 'lifecycle'))).exists(), false);
+      assert.equal((await getDoc(doc(ctx.firestore(), name, 'foreign'))).exists(), true);
+    });
+  }
 
   // Toegangsaanvragen (crm_access_requests):
   // 1. Anonieme bezoeker mag een 'pending' aanvraag indienen, maar niet zelf 'approved' zetten of de lijst opvragen

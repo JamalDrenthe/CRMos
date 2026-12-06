@@ -10,7 +10,6 @@ import {
   UserCheck,
   TrendingUp,
   Workflow,
-  Sparkles,
   ChevronRight,
   CheckCircle2,
 } from 'lucide-react';
@@ -336,7 +335,7 @@ export function SolutionsPage() {
                     onClick={() => navigate('/register')}
                     className="rounded-full px-7 text-sm font-medium gap-2 shadow-md shadow-primary/20"
                   >
-                    <span>Start 14 dagen gratis proefperiode</span>
+                    <span>Vraag toegang aan</span>
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                   <Button
@@ -537,7 +536,6 @@ export function SolutionsPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary text-foreground border border-border/50">
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
                 <span>The Value Proposition</span>
               </span>
               <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground text-balance">
@@ -634,7 +632,7 @@ export function SolutionsPage() {
               Ontdek hoe CRMos jouw commerciële operatie verbindt
             </h3>
             <p className="text-muted-foreground text-base max-w-xl mx-auto">
-              Start direct met een 14-daagse gratis proefperiode of bekijk onze scherpe alles-in-één tarieven.
+              Vraag toegang aan voor je team of bekijk de pakketten.
             </p>
             <div className="flex flex-wrap justify-center gap-4 pt-2">
               <Button
@@ -642,7 +640,7 @@ export function SolutionsPage() {
                 onClick={() => navigate('/register')}
                 className="rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
               >
-                <span>Start 14 dagen gratis</span>
+                <span>Vraag toegang aan</span>
                 <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
               <Button

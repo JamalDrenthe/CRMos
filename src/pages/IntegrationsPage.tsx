@@ -41,7 +41,6 @@ import {
   Copy,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   Eye,
   EyeOff,
   MapPin,
@@ -354,24 +353,28 @@ export function IntegrationsPage() {
   const [showOpenMapMcpGuide, setShowOpenMapMcpGuide] = useState(false);
 
   useEffect(() => {
+    let current = true;
+    setHubspotToken('');
+    setTwilioConfig({ ...DEFAULT_TWILIO_CONFIG });
     loadHubSpotConfigFromFirestore(orgId).then((cfg) => {
-      if (cfg) {
+      if (current && cfg) {
         setHubspotConfig(cfg);
         setHubspotToken(cfg.accessToken || '');
       }
     });
 
     loadTwilioConfigFromFirestore(orgId).then((twCfg) => {
-      if (twCfg) {
+      if (current && twCfg) {
         setTwilioConfig(twCfg);
       }
-    });
+    }).catch(() => { /* settings are restricted to administrators */ });
 
     loadOpenMapConfigFromFirestore(orgId).then((omCfg) => {
       if (omCfg) {
         setOpenMapConfig(omCfg);
       }
     });
+    return () => { current = false; };
   }, [orgId]);
 
   const handleSaveOpenMapConfig = async () => {
@@ -429,6 +432,7 @@ export function IntegrationsPage() {
     setIsTwilioSaving(true);
     try {
       await saveTwilioConfigToFirestore(twilioConfig, orgId);
+      setTwilioConfig(await loadTwilioConfigFromFirestore(orgId));
       toast.success('Twilio telefonie instellingen succesvol opgeslagen & gesynchroniseerd!');
     } catch (err) {
       console.error(err);
@@ -439,7 +443,7 @@ export function IntegrationsPage() {
   };
 
   const handleVerifyTwilio = async () => {
-    if (!twilioConfig.accountSid.trim() || !twilioConfig.authToken.trim()) {
+    if (!twilioConfig.accountSid.trim() || (!twilioConfig.hasToken && !twilioConfig.authToken.trim())) {
       toast.error('Vul eerst je Twilio Account SID en Auth Token in.');
       return;
     }
@@ -447,6 +451,7 @@ export function IntegrationsPage() {
     setIsVerifyingTwilio(true);
     try {
       const res = await verifyTwilioAccount({
+        orgId,
         accountSid: twilioConfig.accountSid.trim(),
         authToken: twilioConfig.authToken.trim(),
       });
@@ -475,7 +480,7 @@ export function IntegrationsPage() {
       toast.error('Vul een test telefoonnummer in (bijv. +31612345678)');
       return;
     }
-    if (!twilioConfig.accountSid.trim() || !twilioConfig.authToken.trim()) {
+    if (!twilioConfig.accountSid.trim() || (!twilioConfig.hasToken && !twilioConfig.authToken.trim())) {
       toast.error('Vul eerst je Twilio Account SID en Auth Token in.');
       return;
     }
@@ -590,7 +595,6 @@ export function IntegrationsPage() {
                     {twilioConfig.enabled ? 'Twilio Voice Actief' : 'Klaar voor Inrichting'}
                   </Badge>
                   <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20 gap-1">
-                    <Sparkles className="h-3 w-3" />
                     <span>MCP 1.800+ Endpoints</span>
                   </Badge>
                 </div>
@@ -892,7 +896,6 @@ export function IntegrationsPage() {
                     100% Keyless &amp; Operationeel ✓
                   </Badge>
                   <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 gap-1">
-                    <Sparkles className="h-3 w-3" />
                     <span>MapLibre GL + OpenFreeMap</span>
                   </Badge>
                 </div>

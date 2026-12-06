@@ -21,7 +21,6 @@ import {
   ChevronRight,
   Table,
   DownloadCloud,
-  Sparkles,
   Building2,
   CheckCircle2,
   Loader2,
@@ -963,7 +962,6 @@ export function TerritoriesPage() {
 
             <div className="flex items-center justify-between pt-3 border-t">
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Sparkles className="h-3.5 w-3.5 text-sky-500" />
                 CRMos B2B Pand- & Bedrijfsverrijking
               </div>
               <div className="flex gap-2">

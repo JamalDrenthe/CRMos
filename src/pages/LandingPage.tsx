@@ -1,30 +1,20 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { cn } from '@/lib/utils';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/stores/languageStore';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
 import {
-  EcosystemLogosMarquee,
-  EcosystemShowcaseSection,
-  CompanyLogoSvg,
-  type EcosystemCompanyData,
-} from '@/components/common/CompanyLogos';
-import {
   Users,
   Phone,
   Trophy,
   CheckCircle2,
-  Star,
   ChevronRight,
-  Sparkles,
   Layers,
   MapPin,
   TrendingUp,
   Database,
-  ExternalLink,
 } from 'lucide-react';
 
 export function LandingPage() {
@@ -33,34 +23,6 @@ export function LandingPage() {
   const [activeTab, setActiveTab] = useState<'crm' | 'ats' | 'contact' | 'gamification'>('crm');
   const [activeChainStep, setActiveChainStep] = useState<number>(1);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
-  const [heroSelectedCompany, setHeroSelectedCompany] = useState<EcosystemCompanyData | null>(null);
-
-  const testimonials = [
-    {
-      name: 'Sander de Jong',
-      role: 'Operationeel Directeur',
-      company: 'Direct Field Marketing Nederland',
-      content:
-        'We sturen dagelijks tientallen deurlopers op pad voor telecom- en energiecontracten. Vroeger liepen we met Salesdock en moesten niet-thuis adressen handmatig naar Excel om te laten nabellen. In CRMos klikt de loper op Niet Thuis en staat het adres binnen een seconde in het belscript van ons callcenter. Dat bespaart ons uren per week.',
-      rating: 5,
-    },
-    {
-      name: 'Femke Bakker',
-      role: 'Head of Talent & Recruitment',
-      company: 'SalesForce Recruitment',
-      content:
-        'In direct sales en telemarketing is snelheid bij werving cruciaal. Sollicitanten komen binnen via onze vacatures, worden direct gescreend en met één klik omgezet naar een actieve account met rayon- of belrechten. Geen handmatige accounts meer aanmaken in drie losse applicaties.',
-      rating: 5,
-    },
-    {
-      name: 'Daan Oosterhout',
-      role: 'Callcenter Manager',
-      company: 'B2B TeleConnect',
-      content:
-        'Onze telefonische adviseurs werken met dynamische belscripts waarin bezwaren direct worden opgevangen. Doordat we LeadDesk en losse ATS-software hebben vervangen door CRMos, hebben we alle klantcontacten in één scherm én besparen we aanzienlijk op maandelijkse licenties.',
-      rating: 5,
-    },
-  ];
 
   const faqs = [
     {
@@ -84,9 +46,9 @@ export function LandingPage() {
         'Ja. CRMos combineert de kaart- en orderintake van Salesdock, de belscripts en campagnes van LeadDesk en het kandidaatbeheer van een modern ATS. Hierdoor heb je geen losse abonnementen en API-koppelingen meer nodig.',
     },
     {
-      question: 'Zit ik ergens aan vast bij het starten van een proefperiode?',
+      question: 'Hoe krijg ik toegang tot CRMos?',
       answer:
-        'Nee, je start 14 dagen gratis en vrijblijvend. We vragen geen creditcard of betaalgegevens. Na de proefperiode kies je zelf het pakket dat bij je team past.',
+        'Dien een aanvraag in met je zakelijke e-mailadres. Na goedkeuring kun je een wachtwoord instellen en je e-mailadres verifiëren.',
     },
   ];
 
@@ -147,14 +109,6 @@ export function LandingPage() {
       advantage: 'Commerciële targets en dagelijkse resultaten zijn realtime zichtbaar voor agenten en managers.',
       benefit: 'Gezonde teamcompetitie, hogere motivatie en direct zicht op coachingbehoeften.',
     },
-    {
-      number: '08',
-      title: 'Open Data & Kadaster Integratie',
-      subtitle: '2.5M+ zakelijke panden zonder datakosten',
-      desc: 'Ontsluit fysieke bedrijfspanden via Kadaster BAG en OpenStreetMap zonder dure externe data-abonnementen.',
-      advantage: 'Filtert particuliere woningen 100% uit zodat deurlopers alleen bij echte bedrijven aanbellen.',
-      benefit: 'Geen verspilde wandelroutes en geen hoge kosten per gekochte adressenlijst.',
-    },
   ];
 
   return (
@@ -172,33 +126,14 @@ export function LandingPage() {
           <div className="absolute top-1/3 right-10 w-[450px] h-[320px] bg-blue-500/10 blur-[150px] rounded-full pointer-events-none -z-10" />
 
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-            {/* Apple Eyebrow Pill with Animated Logo */}
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-border/60 bg-muted/40 px-4 py-1.5 text-xs sm:text-sm font-medium text-foreground backdrop-blur-md shadow-sm mb-8 hover:bg-muted/70 transition-all group">
-              <CRMosLogo size="xs" showText={false} />
-              <span className="font-semibold text-foreground">CRMos 2.0</span>
-              <span className="text-muted-foreground">•</span>
-              <span className="text-foreground">One Platform. Three Disciplines. One Connected Workflow.</span>
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-            </div>
-
             {/* Apple Hero Title */}
             <h1 className="text-5xl sm:text-7xl lg:text-8xl font-bold tracking-[-0.035em] text-foreground max-w-5xl mx-auto leading-[1.04]">
-              From People{' '}
-              <span className="block mt-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 dark:from-blue-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
-                to Performance.
-              </span>
+              Eén CRM voor sales, klantcontact en recruitment
             </h1>
 
             {/* Sub-headline */}
             <p className="mt-6 text-lg sm:text-2xl text-muted-foreground font-normal tracking-tight max-w-3xl mx-auto leading-relaxed text-balance">
-              CRMos is de hybride CRM oplossing die <span className="text-foreground font-semibold">sales</span>,{' '}
-              <span className="text-foreground font-semibold">callcenters</span> en{' '}
-              <span className="text-foreground font-semibold">recruitment</span> samenbrengt in één centraal platform.
-            </p>
-
-            <p className="mt-3 text-sm sm:text-base text-muted-foreground/90 max-w-2xl mx-auto leading-relaxed">
-              Geïnspireerd door de kracht van Salesdock, LeadDesk en Recruit CRM verbindt CRMos commerciële processen,
-              klantcontact en personeelswerving. Van vacature en kandidaat tot campagne en deal.
+              Volg een klant van het eerste gesprek tot de offerte. Geef het belteam en de buitendienst toegang tot dezelfde afspraken en contacthistorie.
             </p>
 
             {/* Apple Action CTA Row */}
@@ -208,53 +143,9 @@ export function LandingPage() {
                 onClick={() => navigate('/register')}
                 className="w-full sm:w-auto h-12 rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all gap-1.5"
               >
-                <span>{t('Start 14-Day Free Trial')}</span>
+                <span>{t('Request access')}</span>
                 <ChevronRight className="h-4 w-4" />
               </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => navigate('/solutions')}
-                className="w-full sm:w-auto h-12 rounded-full px-6 text-sm font-medium hover:bg-muted transition-all gap-1"
-              >
-                <span>Ontdek Oplossingen</span>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-              <Button
-                size="lg"
-                variant="ghost"
-                onClick={() => navigate('/compare')}
-                className="w-full sm:w-auto h-12 rounded-full px-5 text-sm font-medium text-foreground hover:bg-foreground/5 transition-all group gap-1"
-              >
-                <span>Vergelijk met Salesdock &amp; LeadDesk</span>
-                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Button>
-            </div>
-
-            {/* Apple Trust Micro-badges */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Geen creditcard vereist</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Live binnen 2 minuten</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Google Cloud Firestore Realtime Sync</span>
-              </div>
-            </div>
-
-            {/* ================================================================= */}
-            {/* 13 ECOSYSTEM COMPANIES LOGO TICKER */}
-            {/* ================================================================= */}
-            <div className="mt-12 max-w-6xl mx-auto space-y-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground/70 text-center">
-                Verbonden met het CRMos ecosysteem van 13 toonaangevende bedrijven
-              </p>
-              <EcosystemLogosMarquee onSelectCompany={(comp) => setHeroSelectedCompany(comp)} />
             </div>
 
             {/* ================================================================= */}
@@ -416,9 +307,6 @@ export function LandingPage() {
                         <h4 className="font-semibold text-lg text-white">Sales Pipeline &amp; Field Deals</h4>
                         <p className="text-xs text-neutral-400">Totale pijplijnwaarde: €358.000 • 5 actieve deals</p>
                       </div>
-                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs px-3 py-1 font-medium">
-                        Live Firestore Sync
-                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -660,46 +548,14 @@ export function LandingPage() {
                 </p>
               </div>
 
-              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-6 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-md space-y-2">
-                  <div className="text-red-500 font-bold text-sm flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-red-500" />
-                    Versnipperde Klantdata
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Wat aan de deur wordt besproken is onbekend bij het belteam, en wervingsdata staat in een geïsoleerde ATS silo.
-                  </p>
+              <div className="lg:col-span-7 p-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 backdrop-blur-md space-y-2">
+                <div className="text-emerald-500 font-bold text-sm flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  De CRMos Oplossing
                 </div>
-
-                <div className="p-6 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-md space-y-2">
-                  <div className="text-red-500 font-bold text-sm flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-red-500" />
-                    Dubbele Invoer &amp; Fouten
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Urenlang handmatig knippen en plakken tussen spreadsheets, belsoftware en offertetools.
-                  </p>
-                </div>
-
-                <div className="p-6 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-md space-y-2">
-                  <div className="text-red-500 font-bold text-sm flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-red-500" />
-                    Geen Keten-Inzicht
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Onmogelijk om te meten wat een geworven verkoper kost versus wat hij daadwerkelijk oplevert aan omzet.
-                  </p>
-                </div>
-
-                <div className="p-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 backdrop-blur-md space-y-2">
-                  <div className="text-emerald-500 font-bold text-sm flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    De CRMos Oplossing
-                  </div>
-                  <p className="text-xs text-foreground/90 leading-relaxed font-medium">
-                    Minder versnippering. Meer samenhang. Betere controle. Eén verbonden systeem voor je hele commerciële organisatie.
-                  </p>
-                </div>
+                <p className="text-xs text-foreground/90 leading-relaxed font-medium">
+                  Minder versnippering. Meer samenhang. Betere controle. Eén verbonden systeem voor je hele commerciële organisatie.
+                </p>
               </div>
             </div>
           </div>
@@ -839,22 +695,16 @@ export function LandingPage() {
         </section>
 
         {/* ===================================================================== */}
-        {/* 13 ECOSYSTEM COMPANIES SHOWCASE SECTION */}
-        {/* ===================================================================== */}
-        <EcosystemShowcaseSection />
-
-        {/* ===================================================================== */}
-        {/* 8 PILLARS: FEATURES, ADVANTAGES & BENEFITS */}
+        {/* PILLARS: FEATURES, ADVANTAGES & BENEFITS */}
         {/* ===================================================================== */}
         <section id="features" className="border-t border-border/40 bg-muted/10 py-24 sm:py-32">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary/80 text-foreground border border-border/50">
-                <Sparkles className="h-3 w-3 text-primary" />
                 <span>Pijlers &amp; Voordelen</span>
               </span>
               <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground text-balance">
-                Acht kernmodules. Gebouwd voor commerciële grip.
+                Zeven kernmodules. Gebouwd voor commerciële grip.
               </h2>
               <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
                 Elke module pakt een concreet knelpunt aan in het veldwerk, belwerk of wervingsproces van je commerciële organisatie.
@@ -925,48 +775,6 @@ export function LandingPage() {
         </section>
 
         {/* ===================================================================== */}
-        {/* APPLE TESTIMONIALS SECTION */}
-        {/* ===================================================================== */}
-        <section className="border-t border-border/40 bg-muted/10 py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary/80 text-foreground border border-border/50">
-                {t('Customer Experiences')}
-              </span>
-              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground text-balance">
-                Praktijkervaringen van commerciële teams.
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {testimonials.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-3xl border border-border/60 bg-card/70 p-8 backdrop-blur-xl shadow-lg flex flex-col justify-between"
-                >
-                  <div className="space-y-4">
-                    <div className="flex gap-1 text-amber-400">
-                      {[...Array(item.rating)].map((_, i) => (
-                        <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
-                      ))}
-                    </div>
-                    <p className="text-sm text-foreground/90 leading-relaxed italic">
-                      "{item.content}"
-                    </p>
-                  </div>
-                  <div className="mt-6 pt-4 border-t border-border/40">
-                    <p className="font-semibold text-sm text-foreground">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {item.role} • {item.company}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ===================================================================== */}
         {/* PRICING PREVIEW BANNER */}
         {/* ===================================================================== */}
         <section className="py-20 border-t border-border/40 bg-muted/20 text-center">
@@ -977,10 +785,6 @@ export function LandingPage() {
             <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
               Geen verborgen seat-kosten. Eerlijk en schaalbaar.
             </h2>
-            <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
-              Starter vanaf €39/mnd, Professional vanaf €95/mnd en Enterprise vanaf €199/mnd.
-              Inclusief alle modules voor verkoop, callcenter en recruitment.
-            </p>
             <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
               <Button
                 size="lg"
@@ -1046,86 +850,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Hero Modal for Selected Company from Marquee */}
-        {heroSelectedCompany && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-200"
-            onClick={() => setHeroSelectedCompany(null)}
-          >
-            <div
-              className="relative w-full max-w-lg rounded-3xl border border-border/70 bg-card/95 p-6 sm:p-8 shadow-2xl backdrop-blur-2xl text-foreground"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => setHeroSelectedCompany(null)}
-                className="absolute top-5 right-5 h-8 w-8 rounded-full border border-border/60 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors text-sm"
-              >
-                ✕
-              </button>
-
-              <div className="flex items-center gap-4">
-                <CompanyLogoSvg id={heroSelectedCompany.id} className="h-14 w-14 shadow-md" />
-                <div>
-                  <h3 className="text-xl font-bold tracking-tight text-foreground">{heroSelectedCompany.name}</h3>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className={cn('text-xs font-mono font-bold px-2 py-0.5 rounded-full border', heroSelectedCompany.bgLight, heroSelectedCompany.textColor, heroSelectedCompany.borderColor)}>
-                      {heroSelectedCompany.tag}
-                    </span>
-                    <span className="text-xs text-muted-foreground font-medium">{heroSelectedCompany.industry}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 space-y-4 text-sm">
-                <div className="p-4 rounded-2xl bg-muted/40 border border-border/50 space-y-1">
-                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Over deze organisatie</span>
-                  <p className="text-sm text-foreground/90 leading-relaxed">{heroSelectedCompany.description}</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl border border-border/50 bg-background/50">
-                    <span className="text-muted-foreground block text-[11px]">Domein</span>
-                    <span className="font-semibold text-foreground font-mono">{heroSelectedCompany.domain}</span>
-                  </div>
-                  <div className="p-3.5 rounded-xl border border-border/50 bg-background/50">
-                    <span className="text-muted-foreground block text-[11px]">Ecosysteem Rol</span>
-                    <span className="font-semibold text-foreground">{heroSelectedCompany.category}</span>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 space-y-2">
-                  <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>Actief in CRMos &amp; VVC API Netwerk</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Bedrijfstags zoals <span className="font-mono font-bold text-foreground">{heroSelectedCompany.tag}</span> zijn gekoppeld aan medewerkers en contacten in het CRM voor directe vindbaarheid en netwerk-dealmaking.
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-border/40 flex items-center justify-end gap-3">
-                <a
-                  href={heroSelectedCompany.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-border/60 hover:bg-muted text-xs font-medium text-foreground transition-all"
-                >
-                  <span>Website bezoeken</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setHeroSelectedCompany(null)}
-                  className="px-5 py-2 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all"
-                >
-                  Sluiten
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </main>
 
       {/* Apple Structured Footer */}

@@ -7,6 +7,7 @@ import {
   query, 
   where, 
   onSnapshot, 
+  writeBatch,
   serverTimestamp,
   type Unsubscribe 
 } from 'firebase/firestore';
@@ -55,6 +56,33 @@ export const COLLECTIONS = {
 // CONTACTS
 // ====================================================
 
+function textField(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function readContact(id: string, data: Partial<Contact>): Contact {
+  return {
+    ...data, id,
+    first_name: textField(data.first_name) || (!data.last_name ? 'Onbekend' : ''),
+    last_name: textField(data.last_name), email: textField(data.email),
+    tags: Array.isArray(data.tags) ? data.tags.filter(tag => typeof tag === 'string') : [],
+    custom_fields: data.custom_fields ?? {}, status: data.status || 'lead',
+    source: textField(data.source), created_at: textField(data.created_at), updated_at: textField(data.updated_at),
+  };
+}
+
+function readQuote(id: string, data: Partial<Quote>): Quote {
+  return {
+    ...data, id, quote_number: textField(data.quote_number) || id,
+    title: textField(data.title) || 'Offerte zonder titel',
+    customer_name: textField(data.customer_name), items: Array.isArray(data.items) ? data.items : [],
+    subtotal: Number(data.subtotal) || 0, tax_rate: Number(data.tax_rate) || 0,
+    tax_amount: Number(data.tax_amount) || 0, discount_amount: Number(data.discount_amount) || 0,
+    total: Number(data.total) || 0, currency: textField(data.currency) || 'EUR', status: data.status || 'draft',
+    created_by: textField(data.created_by), created_at: textField(data.created_at), updated_at: textField(data.updated_at),
+  };
+}
+
 export async function fetchContactsFromFirestore(orgId: string): Promise<Contact[]> {
   if (!isFirebaseConfigured()) return [];
   try {
@@ -63,10 +91,7 @@ export async function fetchContactsFromFirestore(orgId: string): Promise<Contact
       where('org_id', '==', orgId)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data(),
-    } as Contact));
+    return snap.docs.map(docSnap => readContact(docSnap.id, docSnap.data()));
   } catch (err) {
     console.error('Fout bij ophalen van contacten uit Firestore:', err);
     return [];
@@ -76,13 +101,14 @@ export async function fetchContactsFromFirestore(orgId: string): Promise<Contact
 export async function saveContactToFirestore(contact: Contact, orgId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
   try {
+    const batch = writeBatch(db);
     const vvcTag =
       contact.vvc_tag ||
       contact.tags?.find((t) => typeof t === 'string' && t.toLowerCase().startsWith('vvc-')) ||
       `vvc-${contact.id.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
 
     const docRef = doc(db, COLLECTIONS.CONTACTS, contact.id);
-    await setDoc(docRef, {
+    batch.set(docRef, {
       ...contact,
       vvc_tag: vvcTag,
       org_id: orgId,
@@ -112,25 +138,24 @@ export async function saveContactToFirestore(contact: Contact, orgId: string): P
       _firestore_timestamp: serverTimestamp(),
     };
 
-    await setDoc(doc(db, COLLECTIONS.VVC_SYNC_CODES, vvcTag), vvcPayload, { merge: true });
-    await setDoc(doc(db, COLLECTIONS.VVC_REGISTRY, vvcTag), vvcPayload, { merge: true });
+    batch.set(doc(db, COLLECTIONS.VVC_SYNC_CODES, vvcTag), { vvc_tag: vvcTag, org_id: orgId, entity_id: vvcPayload.entity_id, registration_type: vvcPayload.registration_type });
+    batch.set(doc(db, COLLECTIONS.VVC_REGISTRY, vvcTag), vvcPayload, { merge: true });
+    await batch.commit();
   } catch (err) {
     console.error('Fout bij opslaan van contact in Firestore:', err);
+    throw err;
   }
 }
 
 export async function deleteContactFromFirestore(contactId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.CONTACTS, contactId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van contact in Firestore:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.CONTACTS, contactId));
 }
 
 export function subscribeToContacts(
   orgId: string, 
-  callback: (contacts: Contact[]) => void
+  callback: (contacts: Contact[], fromCache?: boolean) => void,
+  onError?: (error: { code: string }) => void
 ): Unsubscribe {
   if (!isFirebaseConfigured()) {
     return () => {};
@@ -140,13 +165,11 @@ export function subscribeToContacts(
     ? query(collection(db, COLLECTIONS.CONTACTS))
     : query(collection(db, COLLECTIONS.CONTACTS), where('org_id', '==', orgId));
 
-  return onSnapshot(q, (snapshot) => {
-    const contacts = snapshot.docs.map((docSnap) => ({
-      id: docSnap.id,
-      ...docSnap.data(),
-    } as Contact));
-    callback(contacts);
+  return onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
+    const contacts = snapshot.docs.map(docSnap => readContact(docSnap.id, docSnap.data()));
+    callback(contacts, snapshot.metadata.fromCache);
   }, (error) => {
+    onError?.(error);
     console.warn('Real-time contacts subscription fout:', error);
   });
 }
@@ -190,16 +213,13 @@ export async function saveCompanyToFirestore(company: Company, orgId: string): P
 
 export async function deleteCompanyFromFirestore(companyId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.COMPANIES, companyId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van bedrijf in Firestore:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.COMPANIES, companyId));
 }
 
 export function subscribeToCompanies(
   orgId: string, 
-  callback: (companies: Company[]) => void
+  callback: (companies: Company[], fromCache?: boolean) => void,
+  onError?: (error: { code: string }) => void
 ): Unsubscribe {
   if (!isFirebaseConfigured()) {
     return () => {};
@@ -209,13 +229,14 @@ export function subscribeToCompanies(
     ? query(collection(db, COLLECTIONS.COMPANIES))
     : query(collection(db, COLLECTIONS.COMPANIES), where('org_id', '==', orgId));
 
-  return onSnapshot(q, (snapshot) => {
+  return onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
     const companies = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
     } as Company));
-    callback(companies);
+    callback(companies, snapshot.metadata.fromCache);
   }, (error) => {
+    onError?.(error);
     console.warn('Real-time companies subscription fout:', error);
   });
 }
@@ -244,31 +265,24 @@ export async function fetchDealsFromFirestore(orgId: string): Promise<Deal[]> {
 
 export async function saveDealToFirestore(deal: Deal, orgId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    const docRef = doc(db, COLLECTIONS.DEALS, deal.id);
-    await setDoc(docRef, {
-      ...deal,
-      org_id: orgId,
-      updated_at: new Date().toISOString(),
-      _firestore_timestamp: serverTimestamp(),
-    }, { merge: true });
-  } catch (err) {
-    console.error('Fout bij opslaan van deal in Firestore:', err);
-  }
+  const docRef = doc(db, COLLECTIONS.DEALS, deal.id);
+  await setDoc(docRef, {
+    ...deal,
+    org_id: orgId,
+    updated_at: new Date().toISOString(),
+    _firestore_timestamp: serverTimestamp(),
+  }, { merge: true });
 }
 
 export async function deleteDealFromFirestore(dealId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.DEALS, dealId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van deal in Firestore:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.DEALS, dealId));
 }
 
 export function subscribeToDeals(
   orgId: string, 
-  callback: (deals: Deal[]) => void
+  callback: (deals: Deal[], fromCache?: boolean) => void,
+  onError?: (error: { code: string }) => void
 ): Unsubscribe {
   if (!isFirebaseConfigured()) {
     return () => {};
@@ -278,13 +292,14 @@ export function subscribeToDeals(
     ? query(collection(db, COLLECTIONS.DEALS))
     : query(collection(db, COLLECTIONS.DEALS), where('org_id', '==', orgId));
 
-  return onSnapshot(q, (snapshot) => {
+  return onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
     const deals = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
     } as Deal));
-    callback(deals);
+    callback(deals, snapshot.metadata.fromCache);
   }, (error) => {
+    onError?.(error);
     console.warn('Real-time deals subscription fout:', error);
   });
 }
@@ -328,16 +343,13 @@ export async function saveActivityToFirestore(activity: Activity, orgId: string)
 
 export async function deleteActivityFromFirestore(activityId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.ACTIVITIES, activityId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van activiteit in Firestore:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.ACTIVITIES, activityId));
 }
 
 export function subscribeToActivities(
   orgId: string, 
-  callback: (activities: Activity[]) => void
+  callback: (activities: Activity[], fromCache?: boolean) => void,
+  onError?: (error: { code: string }) => void
 ): Unsubscribe {
   if (!isFirebaseConfigured()) {
     return () => {};
@@ -347,13 +359,14 @@ export function subscribeToActivities(
     ? query(collection(db, COLLECTIONS.ACTIVITIES))
     : query(collection(db, COLLECTIONS.ACTIVITIES), where('org_id', '==', orgId));
 
-  return onSnapshot(q, (snapshot) => {
+  return onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
     const activities = snapshot.docs.map((docSnap) => ({
       id: docSnap.id,
       ...docSnap.data(),
     } as Activity));
-    callback(activities);
+    callback(activities, snapshot.metadata.fromCache);
   }, (error) => {
+    onError?.(error);
     console.warn('Real-time activities subscription fout:', error);
   });
 }
@@ -365,12 +378,13 @@ export function subscribeToActivities(
 export async function saveCandidateToFirestore(candidate: Candidate, orgId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
   try {
+    const batch = writeBatch(db);
     const vvcTag =
       candidate.vvc_tag ||
       `vvc-cand-${candidate.id.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
 
     const docRef = doc(db, COLLECTIONS.CANDIDATES, candidate.id);
-    await setDoc(docRef, {
+    batch.set(docRef, {
       ...candidate,
       vvc_tag: vvcTag,
       org_id: orgId,
@@ -401,20 +415,18 @@ export async function saveCandidateToFirestore(candidate: Candidate, orgId: stri
       _firestore_timestamp: serverTimestamp(),
     };
 
-    await setDoc(doc(db, COLLECTIONS.VVC_SYNC_CODES, vvcTag), vvcPayload, { merge: true });
-    await setDoc(doc(db, COLLECTIONS.VVC_REGISTRY, vvcTag), vvcPayload, { merge: true });
+    batch.set(doc(db, COLLECTIONS.VVC_SYNC_CODES, vvcTag), { vvc_tag: vvcTag, org_id: orgId, entity_id: vvcPayload.entity_id, registration_type: vvcPayload.registration_type });
+    batch.set(doc(db, COLLECTIONS.VVC_REGISTRY, vvcTag), vvcPayload, { merge: true });
+    await batch.commit();
   } catch (err) {
     console.error('Fout bij opslaan van kandidaat:', err);
+    throw err;
   }
 }
 
 export async function deleteCandidateFromFirestore(candidateId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.CANDIDATES, candidateId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van kandidaat:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.CANDIDATES, candidateId));
 }
 
 export function subscribeToCandidates(
@@ -454,11 +466,7 @@ export async function saveJobToFirestore(job: Job, orgId: string): Promise<void>
 
 export async function deleteJobFromFirestore(jobId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.JOBS, jobId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van vacature:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.JOBS, jobId));
 }
 
 export function subscribeToJobs(
@@ -496,6 +504,10 @@ export async function saveCampaignToFirestore(campaign: Campaign, orgId: string)
   }
 }
 
+export async function deleteCampaignFromFirestore(id: string): Promise<void> {
+  if (isFirebaseConfigured()) await deleteDoc(doc(db, COLLECTIONS.CAMPAIGNS, id));
+}
+
 export function subscribeToCampaigns(
   orgId: string,
   callback: (campaigns: Campaign[]) => void
@@ -526,7 +538,7 @@ export async function saveCallToFirestore(call: Call, orgId: string): Promise<vo
       _firestore_timestamp: serverTimestamp(),
     }, { merge: true });
   } catch (err) {
-    console.error('Fout bij opslaan van oproep:', err);
+    throw err;
   }
 }
 
@@ -552,31 +564,24 @@ export function subscribeToCalls(
 
 export async function saveQuoteToFirestore(quote: Quote, orgId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    const docRef = doc(db, COLLECTIONS.QUOTES, quote.id);
-    await setDoc(docRef, {
-      ...quote,
-      org_id: orgId,
-      updated_at: new Date().toISOString(),
-      _firestore_timestamp: serverTimestamp(),
-    }, { merge: true });
-  } catch (err) {
-    console.error('Fout bij opslaan van offerte:', err);
-  }
+  const docRef = doc(db, COLLECTIONS.QUOTES, quote.id);
+  await setDoc(docRef, {
+    ...quote,
+    org_id: orgId,
+    updated_at: new Date().toISOString(),
+    _firestore_timestamp: serverTimestamp(),
+  }, { merge: true });
 }
 
 export async function deleteQuoteFromFirestore(quoteId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.QUOTES, quoteId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van offerte:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.QUOTES, quoteId));
 }
 
 export function subscribeToQuotes(
   orgId: string,
-  callback: (quotes: Quote[]) => void
+  callback: (quotes: Quote[], fromCache?: boolean) => void,
+  onError?: (error: { code: string }) => void
 ): Unsubscribe {
   if (!isFirebaseConfigured()) return () => {};
   const isMasterView = orgId === 'all' || orgId === '*';
@@ -584,10 +589,10 @@ export function subscribeToQuotes(
     ? query(collection(db, COLLECTIONS.QUOTES))
     : query(collection(db, COLLECTIONS.QUOTES), where('org_id', '==', orgId));
 
-  return onSnapshot(q, (snap) => {
-    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Quote));
-    callback(items);
-  }, (err) => console.warn('Real-time quotes subscription fout:', err));
+  return onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    const items = snap.docs.map(d => readQuote(d.id, d.data()));
+    callback(items, snap.metadata.fromCache);
+  }, (err) => { onError?.(err); console.warn('Real-time quotes subscription fout:', err); });
 }
 
 export async function saveProductToFirestore(product: Product, orgId: string): Promise<void> {
@@ -601,16 +606,13 @@ export async function saveProductToFirestore(product: Product, orgId: string): P
     }, { merge: true });
   } catch (err) {
     console.error('Fout bij opslaan van product:', err);
+    throw err;
   }
 }
 
 export async function deleteProductFromFirestore(productId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.PRODUCTS, productId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van product:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.PRODUCTS, productId));
 }
 
 export function subscribeToProducts(
@@ -873,11 +875,7 @@ export async function saveTerritoryToFirestore(territory: Territory, orgId: stri
 
 export async function deleteTerritoryFromFirestore(territoryId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.TERRITORIES, territoryId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van rayon/territory:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.TERRITORIES, territoryId));
 }
 
 export function subscribeToTerritories(
@@ -917,11 +915,7 @@ export async function saveD2DPinToFirestore(pin: D2DAddressPin, orgId: string): 
 
 export async function deleteD2DPinFromFirestore(pinId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.D2D_PINS, pinId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van D2D adres-pin:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.D2D_PINS, pinId));
 }
 
 export function subscribeToD2DPins(
@@ -961,11 +955,7 @@ export async function saveWorkflowToFirestore(workflow: Workflow, orgId: string)
 
 export async function deleteWorkflowFromFirestore(workflowId: string): Promise<void> {
   if (!isFirebaseConfigured()) return;
-  try {
-    await deleteDoc(doc(db, COLLECTIONS.WORKFLOWS, workflowId));
-  } catch (err) {
-    console.error('Fout bij verwijderen van workflow:', err);
-  }
+  await deleteDoc(doc(db, COLLECTIONS.WORKFLOWS, workflowId));
 }
 
 export function subscribeToWorkflows(

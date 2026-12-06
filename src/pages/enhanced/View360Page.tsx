@@ -25,7 +25,6 @@ import {
   MapPin,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   ArrowUpRight,
   Crown,
   Plus,
@@ -183,7 +182,6 @@ export function View360Page() {
           <div className="flex items-center gap-2.5">
             <h1 className="text-3xl font-bold tracking-tight">360° Relatie & Klantoverzicht</h1>
             <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs font-semibold">
-              <Sparkles className="h-3 w-3 mr-1 text-primary inline" />
               Real-time
             </Badge>
           </div>

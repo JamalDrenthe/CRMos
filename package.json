@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:firestore-rules": "npx --yes firebase-tools@13.35.1 emulators:exec --only firestore --project demo-crmos \"node scripts/test-firestore-rules.mjs\""
+    "test:firestore-rules": "npx --yes firebase-tools@13.35.1 emulators:exec --only firestore --project demo-crmos \"node scripts/test-firestore-rules.mjs\"",
+    "prebuild": "node scripts/check-ui-icons.mjs",
+    "prelint": "node scripts/check-ui-icons.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

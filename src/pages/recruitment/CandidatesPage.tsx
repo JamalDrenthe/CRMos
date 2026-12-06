@@ -1,3 +1,4 @@
+import { ApplicationsInbox } from '@/components/common/ApplicationsInbox';
 import { useState, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,6 @@ import {
   Phone,
   Mail,
   Calendar,
-  Sparkles,
   Trash2,
   Eye,
   CheckCircle2,
@@ -127,7 +127,7 @@ export function CandidatesPage() {
     return filteredCandidates.slice(start, start + pageSize);
   }, [filteredCandidates, currentPage, pageSize]);
 
-  const handleMoveCandidate = (candidateId: string, direction: 'next' | 'prev') => {
+  const handleMoveCandidate = async (candidateId: string, direction: 'next' | 'prev') => {
     const candidate = candidates.find((c) => c.id === candidateId);
     if (!candidate) return;
 
@@ -137,43 +137,51 @@ export function CandidatesPage() {
       : Math.max(currentStageIndex - 1, 0);
     
     const newStage = stages[newStageIndex].id as Candidate['status'];
-    moveCandidate(candidateId, newStage);
+    if (!await moveCandidate(candidateId, newStage)) return;
     toast.success(`Verplaatst naar ${stages[newStageIndex].name}`);
   };
 
-  const handleAddCandidate = () => {
-    if (!newCandidate.first_name.trim() || !newCandidate.last_name.trim()) {
-      toast.error('Vul voor- en achternaam in');
-      return;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const handleAddCandidate = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      if (!newCandidate.first_name.trim() || !newCandidate.last_name.trim()) {
+        toast.error('Vul voor- en achternaam in');
+        return;
+      }
+      const created = await addCandidate({
+        ...newCandidate,
+        org_id: organization?.id || 'default_org',
+        company_name: userCompanyName,
+        allowed_companies: isCorePartner
+          ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
+          : [userCompanyName],
+        status: 'new',
+      });
+      if (!created) return;
+      setIsAddDialogOpen(false);
+      setNewCandidate({
+        first_name: '',
+        last_name: '',
+        email: '',
+        phone: '',
+        skills: [],
+        experience_years: 0,
+        expected_salary: 0,
+        location: '',
+        source: 'Manual',
+      });
+      toast.success(`Kandidaat aangemeld! Unieke VVC API Tag: ${created.vvc_tag || getVvcTag(created)}`);
+    } finally {
+      setIsSubmitting(false);
     }
-    const created = addCandidate({
-      ...newCandidate,
-      org_id: organization?.id || 'default_org',
-      company_name: userCompanyName,
-      allowed_companies: isCorePartner
-        ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
-        : [userCompanyName],
-      status: 'new',
-    });
-    setIsAddDialogOpen(false);
-    setNewCandidate({
-      first_name: '',
-      last_name: '',
-      email: '',
-      phone: '',
-      skills: [],
-      experience_years: 0,
-      expected_salary: 0,
-      location: '',
-      source: 'Manual',
-    });
-    toast.success(`Kandidaat aangemeld! Unieke VVC API Tag: ${created.vvc_tag || getVvcTag(created)}`);
   };
 
   // Recruitment to Revenue: Convert candidate to active sales agent / team contact
-  const handlePromoteToSales = (candidate: Candidate) => {
-    moveCandidate(candidate.id, 'hired');
-    addContact({
+  const handlePromoteToSales = async (candidate: Candidate) => {
+    if (!await moveCandidate(candidate.id, 'hired')) return;
+    if (!await addContact({
       first_name: candidate.first_name,
       last_name: candidate.last_name,
       email: candidate.email,
@@ -190,14 +198,14 @@ export function CandidatesPage() {
       allowed_companies: isCorePartner
         ? ['CRMos', 'VVC', 'Quantum Initium', 'Logs Rent', 'Djobba', 'Trusting Work']
         : [userCompanyName],
-    });
+    })) return;
     setViewingCandidate(null);
     toast.success(
       `🎉 ${candidate.first_name} ${candidate.last_name} aangenomen en direct opgenomen in de CRMos salespool als interne agent!`
     );
   };
 
-  const handleConfirmScheduleInterview = () => {
+  const handleConfirmScheduleInterview = async () => {
     if (!interviewCandidate) return;
     addActivity({
       type: 'meeting',
@@ -210,7 +218,7 @@ export function CandidatesPage() {
       company_name: userCompanyName,
       org_id: organization?.id || 'default_org',
     });
-    moveCandidate(interviewCandidate.id, 'interview');
+    if (!await moveCandidate(interviewCandidate.id, 'interview')) return;
     setInterviewCandidate(null);
     toast.success(`Interview ingepland voor ${interviewCandidate.first_name} op ${interviewData.date}`);
   };
@@ -369,13 +377,12 @@ export function CandidatesPage() {
                 onClick={() => handlePromoteToSales(row.original)}
                 className="gap-2 text-emerald-600 focus:text-emerald-600 cursor-pointer"
               >
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                 <span>Aannemen & Promoveren</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => {
-                  moveCandidate(row.original.id, 'rejected');
+                onClick={async () => {
+                  if (!await moveCandidate(row.original.id, 'rejected')) return;
                   toast.info('Kandidaat status gezet op afgewezen');
                 }}
                 className="gap-2 text-amber-600 focus:text-amber-600 cursor-pointer"
@@ -384,8 +391,8 @@ export function CandidatesPage() {
                 <span>Afwijzen</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
-                  deleteCandidate(row.original.id);
+                onClick={async () => {
+                  if (!await deleteCandidate(row.original.id)) return;
                   toast.success('Kandidaat verwijderd');
                 }}
                 className="gap-2 text-destructive focus:text-destructive cursor-pointer"
@@ -402,10 +409,11 @@ export function CandidatesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {(isSuperAdminUser(user) || user?.org_id === 'default_org') && <ApplicationsInbox org="default_org" />}
+      <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Candidates</h1>
-          <p className="text-muted-foreground">Manage your recruitment pipeline</p>
+          <h1 className="text-3xl font-bold">Kandidaten</h1>
+          <p className="text-muted-foreground">Volg sollicitaties en plan de volgende stap per kandidaat.</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -499,7 +507,7 @@ export function CandidatesPage() {
                     vvc-cand-auto
                   </Badge>
                 </div>
-                <Button onClick={handleAddCandidate}>Add Candidate</Button>
+                <Button disabled={isSubmitting} onClick={handleAddCandidate}>Add Candidate</Button>
               </div>
           </DialogContent>
         </Dialog>
@@ -855,9 +863,9 @@ export function CandidatesPage() {
                   <select
                     className="w-full rounded-lg border border-input bg-background px-2.5 py-1 text-xs font-semibold"
                     value={viewingCandidate.status}
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const newStatus = e.target.value as Candidate['status'];
-                      moveCandidate(viewingCandidate.id, newStatus);
+                      if (!await moveCandidate(viewingCandidate.id, newStatus)) return;
                       setViewingCandidate({ ...viewingCandidate, status: newStatus });
                       toast.success(`Fase gewijzigd naar ${newStatus}`);
                     }}
@@ -1045,7 +1053,6 @@ export function CandidatesPage() {
               <div className="p-3.5 rounded-xl bg-gradient-to-r from-emerald-500/10 via-primary/5 to-transparent border border-emerald-500/30 flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <p className="font-bold text-xs flex items-center gap-1.5 text-foreground">
-                    <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
                     Recruitment to Revenue (Conversie)
                   </p>
                   <p className="text-[11px] text-muted-foreground">
@@ -1066,8 +1073,8 @@ export function CandidatesPage() {
                   variant="outline"
                   size="sm"
                   className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
-                  onClick={() => {
-                    deleteCandidate(viewingCandidate.id);
+                  onClick={async () => {
+                    if (!await deleteCandidate(viewingCandidate.id)) return;
                     setViewingCandidate(null);
                     toast.success('Kandidaat verwijderd');
                   }}

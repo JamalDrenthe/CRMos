@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { useAuthStore } from '@/stores/authStore';
 import { isFirebaseConfigured, sendPasswordReset } from '@/lib/firebase';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { LanguageToggle } from '@/components/common/LanguageToggle';
 import { useTranslation } from '@/stores/languageStore';
-import { Eye, EyeOff, Loader2, AlertCircle, ArrowLeft, CheckCircle2, Sparkles, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
+  const destination = typeof from === 'string' && /^\/(?!\/)/.test(from) && !from.includes('\\') ? from : '/dashboard';
   const { loginWithGoogleAction, loginWithEmailAction } = useAuthStore();
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
@@ -37,7 +39,7 @@ export function LoginPage() {
     setError('');
     try {
       await loginWithGoogleAction();
-      navigate('/');
+      navigate(destination, { replace: true });
     } catch (error: unknown) {
       const err = error as { code?: string; message?: string };
       console.error('Google Sign-In error:', err);
@@ -62,7 +64,7 @@ export function LoginPage() {
 
     try {
       await loginWithEmailAction(email, password);
-      navigate('/dashboard');
+      navigate(destination, { replace: true });
     } catch (error: unknown) {
       const err = error as { code?: string; message?: string };
       console.error('Login error:', err);
@@ -120,9 +122,9 @@ export function LoginPage() {
         {/* Apple Glass Card */}
         <Card className="w-full rounded-[1.75rem] sm:rounded-[2rem] border border-border/60 dark:border-white/10 bg-card/90 dark:bg-[#121215]/85 backdrop-blur-2xl shadow-xl dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] overflow-hidden">
           <CardHeader className="space-y-1.5 text-center pb-4 pt-6 px-5 sm:px-7">
-            <CardTitle className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-foreground">
               {t('Welcome to CRMos')}
-            </CardTitle>
+            </h1>
             <CardDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               {t('Log in to your account with Google or your credentials')}
             </CardDescription>
@@ -372,7 +374,6 @@ export function LoginPage() {
               <div className="pt-2 border-t border-border/40 dark:border-white/10 space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-muted-foreground flex items-center gap-1">
-                    <Sparkles className="h-3 w-3 text-amber-500" />
                     <span>Demo-accounts</span>
                   </span>
                   <span className="text-[10px] text-muted-foreground/80">Willekeurig wachtwoord</span>

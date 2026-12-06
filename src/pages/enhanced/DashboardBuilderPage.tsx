@@ -42,7 +42,7 @@ const widgetTypes = [
 ];
 
 export function DashboardBuilderPage() {
-  const { dashboards, currentDashboard, addWidget, removeWidget } = useEnhancedStore();
+  const { dashboards, currentDashboard, setCurrentDashboard, addDashboard, addWidget, removeWidget } = useEnhancedStore();
   const { deals, contacts } = useCRMStore();
   const { todayStats } = useContactCenterStore();
   const { candidates } = useRecruitmentStore();
@@ -147,7 +147,7 @@ export function DashboardBuilderPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Dashboard Builder</h1>
-          <p className="text-muted-foreground">Customize your dashboard with widgets</p>
+          <p className="text-muted-foreground">Stel met widgets het dashboard van je organisatie samen.</p>
         </div>
         <Dialog open={isAddWidgetOpen} onOpenChange={setIsAddWidgetOpen}>
           <DialogTrigger asChild>
@@ -165,15 +165,16 @@ export function DashboardBuilderPage() {
                 <button
                   key={widget.type}
                   className="flex items-center gap-3 rounded-lg border p-4 hover:bg-accent transition-colors text-left"
-                  onClick={() => {
-                    if (currentDashboard) {
-                      addWidget(currentDashboard.id, {
+                  onClick={async () => {
+                    const dashboard = currentDashboard || await addDashboard({ name: 'Teamdashboard', widgets: [], is_default: true, created_by: 'team' });
+                    if (dashboard) {
+                      if (!await addWidget(dashboard.id, {
                         type: widget.type as DashboardWidget['type'],
                         title: widget.name,
                         config: {},
                         position: { x: 0, y: 0, w: 2, h: 2 },
-                      });
-                      toast.success('Widget added');
+                      })) return;
+                      toast.success('Widget toegevoegd');
                     }
                     setIsAddWidgetOpen(false);
                   }}
@@ -187,7 +188,7 @@ export function DashboardBuilderPage() {
         </Dialog>
       </div>
 
-      <Tabs defaultValue={currentDashboard?.id}>
+      <Tabs value={currentDashboard?.id || ''} onValueChange={id => setCurrentDashboard(dashboards.find(d => d.id === id) || null)}>
         <TabsList>
           {dashboards.map((dashboard) => (
             <TabsTrigger key={dashboard.id} value={dashboard.id}>
@@ -211,7 +212,7 @@ export function DashboardBuilderPage() {
                         variant="ghost" 
                         size="icon" 
                         className="h-6 w-6"
-                        onClick={() => { removeWidget(dashboard.id, widget.id); toast.success('Widget removed'); }}
+                        onClick={async () => { if (await removeWidget(dashboard.id, widget.id)) toast.success('Widget verwijderd'); }}
                       >
                         <X className="h-4 w-4" />
                       </Button>

@@ -123,28 +123,32 @@ service cloud.firestore {
     // Contacten (Bi-directioneel: Web App, AI Agents & Ecosysteem)
     match /crm_contacts/{contactId} {
       allow read: if canReadTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
       allow create: if canCreateTenant();
     }
 
     // Bedrijven
     match /crm_companies/{companyId} {
       allow read: if canReadTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
       allow create: if canCreateTenant();
     }
 
     // Deals / Verkoopkansen
     match /crm_deals/{dealId} {
       allow read: if canReadTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
       allow create: if canCreateTenant();
     }
 
     // Activiteiten & taken (Interacties, notities & belstatussen van AI agents)
     match /crm_activities/{activityId} {
       allow read: if canReadTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
       allow create: if canCreateTenant();
     }
 
@@ -152,70 +156,80 @@ service cloud.firestore {
     match /crm_candidates/{candidateId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Recruitment: Vacatures
     match /crm_jobs/{jobId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Contact Center: Belcampagnes
     match /crm_campaigns/{campaignId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Contact Center: Oproepen
     match /crm_calls/{callId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Sales: Offertes
     match /crm_quotes/{quoteId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Sales: Productencatalogus
     match /crm_products/{productId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Field Sales: Rayons & Gebieden
     match /crm_territories/{territoryId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Field Sales: Door-to-Door Pins
     match /crm_d2d_pins/{pinId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Teams & Referral Netwerk
     match /crm_teams/{teamId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Workflows & Automatisering
     match /crm_workflows/{workflowId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Audit Logs & Activity Trail: alleen admins/services mogen ze lezen;
@@ -231,7 +245,8 @@ service cloud.firestore {
     match /crm_gamification/{profileId} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // CRMos REST API Keys: bevatten credentials, alleen admin/service
@@ -252,7 +267,8 @@ service cloud.firestore {
           request.resource.data.name.size() > 0 &&
           request.resource.data.name.size() < 120
         );
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // Integraties (HubSpot / Standalone): credentials, alleen admin/service
@@ -262,29 +278,18 @@ service cloud.firestore {
 
     // VVC Ecosysteem Koppeling: Veilige sync-codes
     match /vvc_sync_codes/{codeId} {
-      // Iedereen met de unieke code mag dát specifieke document ophalen via de API
-      allow get: if true;
-      allow list: if false; // Voorkomt dat iemand de hele lijst kan opvragen
-      allow update, delete: if isPrivileged() ||
-        (isAuthenticated() &&
-         (!resource.data.keys().hasAny(['org_id']) ||
-          (resource.data.org_id == userOrg() && request.resource.data.org_id == resource.data.org_id)));
-      allow create: if isPrivileged() ||
-        (
-          request.resource.data.keys().hasAll(['vvc_tag', 'email']) &&
-          request.resource.data.vvc_tag is string &&
-          request.resource.data.vvc_tag.matches('^vvc-.*') &&
-          request.resource.data.email is string &&
-          request.resource.data.email.size() > 3 &&
-          request.resource.data.email.size() < 255
-        );
+      allow get, delete: if canReadTenant();
+      allow list: if false;
+      allow create: if canCreateTenant();
+      allow update: if canUpdateTenant();
     }
 
     // VVC API Registry: Unieke vvc_tag registraties voor VVC API & onboarding
     match /crm_vvc_registry/{vvcTag} {
       allow read: if canReadTenant();
       allow create: if canCreateTenant();
-      allow update, delete: if canUpdateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
     }
 
     // A successful single-document read confirms approval without exposing applicant details.

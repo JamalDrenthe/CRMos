@@ -178,7 +178,7 @@ export const useAuthStore = create<AuthState>()(
               id: 'user1',
               email,
               name: email.split('@')[0].replace(/\./g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
-              role: 'admin',
+              role: SUPER_ADMIN_EMAILS.has(email.trim().toLowerCase()) ? 'admin' : 'agent',
               org_id: 'org1',
               vvc_tag: `vvc-usr-${cleanSeed}`,
               timezone: 'Europe/Amsterdam',

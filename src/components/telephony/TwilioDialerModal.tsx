@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -16,20 +16,11 @@ import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
 import {
   cleanPhoneNumber,
-  getLocalTwilioConfig,
   makeCall,
 } from '@/services/twilioService';
 import { toast } from 'sonner';
 import {
-  Phone,
-  PhoneOff,
   PhoneCall,
-  Mic,
-  MicOff,
-  Pause,
-  Play,
-  Clock,
-  Sparkles,
   Smartphone,
   CheckCircle2,
 } from 'lucide-react';
@@ -53,41 +44,20 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
   const { addActivity } = useCRMStore();
   const { user, organization } = useAuthStore();
 
-  const [callState, setCallState] = useState<'idle' | 'calling' | 'connected' | 'ended'>('idle');
+  const [callState, setCallState] = useState<'idle' | 'calling' | 'ended'>('idle');
   const [duration, setDuration] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isHeld, setIsHeld] = useState(false);
   const [notes, setNotes] = useState('');
   const [disposition, setDisposition] = useState<string>('callback');
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const twilioConfig = getLocalTwilioConfig();
   const rawPhone = contact.phone || '';
   const formattedPhone = cleanPhoneNumber(rawPhone);
-
-  useEffect(() => {
-    if (callState === 'connected') {
-      timerRef.current = setInterval(() => {
-        setDuration((prev) => prev + 1);
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [callState]);
 
   // Reset when dialog opens/closes
   useEffect(() => {
     if (!isOpen) {
       setCallState('idle');
       setDuration(0);
-      setIsMuted(false);
-      setIsHeld(false);
+
+
       setNotes('');
       setDisposition('callback');
     }
@@ -123,44 +93,39 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
     try {
       const res = await makeCall({
         to: formattedPhone,
-        from: twilioConfig.phoneNumber,
         contactId: contact.id,
         contactName: `${contact.first_name} ${contact.last_name}`,
         agentId: user?.id || 'user1',
         agentName: user?.name || 'CRMos Gebruiker',
         orgId: organization?.id || 'default_org',
         companyName: user?.company_name || organization?.name || 'CRMos',
-      }, twilioConfig);
+      });
 
+      if (!res.success) {
+        toast.error(res.message);
+        setCallState('idle');
+        return;
+      }
       toast.info(res.message);
-
-      // Simulate ringing then connect
-      setTimeout(() => {
-        setCallState('connected');
-        toast.success(`Verbonden met ${contact.first_name}`);
-      }, 1500);
-    } catch (err) {
-      console.error(err);
-      setCallState('connected');
+      setCallState('ended');
+    } catch {
+      toast.error('De belopdracht kon niet worden verzonden.');
+      setCallState('idle');
     }
   };
 
-  const handleEndCall = () => {
-    setCallState('ended');
-  };
-
-  const handleSaveAndComplete = () => {
+  const handleSaveAndComplete = async () => {
     const finalDuration = duration;
     const finalNotes = notes.trim() || 'Telefoongesprek geregistreerd via CRMos Telephony';
 
     // 1. Add Call to ContactCenterStore & Firestore
-    addCall({
+    if (!await addCall({
       direction: 'outbound',
-      from_number: twilioConfig.phoneNumber || 'CRMos Dialer',
+      from_number: 'CRMos Dialer',
       to_number: formattedPhone || rawPhone,
       contact_id: contact.id,
       contact_name: `${contact.first_name} ${contact.last_name}`,
-      status: finalDuration > 0 ? 'completed' : 'missed',
+      status: disposition === 'no-answer' ? 'missed' : 'completed',
       duration: finalDuration,
       notes: finalNotes,
       disposition,
@@ -170,7 +135,7 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
       company_name: user?.company_name || organization?.name || 'CRMos',
       started_at: new Date(Date.now() - finalDuration * 1000).toISOString(),
       ended_at: new Date().toISOString(),
-    });
+    })) return;
 
     // 2. Add Activity to CRMStore & Firestore (updates contact timeline!)
     addActivity({
@@ -232,8 +197,7 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground">Telephony Provider</span>
                 <Badge variant="outline" className="text-[10px] gap-1 bg-primary/5 text-primary border-primary/20">
-                  <Sparkles className="h-3 w-3" />
-                  {twilioConfig.enabled ? 'Twilio Voice Actief' : 'Direct / Web Dialer'}
+                  Twilio / Telefoonkiezer
                 </Badge>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -245,7 +209,7 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
               <Button
                 size="lg"
                 onClick={handleStartTwilioCall}
-                disabled={!rawPhone}
+                disabled={!formattedPhone}
                 className="w-full rounded-xl gap-2 font-semibold shadow-md shadow-primary/10 h-12"
               >
                 <PhoneCall className="h-4 w-4" />
@@ -256,11 +220,11 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
                 variant="outline"
                 size="lg"
                 onClick={handleStartNativeCall}
-                disabled={!rawPhone}
+                disabled={!formattedPhone}
                 className="w-full rounded-xl gap-2 font-medium h-12 hover:bg-muted/60"
               >
                 <Smartphone className="h-4 w-4 text-emerald-600" />
-                <span>Bellen via Smartphone / GSM (`tel:`)</span>
+                <span>Open telefoonkiezer</span>
               </Button>
 
               <Button
@@ -275,83 +239,7 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
           </div>
         )}
 
-        {/* State: CALLING or CONNECTED */}
-        {(callState === 'calling' || callState === 'connected') && (
-          <div className="space-y-5 py-4">
-            <div className="flex flex-col items-center justify-center space-y-3 p-6 rounded-2xl bg-gradient-to-b from-primary/5 to-primary/10 border border-primary/10">
-              <div className="relative">
-                <div className={`h-20 w-20 rounded-full flex items-center justify-center text-white ${
-                  callState === 'calling' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-600'
-                } shadow-lg shadow-emerald-500/20`}>
-                  <Phone className="h-8 w-8" />
-                </div>
-                {callState === 'connected' && (
-                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-5 w-5 bg-emerald-500 items-center justify-center text-[10px] text-white">✓</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="text-center space-y-1">
-                <p className="text-sm font-semibold text-foreground">
-                  {callState === 'calling' ? 'Overgaan naar contact...' : 'Verbonden met ' + contact.first_name}
-                </p>
-                <div className="flex items-center justify-center gap-1.5 text-xs font-mono text-muted-foreground">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>{formatDuration(duration)}</span>
-                </div>
-              </div>
-
-              {/* Controls */}
-              <div className="flex items-center gap-3 pt-2">
-                <Button
-                  size="icon"
-                  variant={isMuted ? 'destructive' : 'outline'}
-                  onClick={() => {
-                    setIsMuted(!isMuted);
-                    toast.info(isMuted ? 'Microfoon gedempt opgeheven' : 'Microfoon gedempt');
-                  }}
-                  className="rounded-full h-10 w-10"
-                >
-                  {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                </Button>
-
-                <Button
-                  size="icon"
-                  variant={isHeld ? 'secondary' : 'outline'}
-                  onClick={() => {
-                    setIsHeld(!isHeld);
-                    toast.info(isHeld ? 'Gesprek hervat' : 'Gesprek in de wacht gezet');
-                  }}
-                  className="rounded-full h-10 w-10"
-                >
-                  {isHeld ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                </Button>
-
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  onClick={handleEndCall}
-                  className="rounded-full h-12 w-12 shadow-lg shadow-destructive/20"
-                >
-                  <PhoneOff className="h-5 w-5" />
-                </Button>
-              </div>
-            </div>
-
-            {/* In-call live notes */}
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Live Gespreksnotities</Label>
-              <Textarea
-                placeholder="Typ direct mee tijdens het gesprek (bezwaren, wensen, afspraken)..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="min-h-[80px] text-xs resize-none"
-              />
-            </div>
-          </div>
-        )}
+        {callState === 'calling' && <p role="status">Belopdracht wordt verzonden…</p>}
 
         {/* State: ENDED - Wrap-up & Disposition */}
         {callState === 'ended' && (
@@ -359,11 +247,9 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
             <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border/60">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                <span className="text-xs font-medium">Gespreksduur:</span>
+                <span className="text-xs font-medium">Duur in seconden (handmatig)</span>
               </div>
-              <span className="text-xs font-mono font-bold text-foreground">
-                {formatDuration(duration)}
-              </span>
+              <input aria-label="Gespreksduur in seconden" type="number" min="0" max="86400" className="w-20 rounded border bg-background p-1" value={duration} onChange={event => setDuration(Math.min(86400, Math.max(0, Number(event.target.value) || 0)))} />
             </div>
 
             <div className="space-y-2">

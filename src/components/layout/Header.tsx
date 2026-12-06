@@ -234,7 +234,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
                 title="Admin Bedrijfsfilter: Wissel weergave tussen bedrijven of bekijk alle data"
               >
                 <option value="all">🏢 Alle Bedrijven (Admin Masterview)</option>
-                <option value="crmos_core">✨ CRMos Core Ecosysteem</option>
+                <option value="crmos_core">CRMos Core Ecosysteem</option>
                 {CORE_PARTNER_OPTIONS.map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
@@ -284,6 +284,12 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
             );
           }
 
+          if (syncStatus === 'denied' || syncStatus === 'failed') {
+            return <button role="status" onClick={() => window.location.reload()} className="text-xs underline">
+              {syncStatus === 'denied' ? 'Geen toegang tot CRM-gegevens' : 'Gegevens laden mislukt'} · Opnieuw proberen
+            </button>;
+          }
+          if (syncStatus === 'idle' || syncStatus === 'offline') return null;
           if (syncStatus === 'syncing') {
             return (
               <div 
@@ -298,7 +304,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
 
           return (
             <div 
-                title="Volledige realtime datasynchronisatie actief."
+                title="Contacten, bedrijven, deals en activiteiten zijn geladen."
               className="hidden sm:flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 backdrop-blur-md shadow-xs"
             >
               <span className="relative flex h-2 w-2">
@@ -306,7 +312,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
               <Cloud className="h-3 w-3 text-emerald-500" />
-              <span className="text-[11px] font-semibold">Realtime Synced</span>
+              <span className="text-[11px] font-semibold">CRM bijgewerkt</span>
             </div>
           );
         })()}

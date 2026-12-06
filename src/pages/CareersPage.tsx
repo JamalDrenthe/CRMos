@@ -20,9 +20,9 @@ import {
   ARBEIDSVOORWAARDEN_STANDAARD,
   type NoCureNoPayJob,
 } from '@/data/careersJobsData';
-import { useRecruitmentStore } from '@/stores/recruitmentStore';
-import { useCRMStore } from '@/stores/crmStore';
-import { crmosApi } from '@/services/crmosApiClient';
+import { collection, addDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { confirmWrite } from '@/lib/persistAction';
 import { toast } from 'sonner';
 import {
   Search,
@@ -31,7 +31,6 @@ import {
   ArrowRight,
   Calendar,
   Globe,
-  Sparkles,
   Send,
   Eye,
   Clock,
@@ -45,8 +44,6 @@ import {
 } from 'lucide-react';
 
 export function CareersPage() {
-  const { addCandidate } = useRecruitmentStore();
-  const { addContact } = useCRMStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -98,7 +95,8 @@ export function CareersPage() {
     setApplicationSuccess(null);
   };
 
-  const handleSubmitApplication = (e: React.FormEvent) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formFirstName.trim() || !formLastName.trim() || !formEmail.trim() || !formPhone.trim()) {
       toast.error('Vul alle verplichte velden in (naam, e-mail en telefoonnummer)');
@@ -106,73 +104,20 @@ export function CareersPage() {
     }
 
     const targetJob = applyModalJob || NO_CURE_NO_PAY_JOBS[0];
-    const generatedVvcTag = `vvc-job-${targetJob.code}-${Date.now().toString().slice(-5)}`;
-
-    // 1. Direct opslaan in Recruitment Store als geverifieerde kandidaat
-    const candidate = addCandidate({
-      first_name: formFirstName.trim(),
-      last_name: formLastName.trim(),
-      email: formEmail.trim(),
-      phone: formPhone.trim(),
-      status: 'new',
-      skills: [targetJob.title, targetJob.domain, formContractType],
-      experience_years: parseInt(formExperienceYears) || 3,
-      location: '100% Remote (Nederland / Europa)',
-      source: `No Cure No Pay Funnel - [${targetJob.code}] ${targetJob.title}`,
-      vvc_tag: generatedVvcTag,
-    });
-
-    // 2. Direct opslaan in CRM Contacts met VVC communicatietag en team-indeling
-    addContact({
-      first_name: formFirstName.trim(),
-      last_name: formLastName.trim(),
-      email: formEmail.trim(),
-      phone: formPhone.trim(),
-      company: 'Kandidaat No Cure No Pay',
-      title: `${targetJob.title} (Aanmelding)`,
-      status: 'lead',
-      source: `Vacature [${targetJob.code}] ${targetJob.title}`,
-      vvc_tag: generatedVvcTag,
-      team_name: 'Team Jamal Drenthe',
-      team_status: 'active',
-      referred_by_name: 'Jamal Drenthe',
-      tags: [
-        generatedVvcTag,
-        'No Cure No Pay',
-        `Vacature-${targetJob.code}`,
-        targetJob.title,
-        formContractType,
-        'Directe Aanmelding',
-      ],
-      social_profiles: formLinkedIn ? { linkedin: formLinkedIn.trim() } : undefined,
-      custom_fields: {
-        candidate_id: candidate.id,
-        job_code: targetJob.code,
-        job_title: targetJob.title,
-        vvc_tag: generatedVvcTag,
-        contract_type: formContractType,
-        hours: formHours,
-        experience_years: formExperienceYears,
-      },
-      notes: `Aangemeld voor functie: [${targetJob.code}] ${targetJob.title}.\nContractvoorkeur: ${formContractType} (${formHours}).\nErvaring: ${formExperienceYears}.\nToelichting: ${formMotivation || 'Geen extra toelichting'}\nKandidaat ID: ${candidate.id}`,
-    });
-
-    // 3. Stuur ook direct door naar de CRMos REST API & Cloud Registry
-    crmosApi.submitCandidate({
-      id: candidate.id,
-      first_name: formFirstName.trim(),
-      last_name: formLastName.trim(),
-      email: formEmail.trim(),
-      phone: formPhone.trim(),
-      status: 'new',
-      skills: [targetJob.title, targetJob.domain, formContractType],
-      experience_years: parseInt(formExperienceYears) || 3,
-      location: '100% Remote (Nederland / Europa)',
-      source: `No Cure No Pay Funnel - [${targetJob.code}] ${targetJob.title}`,
-      vvc_tag: generatedVvcTag,
-    });
-
-    setApplicationSuccess(generatedVvcTag);
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    const applications = collection(db, 'recruitment_candidates');
+    const application = {
+      name: `${formFirstName.trim()} ${formLastName.trim()}`, first_name: formFirstName.trim(), last_name: formLastName.trim(),
+      email: formEmail.trim(), phone: formPhone.trim(), linkedin: formLinkedIn.trim(), motivation: formMotivation.trim(),
+      job_code: targetJob.code, job_title: targetJob.title, contract_type: formContractType, hours: formHours,
+      experience_years: formExperienceYears, org_id: 'default_org', status: 'new', created_at: new Date().toISOString(),
+    };
+    let reference = '';
+    const saved = await confirmWrite(addDoc(applications, application).then(result => { reference = result.id; }));
+    setIsSubmitting(false);
+    if (!saved) return;
+    setApplicationSuccess(reference);
     toast.success(`Sollicitatie succesvol ingediend voor [${targetJob.code}] ${targetJob.title}!`);
   };
 
@@ -228,7 +173,7 @@ export function CareersPage() {
               }}
               className="rounded-full h-8 px-4 text-xs font-semibold shadow-xs"
             >
-              <span>Bekijk 13 Functies</span>
+              <span className="sm:hidden">Vacatures</span><span className="hidden sm:inline">Bekijk 13 functies</span>
               <ArrowRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           </div>
@@ -241,7 +186,6 @@ export function CareersPage() {
 
         <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/25 shadow-xs">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
             <span>Internationale Tech-, AI- &amp; Vastgoedgroep</span>
             <span className="text-muted-foreground opacity-60">•</span>
             <span>100% Remote</span>
@@ -359,7 +303,6 @@ export function CareersPage() {
                     {item.icon === 'Armchair' && <Armchair className="h-4 w-4" />}
                     {item.icon === 'Calendar' && <Calendar className="h-4 w-4" />}
                     {item.icon === 'GraduationCap' && <GraduationCap className="h-4 w-4" />}
-                    {item.icon === 'Sparkles' && <Sparkles className="h-4 w-4" />}
                   </div>
                   <h3 className="font-bold text-xs sm:text-sm text-foreground">{item.title}</h3>
                 </div>
@@ -769,13 +712,13 @@ export function CareersPage() {
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-foreground">Sollicitatie Succesvol Ontvangen!</h3>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Je profiel is direct vastgelegd in ons recruitment pipeline en gekoppeld aan de internationale directie.
+                  Je sollicitatie is opgeslagen voor het recruitmentteam. Bewaar de referentie voor vragen over je aanvraag.
                 </p>
               </div>
 
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 max-w-xs mx-auto text-left space-y-1">
                 <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400 block">
-                  Jouw Unieke VVC API Tag:
+                  Referentie van je sollicitatie
                 </span>
                 <div className="flex items-center justify-between gap-2 font-mono text-xs font-bold text-foreground">
                   <span className="truncate">{applicationSuccess}</span>
@@ -783,7 +726,7 @@ export function CareersPage() {
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(applicationSuccess);
-                      toast.success('VVC Tag gekopieerd');
+                      toast.success('Referentie gekopieerd');
                     }}
                     className="p-1 text-amber-600 hover:text-amber-700"
                   >
@@ -921,7 +864,7 @@ export function CareersPage() {
                 <Button type="button" variant="outline" size="sm" onClick={() => setApplyModalJob(null)} className="rounded-xl">
                   Annuleren
                 </Button>
-                <Button type="submit" size="sm" className="rounded-xl font-semibold gap-1.5">
+                <Button type="submit" disabled={isSubmitting} size="sm" className="rounded-xl font-semibold gap-1.5">
                   <Send className="h-3.5 w-3.5" />
                   <span>Sollicitatie Indienen</span>
                 </Button>

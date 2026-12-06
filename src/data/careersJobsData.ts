@@ -49,7 +49,7 @@ export const ARBEIDSVOORWAARDEN_STANDAARD = [
   {
     title: 'Workations & Netwerkborrels',
     desc: 'Jaarlijkse internationale groeps-workation, kwartaalborrels in Amsterdam/Londen en strategische hackathons.',
-    icon: 'Sparkles',
+    icon: 'Globe',
   },
 ];
 

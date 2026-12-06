@@ -1,8 +1,10 @@
+import { confirmWrite } from '@/lib/persistAction';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useAuthStore } from '@/stores/authStore';
 import { getWriteOrgId } from '@/lib/companyAccess';
-import { isFirebaseConfigured } from '@/lib/firebase';
+import { collection, doc, onSnapshot, setDoc, deleteDoc, runTransaction } from 'firebase/firestore';
+import { db, isFirebaseConfigured } from '@/lib/firebase';
 import { 
   saveTerritoryToFirestore, 
   deleteTerritoryFromFirestore,
@@ -281,7 +283,14 @@ const sampleAuditLogs: AuditLog[] = [
   },
 ];
 
+function teamCollection(name: 'dashboards' | 'pitchFlows') {
+  const { user, organization } = useAuthStore.getState();
+  if (!user?.org_id) throw new Error('Organisatie ontbreekt.');
+  return collection(db, 'organizations', getWriteOrgId(undefined, user, organization), name);
+}
+
 interface EnhancedState {
+  syncTeamContent: () => () => void;
   // Gamification
   gamificationProfiles: Record<string, GamificationProfile>;
   leaderboard: LeaderboardEntry[];
@@ -314,30 +323,31 @@ interface EnhancedState {
   // Actions - Workflows
   addWorkflow: (workflow: Omit<Workflow, 'id' | 'created_at' | 'updated_at' | 'run_count'>) => Workflow;
   updateWorkflow: (id: string, updates: Partial<Workflow>) => void;
-  deleteWorkflow: (id: string) => void;
+  deleteWorkflow: (id: string) => Promise<boolean>;
   toggleWorkflow: (id: string) => void;
   selectWorkflow: (workflow: Workflow | null) => void;
   syncWorkflowsWithFirestore: (orgId: string) => () => void;
   
+  changeWidgets: (id: string, change: (items: DashboardWidget[]) => DashboardWidget[]) => Promise<boolean>;
   // Actions - Dashboards
-  addDashboard: (dashboard: Omit<Dashboard, 'id' | 'created_at' | 'updated_at'>) => Dashboard;
-  updateDashboard: (id: string, updates: Partial<Dashboard>) => void;
-  deleteDashboard: (id: string) => void;
+  addDashboard: (dashboard: Omit<Dashboard, 'id' | 'created_at' | 'updated_at'>) => Promise<Dashboard | null>;
+  updateDashboard: (id: string, updates: Partial<Dashboard>) => Promise<boolean>;
+  deleteDashboard: (id: string) => Promise<boolean>;
   setCurrentDashboard: (dashboard: Dashboard | null) => void;
-  addWidget: (dashboardId: string, widget: Omit<DashboardWidget, 'id'>) => void;
-  updateWidget: (dashboardId: string, widgetId: string, updates: Partial<DashboardWidget>) => void;
-  removeWidget: (dashboardId: string, widgetId: string) => void;
+  addWidget: (dashboardId: string, widget: Omit<DashboardWidget, 'id'>) => Promise<boolean>;
+  updateWidget: (dashboardId: string, widgetId: string, updates: Partial<DashboardWidget>) => Promise<boolean>;
+  removeWidget: (dashboardId: string, widgetId: string) => Promise<boolean>;
   
   // Actions - Pitch Flows
-  addPitchFlow: (pitchFlow: Omit<PitchFlow, 'id' | 'created_at'>) => PitchFlow;
-  updatePitchFlow: (id: string, updates: Partial<PitchFlow>) => void;
-  deletePitchFlow: (id: string) => void;
+  addPitchFlow: (pitchFlow: Omit<PitchFlow, 'id' | 'created_at'>) => Promise<PitchFlow | null>;
+  updatePitchFlow: (id: string, updates: Partial<PitchFlow>) => Promise<boolean>;
+  deletePitchFlow: (id: string) => Promise<boolean>;
   selectPitchFlow: (pitchFlow: PitchFlow | null) => void;
   
   // Actions - Territories
   addTerritory: (territory: Omit<Territory, 'id' | 'created_at' | 'updated_at'>) => Territory;
   updateTerritory: (id: string, updates: Partial<Territory>) => void;
-  deleteTerritory: (id: string) => void;
+  deleteTerritory: (id: string) => Promise<boolean>;
   assignAgentToTerritory: (territoryId: string, agentId: string) => void;
   removeAgentFromTerritory: (territoryId: string, agentId: string) => void;
   selectTerritory: (territory: Territory | null) => void;
@@ -357,13 +367,13 @@ export const useEnhancedStore = create<EnhancedState>()(
   persist(
     (set, get) => ({
       // Initial state
-      gamificationProfiles: sampleGamificationProfiles,
-      leaderboard: sampleLeaderboard,
+      gamificationProfiles: isFirebaseConfigured() ? {} : sampleGamificationProfiles,
+      leaderboard: isFirebaseConfigured() ? [] : sampleLeaderboard,
       workflows: isFirebaseConfigured() ? [] : sampleWorkflows,
       selectedWorkflow: null,
-      dashboards: sampleDashboards,
-      currentDashboard: sampleDashboards[0],
-      pitchFlows: samplePitchFlows,
+      dashboards: isFirebaseConfigured() ? [] : sampleDashboards,
+      currentDashboard: isFirebaseConfigured() ? null : sampleDashboards[0],
+      pitchFlows: isFirebaseConfigured() ? [] : samplePitchFlows,
       selectedPitchFlow: null,
       territories: isFirebaseConfigured() ? [] : sampleTerritories,
       selectedTerritory: null,
@@ -373,6 +383,8 @@ export const useEnhancedStore = create<EnhancedState>()(
         set({
           workflows: [],
           selectedWorkflow: null,
+          dashboards: [], currentDashboard: null, pitchFlows: [], selectedPitchFlow: null,
+          gamificationProfiles: {}, leaderboard: [],
           territories: [],
           selectedTerritory: null,
           auditLogs: [],
@@ -451,11 +463,12 @@ export const useEnhancedStore = create<EnhancedState>()(
         });
       },
 
-      deleteWorkflow: (id) => {
+      deleteWorkflow: async (id) => {
+        if (!await confirmWrite(deleteWorkflow(id))) return false;
         set((state) => ({
           workflows: state.workflows.filter((w) => w.id !== id),
         }));
-        deleteWorkflow(id);
+        return true;
       },
 
       toggleWorkflow: (id) => {
@@ -481,95 +494,75 @@ export const useEnhancedStore = create<EnhancedState>()(
         });
       },
 
-      // Dashboard Actions
-      addDashboard: (dashboardData) => {
-        const newDashboard: Dashboard = {
-          ...dashboardData,
-          id: generateId(),
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        set((state) => ({ dashboards: [...state.dashboards, newDashboard] }));
-        return newDashboard;
+      syncTeamContent: () => {
+        if (!isFirebaseConfigured()) return () => {};
+        set({ dashboards: [], pitchFlows: [], currentDashboard: null, selectedPitchFlow: null });
+        const dashboards = onSnapshot(teamCollection('dashboards'), snap => {
+          const rows = snap.docs.map(d => ({ ...d.data(), id: d.id } as Dashboard));
+          set(state => ({ dashboards: rows, currentDashboard: rows.find(d => d.id === state.currentDashboard?.id) || rows[0] || null }));
+        }, () => set({ dashboards: [], currentDashboard: null }));
+        const scripts = onSnapshot(teamCollection('pitchFlows'), snap => {
+          const rows = snap.docs.map(d => ({ ...d.data(), id: d.id } as PitchFlow));
+          set(state => ({ pitchFlows: rows, selectedPitchFlow: rows.find(d => d.id === state.selectedPitchFlow?.id) || null }));
+        }, () => set({ pitchFlows: [], selectedPitchFlow: null }));
+        return () => { dashboards(); scripts(); };
       },
 
-      updateDashboard: (id, updates) => {
-        set((state) => ({
-          dashboards: state.dashboards.map((d) =>
-            d.id === id ? { ...d, ...updates, updated_at: new Date().toISOString() } : d
-          ),
-        }));
+      addDashboard: async data => {
+        const now = new Date().toISOString();
+        const item = { ...data, id: generateId(), created_at: now, updated_at: now };
+        if (isFirebaseConfigured()) {
+          if (!await confirmWrite(setDoc(doc(teamCollection('dashboards'), item.id), item))) return null;
+        } else set(state => ({ dashboards: [...state.dashboards, item], currentDashboard: item }));
+        return item;
       },
-
-      deleteDashboard: (id) => {
-        set((state) => ({
-          dashboards: state.dashboards.filter((d) => d.id !== id),
-        }));
+      setCurrentDashboard: currentDashboard => set({ currentDashboard }),
+      changeWidgets: async (id, change) => {
+        if (isFirebaseConfigured()) {
+          const ref = doc(teamCollection('dashboards'), id);
+          return confirmWrite(runTransaction(db, async tx => {
+            const snap = await tx.get(ref);
+            if (!snap.exists()) throw new Error('Dashboard ontbreekt.');
+            tx.update(ref, { widgets: change(snap.data().widgets || []), updated_at: new Date().toISOString() });
+          }));
+        }
+        set(state => ({ dashboards: state.dashboards.map(d => d.id === id ? { ...d, widgets: change(d.widgets) } : d) }));
+        return true;
       },
-
-      setCurrentDashboard: (dashboard) => set({ currentDashboard: dashboard }),
-
-      addWidget: (dashboardId, widgetData) => {
-        const newWidget = { ...widgetData, id: generateId() };
-        set((state) => ({
-          dashboards: state.dashboards.map((d) =>
-            d.id === dashboardId
-              ? { ...d, widgets: [...d.widgets, newWidget], updated_at: new Date().toISOString() }
-              : d
-          ),
-        }));
+      addWidget: (id, data) => {
+        const widget = { ...data, id: generateId() };
+        return get().changeWidgets(id, items => [...items, widget]);
       },
-
-      updateWidget: (dashboardId, widgetId, updates) => {
-        set((state) => ({
-          dashboards: state.dashboards.map((d) =>
-            d.id === dashboardId
-              ? {
-                  ...d,
-                  widgets: d.widgets.map((w) => (w.id === widgetId ? { ...w, ...updates } : w)),
-                  updated_at: new Date().toISOString(),
-                }
-              : d
-          ),
-        }));
+      removeWidget: (id, widgetId) => get().changeWidgets(id, items => items.filter(w => w.id !== widgetId)),
+      updateWidget: (id, widgetId, data) => get().changeWidgets(id, items => items.map(w => w.id === widgetId ? { ...w, ...data } : w)),
+      updateDashboard: async (id, data) => {
+        if (isFirebaseConfigured()) return confirmWrite(setDoc(doc(teamCollection('dashboards'), id), data, { merge: true }));
+        set(state => ({ dashboards: state.dashboards.map(d => d.id === id ? { ...d, ...data } : d) }));
+        return true;
       },
-
-      removeWidget: (dashboardId, widgetId) => {
-        set((state) => ({
-          dashboards: state.dashboards.map((d) =>
-            d.id === dashboardId
-              ? { ...d, widgets: d.widgets.filter((w) => w.id !== widgetId), updated_at: new Date().toISOString() }
-              : d
-          ),
-        }));
+      deleteDashboard: async id => {
+        if (isFirebaseConfigured()) return confirmWrite(deleteDoc(doc(teamCollection('dashboards'), id)));
+        set(state => ({ dashboards: state.dashboards.filter(d => d.id !== id) }));
+        return true;
       },
-
-      // Pitch Flow Actions
-      addPitchFlow: (pitchFlowData) => {
-        const newPitchFlow: PitchFlow = {
-          ...pitchFlowData,
-          id: generateId(),
-          created_at: new Date().toISOString(),
-        };
-        set((state) => ({ pitchFlows: [...state.pitchFlows, newPitchFlow] }));
-        return newPitchFlow;
+      addPitchFlow: async data => {
+        const item = { ...data, id: generateId(), created_at: new Date().toISOString() };
+        if (isFirebaseConfigured()) {
+          if (!await confirmWrite(setDoc(doc(teamCollection('pitchFlows'), item.id), item))) return null;
+        } else set(state => ({ pitchFlows: [...state.pitchFlows, item] }));
+        return item;
       },
-
-      updatePitchFlow: (id, updates) => {
-        set((state) => ({
-          pitchFlows: state.pitchFlows.map((p) =>
-            p.id === id ? { ...p, ...updates } : p
-          ),
-        }));
+      updatePitchFlow: async (id, data) => {
+        if (isFirebaseConfigured()) return confirmWrite(setDoc(doc(teamCollection('pitchFlows'), id), data, { merge: true }));
+        set(state => ({ pitchFlows: state.pitchFlows.map(f => f.id === id ? { ...f, ...data } : f) }));
+        return true;
       },
-
-      deletePitchFlow: (id) => {
-        set((state) => ({
-          pitchFlows: state.pitchFlows.filter((p) => p.id !== id),
-        }));
+      deletePitchFlow: async id => {
+        if (isFirebaseConfigured()) return confirmWrite(deleteDoc(doc(teamCollection('pitchFlows'), id)));
+        set(state => ({ pitchFlows: state.pitchFlows.filter(f => f.id !== id) }));
+        return true;
       },
-
-      selectPitchFlow: (pitchFlow) => set({ selectedPitchFlow: pitchFlow }),
+      selectPitchFlow: selectedPitchFlow => set({ selectedPitchFlow }),
 
       // Territory Actions
       addTerritory: (territoryData) => {
@@ -602,11 +595,12 @@ export const useEnhancedStore = create<EnhancedState>()(
         });
       },
 
-      deleteTerritory: (id) => {
+      deleteTerritory: async (id) => {
+        if (!await confirmWrite(deleteTerritoryFromFirestore(id))) return false;
         set((state) => ({
           territories: state.territories.filter((t) => t.id !== id),
         }));
-        deleteTerritoryFromFirestore(id);
+        return true;
       },
 
       assignAgentToTerritory: (territoryId, agentId) => {
@@ -682,6 +676,8 @@ export const useEnhancedStore = create<EnhancedState>()(
     }),
     {
       name: 'crmos-enhanced-storage',
+      partialize: state => isFirebaseConfigured() ? {} : state,
+      merge: (saved, state) => isFirebaseConfigured() ? state : { ...state, ...(saved as Partial<EnhancedState>) },
     }
   )
 );

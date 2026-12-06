@@ -1,3 +1,4 @@
+import { confirmWrite } from '@/lib/persistAction';
 import { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -113,14 +114,14 @@ export function ProductsPage() {
       is_active: true,
       created_at: new Date().toISOString(),
     };
-    await saveProductToFirestore(product, orgId);
+    if (!await confirmWrite(saveProductToFirestore(product, orgId))) return;
     toast.success('Product opgeslagen in Firestore');
     setIsAddOpen(false);
     setNewProduct({ name: '', sku: '', price: '', category: 'Subscription', description: '' });
   };
 
   const handleDeleteProduct = async (id: string) => {
-    await deleteProductFromFirestore(id);
+    if (!await confirmWrite(deleteProductFromFirestore(id))) return;
     toast.success('Product verwijderd');
   };
 

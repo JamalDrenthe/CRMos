@@ -22,11 +22,7 @@ export function vvcApiPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const urlStr = req.url || '';
-        if (
-          !urlStr.startsWith('/api/vvc') &&
-          !urlStr.startsWith('/api/v1') &&
-          urlStr !== '/api/health'
-        ) {
+        if (!urlStr.startsWith('/api/')) {
           return next();
         }
 

@@ -1,3 +1,4 @@
+import { confirmWrite } from '@/lib/persistAction';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { D2DAddressPin, D2DPinStatus, D2DVisitLog, Territory } from '@/types';
@@ -342,7 +343,7 @@ interface D2DState {
 
   addPin: (pin: Omit<D2DAddressPin, 'id' | 'created_at' | 'updated_at'>) => D2DAddressPin;
   updatePin: (id: string, updates: Partial<D2DAddressPin>) => void;
-  deletePin: (id: string) => void;
+  deletePin: (id: string) => Promise<boolean>;
 
   logVisit: (
     pinId: string,
@@ -420,12 +421,13 @@ export const useD2DStore = create<D2DState>()(
         });
       },
 
-      deletePin: (id) => {
+      deletePin: async (id) => {
+        if (!await confirmWrite(deleteD2DPinFromFirestore(id))) return false;
         set((state) => ({
           pins: state.pins.filter((p) => p.id !== id),
           selectedPin: state.selectedPin?.id === id ? null : state.selectedPin,
         }));
-        deleteD2DPinFromFirestore(id);
+        return true;
       },
 
       logVisit: (pinId, status, notes, followUpDate, agentId, agentName, fallbackPinData) => {

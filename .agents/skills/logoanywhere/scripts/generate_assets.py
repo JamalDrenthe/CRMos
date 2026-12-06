@@ -173,7 +173,7 @@ def create_brand_assets(
     # -------------------------------------------------------------
     generate_webmanifest(output_directory, brand_name=brand_name, theme_color=bg_hex)
 
-    print("\n✨ Alle brand assets succesvol gegenereerd in:", output_directory)
+    print("\nAlle brand assets succesvol gegenereerd in:", output_directory)
 
 
 def main():

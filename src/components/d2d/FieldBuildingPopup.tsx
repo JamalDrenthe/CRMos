@@ -5,7 +5,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Building2,
-  Sparkles,
   Phone,
   Globe,
   Clock,
@@ -135,7 +134,6 @@ export function FieldBuildingPopup({
           onClick={onOpenSaleModal}
           className="w-full h-12 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99]"
         >
-          <Sparkles className="h-4 w-4 text-emerald-200 animate-pulse" />
           <span>SALE REGISTREREN (Deal Sluiten)</span>
           <Euro className="h-4 w-4 text-emerald-200" />
         </Button>

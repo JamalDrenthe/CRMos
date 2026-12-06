@@ -231,8 +231,8 @@ export function WorkflowsPage() {
             </DropdownMenuItem>
             <DropdownMenuItem 
               className="text-destructive focus:text-destructive"
-              onClick={() => { 
-                deleteWorkflow(row.original.id); 
+              onClick={async () => {
+                if (!await deleteWorkflow(row.original.id)) return;
                 toast.success('Workflow verwijderd'); 
               }}
             >

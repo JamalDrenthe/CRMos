@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from '@/stores/languageStore';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
-import { Shield, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 
 export function Footer() {
   const { t } = useTranslation();
@@ -20,14 +20,14 @@ export function Footer() {
             {t('Ready to experience CRMos in action?')}
           </h3>
           <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto leading-relaxed">
-            {t('Start your 14-day free trial now. No credit card required. Instant setup.')}
+            {t('Apply with your business email. Activate your account after approval.')}
           </p>
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/register"
               className="inline-flex items-center gap-1.5 rounded-full bg-primary px-6 py-2.5 text-xs sm:text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
-              <span>{t('Start for Free')}</span>
+              <span>{t('Request access')}</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </Link>
             <Link
@@ -42,29 +42,12 @@ export function Footer() {
 
       {/* Main Apple Structured Footer Directory */}
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Footnotes / Disclaimers (Apple Keynote Style) */}
-        <div className="pb-8 border-b border-border/30 text-[11px] leading-relaxed text-muted-foreground/80 space-y-1.5">
-          <p>
-            1. Prijzen zijn exclusief BTW en gebaseerd op een maandelijks of jaarlijks opzegbaar abonnement. 14 dagen proefperiode start direct zonder automatische verlenging.
-          </p>
-          <p>
-            2. Realtime datasynchronisatie vereist een actieve internetverbinding en wordt ondersteund via Google Cloud Identity en Firestore SDK.
-          </p>
-        </div>
-
-        <div className="pt-8 grid grid-cols-2 gap-8 md:grid-cols-5 text-[12px]">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-5 text-[12px]">
           {/* Brand Info & Mission */}
-          <div className="col-span-2 space-y-4 pr-4">
+          <div className="col-span-2 pr-4">
             <Link to="/" className="inline-block transition-opacity hover:opacity-90">
               <CRMosLogo size="sm" showTagline={true} />
             </Link>
-            <p className="text-muted-foreground leading-relaxed max-w-sm">
-              {t('The complete operational platform for Field Sales, Contact Centers and Recruitment.')}
-            </p>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground/90">
-              <Shield className="h-3.5 w-3.5 text-emerald-500" />
-              <span>{t('GDPR Compliant • Enterprise Grade Security')}</span>
-            </div>
           </div>
 
           {/* Solutions & Disciplines (SEO) */}
@@ -140,7 +123,7 @@ export function Footer() {
                 <Link to="/login" className="hover:text-foreground transition-colors">{t('Log in')}</Link>
               </li>
               <li>
-                <Link to="/register" className="hover:text-foreground transition-colors">Gratis Proefperiode</Link>
+                <Link to="/register" className="hover:text-foreground transition-colors">Toegang aanvragen</Link>
               </li>
               <li>
                 <a href="mailto:info@jamaldrenthe.com" className="hover:text-foreground transition-colors">info@jamaldrenthe.com</a>
@@ -152,14 +135,13 @@ export function Footer() {
         {/* Apple-style Bottom copyright & legal row */}
         <div className="mt-10 border-t border-border/30 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-muted-foreground">
           <p>&copy; {new Date().getFullYear()} CRMos Inc. {t('All rights reserved.')}</p>
-          <div className="flex items-center gap-4">
-            <span className="hover:text-foreground cursor-pointer transition-colors">{t('Privacy Policy')}</span>
+          <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2">
+            <a className="hover:text-foreground cursor-pointer transition-colors" href="mailto:info@crmos.one?subject=Privacybeleid%20opvragen">{t('Privacy Policy')}</a>
             <span>•</span>
-            <span className="hover:text-foreground cursor-pointer transition-colors">{t('Terms of Service')}</span>
+            <a className="hover:text-foreground cursor-pointer transition-colors" href="mailto:info@crmos.one?subject=Algemene%20voorwaarden%20opvragen">{t('Terms of Service')}</a>
             <span>•</span>
-            <span className="hover:text-foreground cursor-pointer transition-colors">{t('Security')}</span>
-            <span>•</span>
-            <span className="text-emerald-500 font-medium">● Systems Operational</span>
+            <a className="hover:text-foreground cursor-pointer transition-colors" href="mailto:info@crmos.one?subject=Beveiliging%20opvragen">{t('Security')}</a>
+
           </div>
         </div>
       </div>

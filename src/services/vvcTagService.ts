@@ -284,7 +284,7 @@ export async function syncVvcRecordToCloud(record: VvcSyncRecord): Promise<void>
   try {
     // 1. Schrijf naar vvc_sync_codes/{vvc_tag} (voor VVC sync-code API ophalen)
     const syncCodeRef = doc(db, 'vvc_sync_codes', record.vvc_tag);
-    await setDoc(syncCodeRef, cleanPayload, { merge: true });
+    await setDoc(syncCodeRef, { vvc_tag: record.vvc_tag, org_id: record.org_id, entity_id: record.entity_id, registration_type: record.registration_type });
 
     // 2. Schrijf naar crm_vvc_registry/{vvc_tag} (voor VVC REST API registry)
     const registryRef = doc(db, 'crm_vvc_registry', record.vvc_tag);
@@ -340,10 +340,6 @@ export async function fetchAanmeldingByVvcTag(
   // 1. Probeer eerst rechtstreeks uit Firestore `vvc_sync_codes` of `crm_vvc_registry`
   if (isFirebaseConfigured()) {
     try {
-      const syncSnap = await getDoc(doc(db, 'vvc_sync_codes', cleanTag));
-      if (syncSnap.exists()) {
-        return syncSnap.data() as VvcSyncRecord;
-      }
       const regSnap = await getDoc(doc(db, 'crm_vvc_registry', cleanTag));
       if (regSnap.exists()) {
         return regSnap.data() as VvcSyncRecord;

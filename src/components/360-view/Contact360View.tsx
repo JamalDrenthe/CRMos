@@ -61,7 +61,6 @@ import {
   X,
   Users,
   ShieldCheck,
-  Sparkles,
   Crown,
   UserCheck,
   AlertCircle,
@@ -203,11 +202,11 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
     setIsEditModalOpen(true);
   };
 
-  const handleSaveContactEdit = () => {
+  const handleSaveContactEdit = async () => {
     if (!contactId) return;
     const selectedTeam = teams.find((t) => t.id === editTeamId);
     const jamalRef = isReferredByJamal(editReferrer);
-    updateContact(contactId, {
+    if (!await updateContact(contactId, {
       first_name: editFirstName,
       last_name: editLastName,
       email: editEmail,
@@ -227,7 +226,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
         ...(contact.address || {}),
         city: editCity.trim(),
       },
-    });
+    })) return;
 
     addActivity({
       type: 'task',
@@ -328,13 +327,13 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
   };
 
   // Add Deal handler
-  const handleSaveNewDeal = () => {
+  const handleSaveNewDeal = async () => {
     if (!dealName.trim() || !contactId) {
       toast.error('Vul een dealnaam in');
       return;
     }
 
-    addDeal({
+    if (!await addDeal({
       name: dealName.trim(),
       value: Number(dealValue) || 1000,
       stage: dealStage,
@@ -348,7 +347,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
       tags: [],
       activities: [],
       org_id: organization?.id || 'default_org',
-    });
+    })) return;
 
     toast.success(`Deal "${dealName}" gekoppeld aan ${contact.first_name}`);
     setDealName('');
@@ -356,10 +355,10 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
   };
 
   // Delete contact handler
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!contactId) return;
     if (window.confirm(`Weet je zeker dat je ${contact.first_name} ${contact.last_name} wilt verwijderen?`)) {
-      deleteContact(contactId);
+      if (!await deleteContact(contactId)) return;
       toast.success('Contact verwijderd');
       onClose();
     }
@@ -758,7 +757,6 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                                 : 'border-border/60 bg-background text-muted-foreground hover:bg-muted/40'
                             }`}
                           >
-                            <Sparkles className="h-3 w-3" />
                             <span>Actief Team</span>
                           </button>
                           <button

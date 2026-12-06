@@ -29,7 +29,7 @@ export function Navbar() {
         </Link>
 
         {/* Desktop Apple-style Minimal Navigation */}
-        <nav className="hidden items-center gap-7 text-[13px] font-medium tracking-tight md:flex">
+        <nav className="hidden items-center gap-7 text-[13px] font-medium tracking-tight xl:flex">
           <Link
             to="/"
             className={`transition-colors hover:text-foreground ${
@@ -96,7 +96,7 @@ export function Navbar() {
         </nav>
 
         {/* Action Controls & Apple Pill CTA Buttons */}
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-2.5 xl:flex">
           <LanguageToggle />
           <ThemeToggle />
 
@@ -125,7 +125,7 @@ export function Navbar() {
                 onClick={() => navigate('/register')}
                 className="h-8 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 px-4 text-xs font-medium shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] gap-1"
               >
-                <span>{t('Try Free')}</span>
+                <span>{t('Request access')}</span>
                 <ChevronRight className="h-3 w-3" />
               </Button>
             </div>
@@ -133,7 +133,7 @@ export function Navbar() {
         </div>
 
         {/* Mobile menu trigger */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
           <LanguageToggle />
           <ThemeToggle />
           <Button
@@ -141,7 +141,7 @@ export function Navbar() {
             size="icon"
             className="h-9 w-9 rounded-full"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle menu"
+            aria-label="Navigatiemenu" aria-expanded={mobileMenuOpen} aria-controls="mobile-nav"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4 text-foreground" />}
           </Button>
@@ -150,8 +150,8 @@ export function Navbar() {
 
       {/* Mobile Apple-style Dropdown Menu */}
       {mobileMenuOpen && (
-        <div className="border-b border-border/40 bg-background/95 backdrop-blur-2xl px-5 py-5 md:hidden animate-in slide-in-from-top-2 duration-200">
-          <nav className="flex flex-col space-y-3 pb-4 text-sm font-medium">
+        <div className="border-b border-border/40 bg-background/95 backdrop-blur-2xl px-5 py-5 xl:hidden animate-in slide-in-from-top-2 duration-200">
+          <nav id="mobile-nav" className="flex flex-col space-y-3 pb-4 text-sm font-medium">
             <Link
               to="/"
               onClick={() => setMobileMenuOpen(false)}
@@ -244,7 +244,7 @@ export function Navbar() {
                   }}
                   className="w-full h-9 rounded-full gap-1.5 text-xs font-medium"
                 >
-                  <span>{t('Try Free')}</span>
+                  <span>{t('Request access')}</span>
                   <ChevronRight className="h-3 w-3" />
                 </Button>
               </>

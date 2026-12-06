@@ -1,3 +1,4 @@
+import { confirmWrite } from '@/lib/persistAction';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Call, Campaign } from '@/types';
@@ -5,6 +6,7 @@ import {
   saveCallToFirestore,
   subscribeToCalls,
   saveCampaignToFirestore,
+  deleteCampaignFromFirestore,
   subscribeToCampaigns,
 } from '@/services/firestoreService';
 import { useAuthStore } from '@/stores/authStore';
@@ -40,13 +42,13 @@ interface ContactCenterState {
   clearLocalStore: () => void;
   syncWithFirestore: (orgId: string) => () => void;
 
-  addCall: (call: Omit<Call, 'id'>) => Call;
+  addCall: (call: Omit<Call, 'id'>) => Promise<Call | null>;
   updateCall: (id: string, updates: Partial<Call>) => void;
-  endCall: (id: string, notes?: string, disposition?: string, rating?: number) => void;
+  endCall: (id: string, notes?: string, disposition?: string, rating?: number) => Promise<boolean>;
 
   addCampaign: (campaign: Omit<Campaign, 'id' | 'created_at' | 'updated_at'>) => Campaign;
   updateCampaign: (id: string, updates: Partial<Campaign>) => void;
-  deleteCampaign: (id: string) => void;
+  deleteCampaign: (id: string) => Promise<boolean>;
   startCampaign: (id: string) => void;
   pauseCampaign: (id: string) => void;
   completeCampaign: (id: string) => void;
@@ -110,15 +112,15 @@ export const useContactCenterStore = create<ContactCenterState>()(
         };
       },
 
-      addCall: (callData) => {
+      addCall: async (callData) => {
         const authState = useAuthStore.getState();
         const orgId = getWriteOrgId((callData as { org_id?: string }).org_id, authState.user, authState.organization);
         const newCall: Call = {
           ...callData,
           id: generateId(),
         };
-        set((state) => ({ calls: [newCall, ...state.calls] }));
-        saveCallToFirestore(newCall, orgId);
+        if (!await confirmWrite(saveCallToFirestore(newCall, orgId))) return null;
+        set(state => ({ calls: [newCall, ...state.calls.filter(c => c.id !== newCall.id)] }));
         return newCall;
       },
 
@@ -129,35 +131,24 @@ export const useContactCenterStore = create<ContactCenterState>()(
           if (updated) {
             const authState = useAuthStore.getState();
             const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
-            saveCallToFirestore(updated, orgId);
+            void confirmWrite(saveCallToFirestore(updated, orgId));
           }
           return { calls: updatedCalls };
         });
       },
 
-      endCall: (id, notes, disposition, rating) => {
-        const now = new Date().toISOString();
-        set((state) => {
-          const updatedCalls = state.calls.map((c) =>
-            c.id === id
-              ? {
-                  ...c,
-                  status: 'completed' as const,
-                  ended_at: now,
-                  notes: notes || c.notes,
-                  disposition: disposition || c.disposition,
-                  rating: rating || c.rating,
-                }
-              : c
-          );
-          const updated = updatedCalls.find((c) => c.id === id);
-          if (updated) {
-            const authState = useAuthStore.getState();
-            const orgId = getWriteOrgId((updated as { org_id?: string }).org_id, authState.user, authState.organization);
-            saveCallToFirestore(updated, orgId);
-          }
-          return { calls: updatedCalls, activeCall: null };
-        });
+      endCall: async (id, notes, disposition, rating) => {
+        const { activeCall, calls } = get();
+        const original = activeCall?.id === id ? activeCall : calls.find(c => c.id === id);
+        if (!original) return false;
+        const { user, organization } = useAuthStore.getState();
+        const orgId = getWriteOrgId(original.org_id, user, organization);
+        const ended_at = new Date().toISOString();
+        const updated: Call = { ...original, org_id: orgId, ended_at, status: disposition === 'No Answer' ? 'missed' : 'completed',
+          duration: Math.max(0, Math.round((Date.parse(ended_at) - Date.parse(original.started_at)) / 1000)), notes, disposition, rating };
+        if (!await confirmWrite(saveCallToFirestore(updated, orgId))) return false;
+        set(state => ({ calls: [updated, ...state.calls.filter(c => c.id !== id)], activeCall: null }));
+        return true;
       },
 
       addCampaign: (campaignData) => {
@@ -189,10 +180,12 @@ export const useContactCenterStore = create<ContactCenterState>()(
         });
       },
 
-      deleteCampaign: (id) => {
+      deleteCampaign: async (id) => {
+        if (!await confirmWrite(deleteCampaignFromFirestore(id))) return false;
         set((state) => ({
           campaigns: state.campaigns.filter((c) => c.id !== id),
         }));
+        return true;
       },
 
       startCampaign: (id) => {

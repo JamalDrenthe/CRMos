@@ -12,6 +12,9 @@ interface LanguageState {
 
 export const translations: Record<Language, Record<string, string>> = {
   nl: {
+    'Forgot password?': 'Wachtwoord vergeten?',
+    'Request access': 'Vraag toegang aan',
+    'Apply with your business email. Activate your account after approval.': 'Vraag toegang aan met je zakelijke e-mailadres. Na goedkeuring kun je je account activeren.',
     // Navigatie
     'Dashboard': 'Dashboard',
     'CRM': 'CRM',
@@ -246,9 +249,6 @@ export const translations: Record<Language, Record<string, string>> = {
     "Don't have an account yet?": 'Nog geen account?',
     'Ready to accelerate your sales & recruitment?': 'Klaar om je sales & recruitment te versnellen?',
     'Start your 14-day free trial now. No credit card required.': 'Start nu je 14 dagen gratis proefperiode. Geen creditcard vereist.',
-    'The complete operational operating system for Sales, Recruitment (ATS) and Contact Centers. Powered by realtime Cloud Firestore and AI-ready automation.': 'Het complete operationele platform voor Buitendienst, Callcenter en Recruitment. Realtime synchronisatie en directe verkoopgrip.',
-    'The complete operational platform for Field Sales, Contact Centers and Recruitment.': 'Het complete operationele platform voor Buitendienst, Callcenter en Recruitment. Realtime synchronisatie en directe verkoopgrip.',
-    'GDPR Compliant • Enterprise Grade Security': 'AVG/GDPR-veilig • Veilige dataopslag in de EU',
     'Product': 'Product',
     'CRM & Pipelines': 'CRM & Pijplijnen',
     'Contact Center Workspace': 'Contactcenter Werkplek',
@@ -503,8 +503,6 @@ export const translations: Record<Language, Record<string, string>> = {
     "Don't have an account yet?": "Don't have an account yet?",
     'Ready to accelerate your sales & recruitment?': 'Ready to accelerate your sales & recruitment?',
     'Start your 14-day free trial now. No credit card required.': 'Start your 14-day free trial now. No credit card required.',
-    'The complete operational operating system for Sales, Recruitment (ATS) and Contact Centers. Powered by realtime Cloud Firestore and AI-ready automation.': 'The complete operational operating system for Sales, Recruitment (ATS) and Contact Centers. Powered by realtime Cloud Firestore and AI-ready automation.',
-    'GDPR Compliant • Enterprise Grade Security': 'GDPR Compliant • Enterprise Grade Security',
     'Product': 'Product',
     'CRM & Pipelines': 'CRM & Pipelines',
     'Contact Center Workspace': 'Contact Center Workspace',

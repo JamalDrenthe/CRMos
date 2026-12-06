@@ -50,14 +50,14 @@ export function PitchFlowsPage() {
       flow.description?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleAddPitchFlow = () => {
-    addPitchFlow({
+  const handleAddPitchFlow = async () => {
+    if (!await addPitchFlow({
       ...newPitchFlow,
       steps: [
         { id: '1', order: 0, type: 'intro', title: 'Introduction', content: 'Hi, this is [Agent] from CRMos.' },
       ],
       is_active: true,
-    });
+    })) return;
     setIsAddDialogOpen(false);
     setNewPitchFlow({ name: '', description: '' });
     toast.success('Pitch flow created');
@@ -144,13 +144,13 @@ export function PitchFlowsPage() {
                 <span>Bewerken</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
-                  addPitchFlow({
+                onClick={async () => {
+                  if (!await addPitchFlow({
                     name: `${row.original.name} (Kopie)`,
                     description: row.original.description,
                     steps: row.original.steps,
                     is_active: true,
-                  });
+                  })) return;
                   toast.success('Pitch flow gedupliceerd');
                 }}
                 className="gap-2 cursor-pointer"
@@ -159,8 +159,8 @@ export function PitchFlowsPage() {
                 <span>Dupliceren</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
-                  deletePitchFlow(row.original.id);
+                onClick={async () => {
+                  if (!await deletePitchFlow(row.original.id)) return;
                   toast.success('Pitch flow verwijderd');
                 }}
                 className="gap-2 text-destructive focus:text-destructive cursor-pointer"
@@ -293,12 +293,12 @@ export function PitchFlowsPage() {
             </Button>
             <Button
               className="rounded-full"
-              onClick={() => {
+              onClick={async () => {
                 if (editingFlow) {
-                  updatePitchFlow(editingFlow.id, {
+                  if (!await updatePitchFlow(editingFlow.id, {
                     name: editFormData.name.trim() || editingFlow.name,
                     description: editFormData.description,
-                  });
+                  })) return;
                   setEditingFlow(null);
                   toast.success('Pitch flow bijgewerkt');
                 }

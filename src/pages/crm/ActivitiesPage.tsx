@@ -272,8 +272,8 @@ export function ActivitiesPage() {
                 <span>Bewerken</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => {
-                  deleteActivity(row.original.id);
+                onClick={async () => {
+                  if (!await deleteActivity(row.original.id)) return;
                   toast.success('Activiteit verwijderd');
                 }}
                 className="gap-2 text-destructive focus:text-destructive cursor-pointer"
