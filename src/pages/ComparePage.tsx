@@ -61,7 +61,7 @@ export function ComparePage() {
       recruitcrm: 'Beperkt (alleen ATS)',
     },
     {
-      feature: 'Field Sales & Deur-tot-Deur (Rayonbeheer)',
+      feature: 'Field Sales & Deur-tot-Deur (Gebiedsbeheer)',
       crmos: true,
       salesdock: true,
       leaddesk: false,
@@ -96,7 +96,7 @@ export function ComparePage() {
       recruitcrm: false,
     },
     {
-      feature: 'Realtime Cloud Firestore Synchronisatie',
+      feature: 'Gegevens delen met je team',
       crmos: true,
       salesdock: false,
       leaddesk: false,
@@ -301,7 +301,7 @@ export function ComparePage() {
                   <ul className="space-y-3 text-sm text-foreground/90">
                     <li className="flex items-start gap-2">
                       <Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>Volledig field sales en deur-tot-deur rayonbeheer</span>
+                      <span>Volledig field sales en deur-tot-deur gebiedsbeheer</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
@@ -393,7 +393,7 @@ export function ComparePage() {
                   <ul className="space-y-3 text-sm text-muted-foreground">
                     <li className="flex items-start gap-2">
                       <X className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
-                      <span>Geen field sales of deur-tot-deur postcode rayonbeheer</span>
+                      <span>Geen field sales of deur-tot-deur postcode gebiedsbeheer</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <X className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
@@ -453,7 +453,7 @@ export function ComparePage() {
                   <ul className="space-y-3 text-sm text-muted-foreground">
                     <li className="flex items-start gap-2">
                       <X className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
-                      <span>Geen field sales, deur-tot-deur registraties of rayonkaarten</span>
+                      <span>Geen field sales, deur-tot-deur registraties of gebiedskaarten</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <X className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />

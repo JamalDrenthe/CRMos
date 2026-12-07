@@ -115,7 +115,7 @@ export function ProductsPage() {
       created_at: new Date().toISOString(),
     };
     if (!await confirmWrite(saveProductToFirestore(product, orgId))) return;
-    toast.success('Product opgeslagen in Firestore');
+    toast.success('Product opgeslagen');
     setIsAddOpen(false);
     setNewProduct({ name: '', sku: '', price: '', category: 'Subscription', description: '' });
   };
@@ -204,7 +204,7 @@ export function ProductsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Producten</h1>
-          <p className="text-muted-foreground">Beheer je productcatalogus (gesynchroniseerd met HubSpot &amp; Firestore)</p>
+          <p className="text-muted-foreground">Beheer je producten en prijzen.</p>
         </div>
         <Button onClick={() => setIsAddOpen(true)}>
           <Plus className="mr-2 h-4 w-4" />

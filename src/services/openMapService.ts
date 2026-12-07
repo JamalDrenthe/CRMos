@@ -37,30 +37,30 @@ export const CARTO_VOYAGER_STYLE = {
 export const OPEN_FREE_MAP_STYLES: OpenMapStylePreset[] = [
   {
     id: 'liberty',
-    name: 'OpenFreeMap Liberty (Standaard / Modern)',
+    name: 'Standaard',
     url: 'https://tiles.openfreemap.org/styles/liberty',
-    description: 'Modern, evenwichtig kleurenpalet met duidelijke straatnamen en pandcontouren. Ideaal voor Door-to-Door verkoop.',
+    description: 'Straatnamen en gebouwen in kleur.',
     category: 'standard',
   },
   {
     id: 'positron',
-    name: 'OpenFreeMap Positron (Licht / Minimalistisch)',
+    name: 'Licht',
     url: 'https://tiles.openfreemap.org/styles/positron',
-    description: 'Strakke monochrome vectorstijl voor maximale contrast van gekleurde rayon-pins en status-markeringen.',
+    description: 'Een rustige achtergrond voor je adressen.',
     category: 'minimal',
   },
   {
     id: 'bright',
-    name: 'OpenFreeMap Bright (Helder & Levendig)',
+    name: 'Helder',
     url: 'https://tiles.openfreemap.org/styles/bright',
-    description: 'Hoge verzadiging en duidelijke topografie voor buiteninspectie en daglichtnavigatie.',
+    description: 'Sterke kleuren voor onderweg.',
     category: 'bright',
   },
   {
     id: 'voyager',
-    name: 'Universeel (Carto Voyager Raster)',
+    name: 'Klassiek',
     url: 'carto-voyager',
-    description: 'Bewezen snelle cartografie. Laadt altijd direct op elk mobiel netwerk.',
+    description: 'Een eenvoudige stratenkaart.',
     category: 'standard',
   },
 ];

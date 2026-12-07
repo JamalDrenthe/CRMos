@@ -33,7 +33,6 @@ import {
   Navigation,
   Search,
   Building2,
-  CheckCircle2,
 } from 'lucide-react';
 import {
   Dialog,
@@ -572,10 +571,6 @@ export function RayonMap({
 
               {/* Navigation Action Links */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                  CRMos Slim Rayonbeheer &bull; Realtime Geo-Analyse
-                </span>
                 <div className="flex items-center gap-2">
                   <a
                     href={`https://www.openstreetmap.org/?mlat=${activePin.latitude}&mlon=${activePin.longitude}#map=19/${activePin.latitude}/${activePin.longitude}`}
@@ -593,7 +588,7 @@ export function RayonMap({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-input hover:bg-accent text-xs font-medium transition-colors"
                   >
                     <Navigation className="h-3.5 w-3.5" />
-                    <span>OSRM Navigatie</span>
+                    <span>Open route</span>
                   </a>
                 </div>
               </div>

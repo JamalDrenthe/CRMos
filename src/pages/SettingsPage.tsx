@@ -158,7 +158,7 @@ export function SettingsPage() {
 
   const [firstName, setFirstName] = useState(user?.name?.split(' ')[0] || 'Jamal');
   const [lastName, setLastName] = useState(user?.name?.split(' ').slice(1).join(' ') || 'Drenthe');
-  const [profileEmail, setProfileEmail] = useState(user?.email || 'info@jamaldrenthe.com');
+  const [profileEmail, setProfileEmail] = useState(user?.email || '');
   const [profilePhone, setProfilePhone] = useState(linkedCrmContact?.phone || '+31 6 12345678');
   const [profileTimezone, setProfileTimezone] = useState(user?.timezone || 'Europe/Amsterdam');
 
@@ -547,7 +547,7 @@ print(response.json())`;
       if (res.success) {
         toast.success(`Succesvol ${res.count} demorecords ingeladen voor Field Sales, Callcenter en Recruitment!`);
       } else {
-        toast.info('Voorbeelddata lokaal beschikbaar (Firestore offline of ongeconfigureerd)');
+        toast.info('De voorbeeldgegevens staan op dit apparaat.');
       }
     } catch {
       toast.error('Er is een fout opgetreden bij het inladen van de demodata');
@@ -586,10 +586,10 @@ print(response.json())`;
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                  {user?.name || 'Jamal Drenthe'}
+                  {user?.name || 'Mijn account'}
                 </h1>
                 <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/30 font-semibold uppercase">
-                  {user?.role || 'admin'}
+                  {user?.role}
                 </Badge>
                 <button
                   type="button"
@@ -606,40 +606,11 @@ print(response.json())`;
                 </button>
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground">
-                {user?.email || 'info@jamaldrenthe.com'}
+                {user?.email}
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-muted-foreground font-mono">
                 <span>Bedrijf: <strong className="text-foreground">{user?.company_name || 'CRMos'}</strong></span>
-                <span>•</span>
-                {isCorePartner ? (
-                  <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-medium py-0">
-                    Core Ecosysteem
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="text-[10px] bg-indigo-500/10 text-indigo-500 border-indigo-500/30 font-medium py-0">
-                    Geïsoleerde Omgeving
-                  </Badge>
-                )}
-                <span>•</span>
-                <span className="text-emerald-500 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Opgeslagen als CRM Contact
-                </span>
               </div>
-              {activeCompanyTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Bedrijfstags:</span>
-                  {activeCompanyTags.map((ct) => (
-                    <Badge
-                      key={ct}
-                      variant="outline"
-                      className="text-[10px] font-mono bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30 py-0 px-2"
-                    >
-                      {ct}
-                    </Badge>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
@@ -651,7 +622,7 @@ print(response.json())`;
               className="rounded-full text-xs gap-1.5 h-8 flex-1 sm:flex-none"
             >
               <Blocks className="h-3.5 w-3.5 text-primary" />
-              <span>9 Integraties Beschikbaar</span>
+              <span>Koppelingen</span>
             </Button>
             <Button
               size="sm"
@@ -660,7 +631,7 @@ print(response.json())`;
               className="rounded-full text-xs gap-1 h-8 text-muted-foreground hover:text-foreground flex-1 sm:flex-none"
             >
               <Database className="h-3.5 w-3.5" />
-              <span>Firestore Status</span>
+              <span>Gegevensopslag</span>
             </Button>
             <Button
               size="sm"
@@ -1128,7 +1099,7 @@ print(response.json())`;
               <div>
                 <p className="text-xs font-semibold text-foreground">Huidige Sessie</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Ingelogd als <strong className="text-foreground">{user?.email || 'info@jamaldrenthe.com'}</strong>
+                  Ingelogd als <strong className="text-foreground">{user?.email}</strong>
                 </p>
               </div>
               <Button
@@ -1207,10 +1178,10 @@ print(response.json())`;
                     <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p className="text-xs sm:text-sm font-semibold text-foreground">
-                        Gedeelde Toegang tot Centrale CRMos Dataset
+                        Gedeelde contacten
                       </p>
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        Jouw account is geregistreerd onder <strong className="text-foreground">{user?.company_name || 'CRMos'}</strong>. Je hebt directe toegang tot de centrale CRMos dataset (waaronder 1.274 contacten, bedrijven en gesprekken uit HubSpot). Deze gegevens worden uitsluitend gedeeld tussen de 6 officiële CRMos kernpartners:
+                        Je werkt namens <strong className="text-foreground">{user?.company_name || 'CRMos'}</strong>. Je deelt contacten en activiteiten met deze partners.
                       </p>
                     </div>
                   </div>
@@ -1250,10 +1221,10 @@ print(response.json())`;
                     <ShieldCheck className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <p className="text-xs sm:text-sm font-semibold text-foreground">
-                        Strikte Privacy &amp; Data-Isolatie Actief
+                        Je eigen werkomgeving
                       </p>
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        Jouw account is geregistreerd onder <strong className="text-foreground">{user?.company_name || 'Je Bedrijf'}</strong>. Alle data (klanten, deals, kandidaten, rayonbezoeken en belcampagnes) die door jouw team worden ingevoerd zijn strikt privé.
+                        Jouw account is geregistreerd onder <strong className="text-foreground">{user?.company_name || 'Je Bedrijf'}</strong>. Alle data (klanten, deals, kandidaten, bezoeken en belcampagnes) die door jouw team worden ingevoerd zijn strikt privé.
                       </p>
                     </div>
                   </div>
@@ -1351,7 +1322,7 @@ print(response.json())`;
                     <span>Gekoppeld Zakelijk E-mail</span>
                   </Label>
                   <Input
-                    value={user?.email || 'info@jamaldrenthe.com'}
+                    value={user?.email}
                     disabled
                     className="h-9 text-xs bg-muted/40 font-mono"
                   />
@@ -1412,31 +1383,18 @@ print(response.json())`;
             <CardHeader className="p-5 sm:p-6 pb-2">
               <CardTitle className="text-lg font-bold flex items-center gap-2">
                 <Database className="h-5 w-5 text-primary" />
-                <span>Google Cloud Firestore &amp; Voorbeelddata</span>
+                <span>Voorbeeldgegevens</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-5 sm:p-6 space-y-6">
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-1.5">
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-xs sm:text-sm">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Cloud Firestore Actief &amp; Verbonden</span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Project: <strong className="text-foreground">crmosone-dev</strong> • Organisatie ID: <strong className="text-foreground">{user?.org_id || 'default_org'}</strong>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Realtime synchronisatie voor Contacten, Deals, Rayonbezoeken, Belcampagnes en Kandidaten.
-                </p>
-              </div>
-
               <div className="space-y-3 pt-2 border-t border-border/40">
                 <div>
                   <h4 className="font-semibold text-sm text-foreground flex items-center gap-1.5">
                     <Blocks className="h-4 w-4 text-orange-500" />
-                    <span>HubSpot CRM Live Synchronisatie &amp; Opschonen</span>
+                    <span>Gegevens importeren</span>
                   </h4>
                   <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                    Koppel je HubSpot Private App Access Token in het tabblad <strong>Integraties</strong> om al je echte Contacten, Bedrijven, Deals, Gesprekken en Taken direct in CRMos te laden, of wis alle oude mock/voorbeelddata met één klik.
+                    Gebruik je HubSpot? Je kunt je bestaande contacten en bedrijven meenemen.
                   </p>
                 </div>
 
@@ -1446,7 +1404,7 @@ print(response.json())`;
                     className="rounded-full gap-2 px-6 h-9 text-xs bg-gradient-to-r from-orange-500 to-red-600 text-white"
                   >
                     <Blocks className="h-4 w-4" />
-                    <span>Open HubSpot Importer</span>
+                    <span>Importeren uit HubSpot</span>
                   </Button>
 
                   <Button
@@ -1455,7 +1413,7 @@ print(response.json())`;
                     className="rounded-full gap-2 px-6 h-9 text-xs border-red-500/30 text-red-500 hover:bg-red-500/10"
                   >
                     <Trash2 className="h-4 w-4" />
-                    <span>Wis Alle Mock &amp; Demo Data</span>
+                    <span>Voorbeeldgegevens verwijderen</span>
                   </Button>
 
                   <Button
@@ -1465,7 +1423,7 @@ print(response.json())`;
                     className="rounded-full gap-2 px-5 h-9 text-xs text-muted-foreground"
                   >
                     <RefreshCw className={`h-4 w-4 ${isSeeding ? 'animate-spin' : ''}`} />
-                    <span>{isSeeding ? 'Bezig...' : 'Optioneel: Laad NL Voorbeelddata'}</span>
+                    <span>{isSeeding ? 'Bezig...' : 'Voorbeeldgegevens toevoegen'}</span>
                   </Button>
                 </div>
               </div>

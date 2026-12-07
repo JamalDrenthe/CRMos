@@ -39,15 +39,15 @@ export function SolutionsPage() {
       id: 'field-sales',
       title: 'Field Sales & Deur-tot-Deur',
       shortTitle: 'Field Sales',
-      subtitle: 'Postcode rayontoewijzing & mobiele orderintake',
+      subtitle: 'Bezoeken plannen en bestellingen opnemen',
       icon: MapPin,
       badge: 'Buitendienst & D2D',
       color: 'from-blue-600 to-indigo-600',
       description:
-        'Volledig overzicht over buitendienstteams, rayonverdeling op postcodeniveau, snelle mobiele verkoopflows en directe orderregistratie aan de deur met digitale handtekening.',
+        'Volledig overzicht over buitendienstteams, gebiedsindeling op postcodeniveau, snelle mobiele verkoopflows en directe orderregistratie aan de deur met digitale handtekening.',
       features: [
         {
-          name: 'Rayon- & Postcodeverdeling',
+          name: 'Werkgebieden verdelen',
           desc: 'Wijs wijken en straten visueel toe aan vertegenwoordigers en voorkom overlap of conflicten.',
         },
         {
@@ -67,7 +67,6 @@ export function SolutionsPage() {
         'Elk bezoek aan de deur wordt direct vastgelegd. Niet-thuis adressen stromen automatisch door naar het belteam.',
       benefits:
         'Geen administratieve rompslomp aan het eind van de dag. Je weet direct welke straten zijn bezocht en welke deals zijn getekend.',
-      searchKeywords: ['Door to door sales software', 'Field sales software', 'Deur tot deur CRM'],
     },
     {
       id: 'callcenter',
@@ -85,7 +84,7 @@ export function SolutionsPage() {
           desc: 'Importeer leads, filter op doelgroep en wijs batches automatisch toe aan beschikbare telemarketeers.',
         },
         {
-          name: 'Interactieve Belscripts (Pitch Flows)',
+          name: 'Belscripts',
           desc: 'Dynamische scripts met doorklik-scenario’s en gerichte bezwaarafhandeling tijdens het telefoongesprek.',
         },
         {
@@ -93,7 +92,7 @@ export function SolutionsPage() {
           desc: 'Eenvoudige gespreksstatussen, geplande terugbelherinneringen en directe notities bij het contactprofiel.',
         },
         {
-          name: 'Prestatie-analytics per Agent',
+          name: 'Resultaten per medewerker',
           desc: 'Volg gespreksduur, bereikratio’s, conversiepercentages en productiviteit per medewerker.',
         },
       ],
@@ -101,13 +100,12 @@ export function SolutionsPage() {
         'Telefonische acquisitie en buitendienstcommunicatie delen exact hetzelfde klant- en contactdossier.',
       benefits:
         'Telemarketeers weten exact wat er aan de deur is besproken, wat leidt tot betere gesprekken en een hogere conversie.',
-      searchKeywords: ['Callcenter software', 'Telemarketing software', 'Belscript software'],
     },
     {
       id: 'recruitment',
-      title: 'Recruitment & Talent Management',
-      shortTitle: 'Recruitment ATS',
-      subtitle: 'Werving, kandidaatpijplijnen en snelle doorstroom',
+      title: 'Werving en selectie',
+      shortTitle: 'Werving',
+      subtitle: 'Van eerste sollicitatie tot aanname',
       icon: UserCheck,
       badge: 'Werving & Selectie',
       color: 'from-purple-600 to-pink-600',
@@ -115,7 +113,7 @@ export function SolutionsPage() {
         'Kandidaatpijplijnen van eerste sollicitatie tot plaatsing, cv-beheer, vacatures en directe doorstroom naar actieve verkoopteams.',
       features: [
         {
-          name: 'Kandidaatpijplijnen & Kanban',
+          name: 'Sollicitaties volgen',
           desc: 'Verplaats kandidaten overzichtelijk door fasen: Sourcing, Screening, Gesprek, Aanbod en Aangenomen.',
         },
         {
@@ -128,19 +126,18 @@ export function SolutionsPage() {
         },
         {
           name: 'Directe Doorstroom naar Sales',
-          desc: 'Zet een aangenomen sollicitant met één klik om naar een actieve account met bel- of rayonrechten.',
+          desc: 'Geef een nieuwe collega toegang tot een belcampagne of werkgebied.',
         },
       ],
       advantages:
         'Het volledige sollicitatieproces verloopt binnen dezelfde werkomgeving als de dagelijkse salesoperatie.',
       benefits:
-        'Nieuw aangenomen vertegenwoordigers en telemarketeers kunnen binnen een uur aan de slag op hun campagne.',
-      searchKeywords: ['Recruitment CRM', 'ATS software', 'Personeelswerving CRM'],
+        'Nieuwe collega’s zien aan welke campagne ze meewerken.',
     },
     {
       id: 'revenue',
-      title: 'Recruitment to Revenue Chain',
-      shortTitle: 'Recruitment to Revenue',
+      title: 'Van sollicitatie naar eerste verkoop',
+      shortTitle: 'Nieuwe medewerkers',
       subtitle: 'Van werving tot gerealiseerde verkoopmarge',
       icon: TrendingUp,
       badge: 'Unieke Formule',
@@ -150,7 +147,7 @@ export function SolutionsPage() {
       features: [
         {
           name: 'Kandidaat Activeren als Agent',
-          desc: 'Zodra iemand is aangenomen, worden inlogrechten, belprofiel en rayon direct geactiveerd.',
+          desc: 'Zodra iemand is aangenomen, worden inlogrechten, belprofiel en werkgebied direct geactiveerd.',
         },
         {
           name: 'Campagnetoewijzing & Targets',
@@ -169,7 +166,6 @@ export function SolutionsPage() {
         'Werving en commerciële uitvoering zijn direct met elkaar verbonden in plaats van twee gescheiden werelden.',
       benefits:
         'Inzicht in welke recruiters of wervingskanalen de meest productieve en winstgevende verkopers aanleveren.',
-      searchKeywords: ['Recruitment en sales combineren', 'From People to Performance', 'Commerciële keten software'],
     },
     {
       id: 'automation',
@@ -203,7 +199,6 @@ export function SolutionsPage() {
         'Terugkerende administratieve handelingen worden automatisch uitgevoerd op de achtergrond.',
       benefits:
         'Geen vertraging tussen buitendienst en binnendienst, minder menselijke fouten en meer tijd voor verkopen.',
-      searchKeywords: ['Sales automation', 'Lead management software', 'Workflow automation CRM'],
     },
   ];
 
@@ -368,7 +363,7 @@ export function SolutionsPage() {
                     <div className="space-y-4">
                       <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
                         <div className="flex justify-between text-xs text-neutral-300">
-                          <span className="font-semibold">Rayon: Amsterdam Centrum (1012)</span>
+                          <span className="font-semibold">Werkgebied: Amsterdam Centrum (1012)</span>
                           <span className="text-emerald-400">92% gedekt</span>
                         </div>
                         <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
@@ -455,7 +450,7 @@ export function SolutionsPage() {
                     <div className="space-y-4">
                       <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
                         <div className="flex justify-between text-xs font-semibold text-white">
-                          <span>Recruitment to Revenue Funnel</span>
+                          <span>Nieuwe medewerkers Funnel</span>
                           <span className="text-amber-400">ROI 4.8x</span>
                         </div>
                         <p className="text-xs text-neutral-300">
@@ -497,7 +492,7 @@ export function SolutionsPage() {
                         </div>
                         <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2">
                           <span className="h-2 w-2 rounded-full bg-blue-400" />
-                          <span className="text-neutral-300">Actie 1: Synchroniseer met Cloud Firestore</span>
+                          <span className="text-neutral-300">Stap 1: Sla de afspraak op</span>
                         </div>
                         <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2">
                           <span className="h-2 w-2 rounded-full bg-purple-400" />
@@ -507,22 +502,6 @@ export function SolutionsPage() {
                     </div>
                   )}
 
-                  {/* SEO Keyword Badges */}
-                  <div className="mt-6 pt-4 border-t border-white/10">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-neutral-400 block mb-2">
-                      Relevante zoekopdrachten
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {currentDiscipline.searchKeywords.map((kw, i) => (
-                        <span
-                          key={i}
-                          className="rounded-full bg-white/10 text-neutral-300 text-[10px] px-2.5 py-1"
-                        >
-                          {kw}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -569,7 +548,7 @@ export function SolutionsPage() {
                   verbonden zijn. Van kandidaat tot omzet.
                 </p>
                 <div className="pt-2 text-xs font-semibold text-primary">
-                  100% realtime synchronisatie met Google Cloud Firestore
+                  Je team ziet dezelfde afspraken
                 </div>
               </div>
 
@@ -603,7 +582,7 @@ export function SolutionsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {[
-              { title: 'Deur-tot-deur organisaties', desc: 'Directe verkoopteams met rayonverdeling' },
+              { title: 'Deur-tot-deur organisaties', desc: 'Directe verkoopteams met gebiedsindeling' },
               { title: 'Callcenters & Telemarketing', desc: 'Binnendienst met intensieve belcampagnes' },
               { title: 'Recruitmentbureaus', desc: 'Personeelsbemiddelaars en uitzendorganisaties' },
               { title: 'Commerciële dienstverleners', desc: 'B2B advies, consultancy en mediaverkoop' },

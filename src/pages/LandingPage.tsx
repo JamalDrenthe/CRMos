@@ -28,17 +28,17 @@ export function LandingPage() {
     {
       question: 'Wat maakt CRMos anders dan een standaard CRM?',
       answer:
-        'Standaard CRM-systemen zijn gebouwd voor e-mail en kantoorsales. CRMos is specifiek ingericht voor commerciële organisaties met een actieve buitendienst (deur-tot-deur rayonbeheer en tabletverkoop), een telefonische binnendienst (callcenter met dynamische belscripts) en doorlopende werving (ingebouwd ATS). Alles werkt samen vanuit één centrale database.',
+        'Je buitendienst, belteam en recruiters werken in hetzelfde overzicht. Collega’s zien wie al contact heeft gehad en welke afspraak er ligt.',
     },
     {
-      question: 'Hoe snel kan ons salesteam live zijn?',
+      question: 'Hoe start mijn team?',
       answer:
-        'Binnen enkele minuten. Maak een proefaccount aan, nodig je teamleden uit of importeer direct een postcodegebied met zakelijke panden via de ingebouwde Kadaster BAG-verrijking. Je kunt meteen aan de slag.',
+        'Vraag toegang aan met je zakelijke e-mailadres. Na goedkeuring kun je je account activeren.',
     },
     {
-      question: 'Wat houdt de "Recruitment to Revenue" keten in?',
+      question: 'Hoe gaat een nieuwe collega aan de slag?',
       answer:
-        'Dit is de directe koppeling tussen werving en omzet: je werft een verkoopmedewerker in de ATS-module, zet deze met één druk op de knop om naar een actieve agent, kent een looprayon of belcampagne toe en ziet in het dashboard exact welke omzet deze persoon realiseert.',
+        'Als je iemand aanneemt, kun je die collega een werkgebied of belcampagne toewijzen.',
     },
     {
       question: 'Kan CRMos Salesdock, LeadDesk en recruitmenttools vervangen?',
@@ -64,7 +64,7 @@ export function LandingPage() {
     {
       number: '02',
       title: 'Field Sales & Deur-tot-Deur',
-      subtitle: 'Rayonkaarten & mobiele orderintake',
+      subtitle: 'Gebiedskaarten & mobiele orderintake',
       desc: 'Wijs postcodes toe aan vertegenwoordigers, navigeer op de loopkaart en leg getekende orders met SEPA vast.',
       advantage: 'Volledige buitendienstregistratie met GPS-validatie en digitale handtekening op tablet of mobiel.',
       benefit: 'Geen papierwerk meer: orders zijn direct gevalideerd en klaar voor facturatie of oplevering.',
@@ -166,7 +166,7 @@ export function LandingPage() {
                 </div>
                 <h4 className="font-bold text-base text-foreground">Field Sales &amp; D2D</h4>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Leadverdeling, postcode rayonkaarten, buitendienstregistratie en verkoopflows aan de deur.
+                  Verdeel adressen over je team en noteer hoe elk bezoek ging.
                 </p>
               </div>
 
@@ -215,12 +215,12 @@ export function LandingPage() {
                     <Database className="h-4 w-4" />
                   </div>
                   <span className="text-[11px] font-semibold text-primary transition-colors flex items-center gap-0.5">
-                    Data Intelligence <ChevronRight className="h-3 w-3" />
+                    Werkgebieden <ChevronRight className="h-3 w-3" />
                   </span>
                 </div>
-                <h4 className="font-bold text-base text-foreground">2.5M+ Panden &amp; Geodata</h4>
+                <h4 className="font-bold text-base text-foreground">Adressen op de kaart</h4>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Kadaster BAG data, 0% woonhuizen en slimme OSRM looproutes. Volledig inbegrepen.
+                  Bekijk welke adressen bij je gebied horen en plan je volgende bezoek.
                 </p>
               </div>
             </div>
@@ -239,12 +239,9 @@ export function LandingPage() {
                   </div>
                   <div className="flex items-center gap-2 rounded-full bg-white/5 border border-white/10 px-4 py-1 text-[11px] font-mono text-neutral-300">
                     <CRMosLogo size="xs" showText={false} />
-                    <span>CRMos v2.4 • Operating System for Growth</span>
+                    <span>Voorbeeld van CRMos</span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="hidden sm:inline">Firestore Connected</span>
-                  </div>
+
                 </div>
 
                 {/* Showcase Tab Selector */}
@@ -295,7 +292,7 @@ export function LandingPage() {
                     }`}
                   >
                     <Trophy className="h-3.5 w-3.5" />
-                    <span>Game &amp; Rayons</span>
+                    <span>Teamresultaten</span>
                   </button>
                 </div>
 
@@ -318,7 +315,7 @@ export function LandingPage() {
                         <div className="rounded-lg border border-white/10 bg-neutral-900 p-3 shadow-sm">
                           <p className="text-sm font-medium text-white">StartupXYZ - Pilot</p>
                           <p className="text-xs text-neutral-400 mt-0.5">€12.000</p>
-                          <div className="mt-2 text-[10px] text-neutral-500">Rayon: Amsterdam Oost</div>
+                          <div className="mt-2 text-[10px] text-neutral-500">Werkgebied: Amsterdam Oost</div>
                         </div>
                       </div>
 
@@ -407,7 +404,7 @@ export function LandingPage() {
                           <span className="text-[10px] text-emerald-400">Direct Actief</span>
                         </div>
                         <p className="font-medium text-sm text-white">Jennifer Lee</p>
-                        <p className="text-xs text-neutral-300">Toegekend aan Rayon: Rotterdam</p>
+                        <p className="text-xs text-neutral-300">Werkgebied Rotterdam</p>
                         <p className="text-[11px] text-neutral-400 pt-1">
                           → Klaar om leads aan de deur op te volgen
                         </p>
@@ -475,12 +472,12 @@ export function LandingPage() {
                   </div>
                 )}
 
-                {/* Tab 4: Game & Rayons */}
+                {/* Tab 4: Game & Werkgebieden */}
                 {activeTab === 'gamification' && (
                   <div className="rounded-2xl bg-neutral-950 border border-white/10 p-5 sm:p-7 text-left text-white animate-in fade-in duration-300">
                     <div className="flex flex-wrap items-center justify-between border-b border-white/10 pb-4 mb-5 gap-2">
                       <div>
-                        <h4 className="font-semibold text-lg text-white">Team Leaderboard &amp; Rayon Prestaties</h4>
+                        <h4 className="font-semibold text-lg text-white">Resultaten per werkgebied</h4>
                         <p className="text-xs text-neutral-400">Maandelijkse Sales Competitie • Streaks, Commissies &amp; XP</p>
                       </div>
                       <span className="rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs px-3 py-1 font-medium">
@@ -496,7 +493,7 @@ export function LandingPage() {
                           </span>
                           <div>
                             <p className="font-semibold text-sm text-white">Maria Garcia</p>
-                            <p className="text-xs text-neutral-400">24 Deals Gesloten • D2D Rayon Utrecht</p>
+                            <p className="text-xs text-neutral-400">24 verkopen in Utrecht</p>
                           </div>
                         </div>
                         <span className="font-bold text-sm text-amber-400">15.800 Pts • €3.450 Commissie</span>
@@ -585,7 +582,7 @@ export function LandingPage() {
               {[
                 { step: 1, label: '1. Kandidaat Werven' },
                 { step: 2, label: '2. Onboarding als Agent' },
-                { step: 3, label: '3. Campagne & Rayon' },
+                { step: 3, label: '3. Campagne & Werkgebied' },
                 { step: 4, label: '4. Buitendienst & Bellen' },
                 { step: 5, label: '5. Deal & Omzet' },
               ].map((item) => (
@@ -643,10 +640,10 @@ export function LandingPage() {
               {activeChainStep === 3 && (
                 <div className="space-y-4 animate-in fade-in duration-200">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400">
-                    Stap 3 • Campagne- &amp; Rayontoewijzing
+                    Stap 3 • Campagne- &amp; Gebiedsindeling
                   </div>
                   <h3 className="text-2xl sm:text-3xl font-bold text-foreground">
-                    Toewijzing aan Belcampagne of Buitendienst Rayon
+                    Kies een belcampagne of werkgebied
                   </h3>
                   <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
                     De agent krijgt direct toegang tot zijn aangewezen postcodes voor deur-tot-deur verkoop of wordt gekoppeld aan de outbound callcentercampagne met het bijbehorende interactieve belscript (Pitch Flow).
@@ -749,30 +746,7 @@ export function LandingPage() {
         </section>
 
         {/* ===================================================================== */}
-        {/* APPLE METRICS BAR */}
-        {/* ===================================================================== */}
-        <section className="border-y border-border/40 bg-muted/20 py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
-              <div>
-                <p className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground">2.5M+</p>
-                <p className="mt-2 text-xs sm:text-sm text-muted-foreground">Zakelijke panden in Nederland</p>
-              </div>
-              <div>
-                <p className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground">0%</p>
-                <p className="mt-2 text-xs sm:text-sm text-muted-foreground">Woonhuizen (Kadaster BAG filter)</p>
-              </div>
-              <div>
-                <p className="text-4xl sm:text-5xl font-bold tracking-tight text-emerald-500">100%</p>
-                <p className="mt-2 text-xs sm:text-sm text-muted-foreground">Digitaal getekend aan de deur</p>
-              </div>
-              <div>
-                <p className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground">3-in-1</p>
-                <p className="mt-2 text-xs sm:text-sm text-muted-foreground">Field, Callcenter &amp; ATS verenigd</p>
-              </div>
-            </div>
-          </div>
-        </section>
+
 
         {/* ===================================================================== */}
         {/* PRICING PREVIEW BANNER */}

@@ -34,7 +34,7 @@ export function PricingPage() {
         t('Recruitment (ATS) Module'),
         t('Contact Center Workspace & Pitch Flows'),
         t('Game & Commissions'),
-        t('Territory & Rayon Management'),
+        t('Territory management'),
         t('Custom Workflows & Automations'),
       ],
       cta: t('Request access'),
@@ -56,13 +56,12 @@ export function PricingPage() {
         t('Interactive Pitch Flows (Calling scripts)'),
         t('Sales Quotes & Product Catalog'),
         t('No-Code Workflow Automations'),
-        t('Realtime Cloud Firestore Synchronisation'),
         t('360° Contact Profile & Scoring'),
         t('Priority Email & Chat Support'),
       ],
       notIncluded: [
         t('Game & Streak System'),
-        t('Territory & Rayon GeoJSON Maps'),
+        t('Maps by postcode'),
         t('Dedicated Cloud Infrastructure'),
       ],
       cta: t('Request access'),
@@ -84,7 +83,6 @@ export function PricingPage() {
         t('Custom Dashboard Builder with KPI widgets'),
         t('Audit Logs & Compliance Tracking'),
         t('Custom Webhooks & REST API Access'),
-        t('Dedicated Firestore Cloud Configuration'),
         t('99.9% SLA & Dedicated Account Manager'),
         t('Personal Onboarding & Migration Assistance'),
       ],
@@ -144,10 +142,6 @@ export function PricingPage() {
     {
       q: t('How does the 14-day free trial work?'),
       a: 'Vraag het gewenste pakket aan met je zakelijke e-mailadres. CRMos beoordeelt de aanvraag. Na goedkeuring activeer je je account.',
-    },
-    {
-      q: t('Can I integrate with my existing Firebase project?'),
-      a: 'Zeker. In alle plannen kun je CRMos verbinden met je eigen Firebase project ID voor realtime Firestore dataopslag.',
     },
   ];
 

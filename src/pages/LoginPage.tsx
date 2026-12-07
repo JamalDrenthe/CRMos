@@ -44,10 +44,8 @@ export function LoginPage() {
       console.error('Google Sign-In error:', err);
       if (err.code === 'auth/popup-closed-by-user') {
         setError('Het inlogvenster van Google is gesloten voordat het inloggen kon worden voltooid.');
-      } else if (err.code === 'auth/unauthorized-domain') {
-        setError('Dit domein is nog niet geautoriseerd in de Firebase Console (Authentication > Settings > Authorized domains).');
-      } else if (err.code === 'auth/operation-not-allowed' || err.code === 'auth/configuration-not-found') {
-        setError('Google Inloggen is nog niet ingeschakeld in de Firebase Console voor project crmosone-dev. Ga naar Build > Authentication > Sign-in method en activeer Google.');
+      } else if (err.code === 'auth/unauthorized-domain' || err.code === 'auth/operation-not-allowed' || err.code === 'auth/configuration-not-found') {
+        setError('Inloggen met Google is hier niet beschikbaar. Neem contact op met je beheerder.');
       } else {
         setError(err.message || 'Inloggen met Google is mislukt. Probeer het opnieuw.');
       }
@@ -154,18 +152,12 @@ export function LoginPage() {
                     />
                   </svg>
                 )}
-                <span>{isGoogleLoading ? t('Connecting with Google...') : 'Google Sign-In (Alleen Beheerder)'}</span>
+                <span>{isGoogleLoading ? t('Connecting with Google...') : 'Inloggen als beheerder met Google'}</span>
               </Button>
               <p className="text-[10px] text-center text-muted-foreground">
-                Gmail-integratie is exclusief voor Jamal. Overige gebruikers loggen in met e-mail &amp; wachtwoord.
+                Log als medewerker in met je e-mailadres en wachtwoord.
               </p>
             </div>
-
-            {!hasFirebase && (
-              <p className="text-[11px] text-center text-muted-foreground bg-muted/40 p-2 rounded-xl border border-muted">
-                {t('Tip: Add Firebase credentials in .env')}
-              </p>
-            )}
 
             {/* Apple Divider */}
             <div className="relative my-1">

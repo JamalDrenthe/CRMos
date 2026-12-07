@@ -263,11 +263,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           if (!isFirebaseConfigured()) {
             return (
               <div 
-                title="Lokale demomodus actief (Geen Firebase credentials)"
+                title="Je gebruikt de demo op dit apparaat."
                 className="hidden md:flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-xs font-medium text-amber-600 dark:text-amber-400 backdrop-blur-md shadow-xs"
               >
                 <CloudOff className="h-3 w-3" />
-                <span className="text-[11px] font-medium">Demo Opslag</span>
+                <span className="text-[11px] font-medium">Demo</span>
               </div>
             );
           }
@@ -275,11 +275,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           if (!online) {
             return (
               <div 
-                title="Geen internetverbinding. Multi-tab IndexedDB cache actief. Wijzigingen worden offline bewaard en gesynchroniseerd zodra de verbinding herstelt."
+                title="Je bent offline. Wijzigingen worden bijgewerkt zodra je weer verbinding hebt."
                 className="hidden sm:flex items-center gap-1.5 rounded-full bg-zinc-500/15 border border-zinc-500/30 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 backdrop-blur-md shadow-xs"
               >
                 <WifiOff className="h-3 w-3 text-zinc-400" />
-                <span className="text-[11px] font-medium">Offline (Cache)</span>
+                <span className="text-[11px] font-medium">Offline</span>
               </div>
             );
           }
@@ -297,7 +297,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
                 className="hidden sm:flex items-center gap-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 px-2.5 py-1 text-xs font-medium text-sky-600 dark:text-sky-400 backdrop-blur-md shadow-xs"
               >
                 <RefreshCw className="h-3 w-3 animate-spin text-sky-500" />
-                <span className="text-[11px] font-medium">Syncing...</span>
+                <span className="text-[11px] font-medium">Bijwerken…</span>
               </div>
             );
           }

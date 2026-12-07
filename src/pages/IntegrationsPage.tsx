@@ -35,10 +35,7 @@ import {
   Database,
   DownloadCloud,
   Trash2,
-  Terminal,
   Copy,
-  ChevronDown,
-  ChevronUp,
   MapPin,
   Map,
   Layers,
@@ -91,18 +88,18 @@ export interface Integration {
 export const INITIAL_INTEGRATIONS: Integration[] = [
   {
     id: 'open-geo',
-    name: 'Open-Source Kaarten & Geodata Hub',
-    tagline: 'MapLibre GL, OpenFreeMap Vector Tiles & Kadaster PDOK',
+    name: 'Kaarten',
+    tagline: 'Adressen en routes',
     category: 'Logistiek & Expansie',
     description:
-      '100% open-source en keyless geodata-architectuur voor veldvertegenwoordigers en rayon managers. MapLibre GL JS vector kaarten, Kadaster PDOK adres-resolutie, OSRM looproutes en Overpass POI analyse. Géén commerciële API-keys vereist.',
+      'Zoek adressen en plan bezoeken op de kaart.',
     icon: MapPin,
     gradient: 'from-sky-500 to-indigo-600',
     badgeColor: 'bg-sky-500/10 text-sky-600 border-sky-500/20',
     website: 'https://openfreemap.org/',
     status: 'connected',
-    features: ['MapLibre GL JS Vector Engine', 'OpenFreeMap Liberty / Positron / Bright', 'Kadaster PDOK & Photon Geocoding', 'OSRM Routeplanner & Overpass POIs'],
-    apiKeyPlaceholder: 'Geen API-key nodig (100% Keyless)',
+    features: ['Kaartweergave', 'Adressen zoeken', 'Routes plannen'],
+    apiKeyPlaceholder: 'Geen sleutel nodig',
   },
   {
     id: 'quantum-initium',
@@ -215,13 +212,13 @@ export const INITIAL_INTEGRATIONS: Integration[] = [
     tagline: 'Internationale Expansie & Cross-Border Campagnes',
     category: 'Logistiek & Expansie',
     description:
-      'Schaal je verkoopcampagnes moeiteloos over landsgrenzen heen. Wereldwijde leadacquisitie, lokale telecomroutes en meertalige rayoncoördinatie.',
+      'Schaal je verkoopcampagnes moeiteloos over landsgrenzen heen. Wereldwijde leadacquisitie, lokale telecomroutes en meertalige werkgebiedcoördinatie.',
     icon: Globe2,
     gradient: 'from-sky-500 to-indigo-600',
     badgeColor: 'bg-sky-500/10 text-sky-600 border-sky-500/20',
     website: 'https://xabiworld.com',
     status: 'available',
-    features: ['Multi-currency handling', 'Cross-border routing', 'Internationaal rayonbeheer'],
+    features: ['Multi-currency handling', 'Cross-border routing', 'Internationaal gebiedsbeheer'],
     apiKeyPlaceholder: 'xabi_intl_prod_6623...',
   },
   {
@@ -236,7 +233,7 @@ export const INITIAL_INTEGRATIONS: Integration[] = [
     badgeColor: 'bg-teal-500/10 text-teal-600 border-teal-500/20',
     website: 'https://logsrent.nl',
     status: 'connected',
-    features: ['Tablet & hardware provisioning', 'Auto & kilometerregistratie', 'Kostenverdeling per rayon'],
+    features: ['Tablet & hardware provisioning', 'Auto & kilometerregistratie', 'Kostenverdeling per werkgebied'],
     apiKeyPlaceholder: 'lr_fleet_api_3389...',
   },
 ];
@@ -307,7 +304,6 @@ export function IntegrationsPage() {
   // Open-Source Geodata & Kaarten State (MapLibre & OpenFreeMap)
   const [openMapConfig, setOpenMapConfig] = useState<OpenMapConfig>(DEFAULT_OPEN_MAP_CONFIG);
   const [isOpenMapSaving, setIsOpenMapSaving] = useState(false);
-  const [showOpenMapMcpGuide, setShowOpenMapMcpGuide] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -449,17 +445,11 @@ export function IntegrationsPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg sm:text-xl font-bold text-foreground">
-                    Open-Source Kaarten &amp; Geodata Hub
+                    Kaartinstellingen
                   </h2>
-                  <Badge className="text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
-                    100% Keyless &amp; Operationeel ✓
-                  </Badge>
-                  <Badge variant="outline" className="text-[10px] bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20 gap-1">
-                    <span>MapLibre GL + OpenFreeMap</span>
-                  </Badge>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  100% open-source vector kaarten, Kadaster PDOK adres-resolutie, OSRM looproutes en Overpass POI analyse. Géén Google Maps / Mapbox API-keys of billing accounts nodig.
+                  Kies hoe je de kaart en je routes wilt bekijken.
                 </p>
               </div>
             </div>
@@ -472,20 +462,10 @@ export function IntegrationsPage() {
                 className="rounded-full text-xs gap-1.5 border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10"
               >
                 <Map className="h-3.5 w-3.5" />
-                <span>Open Rayon Kaart</span>
+                <span>Open kaart</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowOpenMapMcpGuide(!showOpenMapMcpGuide)}
-                className="rounded-full text-xs gap-1.5 border-border/80 text-foreground hover:bg-muted"
-              >
-                <Terminal className="h-3.5 w-3.5 text-primary" />
-                <span>{showOpenMapMcpGuide ? 'Verberg MCP Guide' : 'Open-Geo MCP Setup'}</span>
-                {showOpenMapMcpGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              </Button>
             </div>
           </div>
 
@@ -495,16 +475,19 @@ export function IntegrationsPage() {
               <Label className="text-xs font-semibold flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-sky-500" />
-                  <span>Standaard Vector Stijl (OpenFreeMap)</span>
+                  <span>Kaartstijl</span>
                 </span>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Geen API-key vereist</span>
               </Label>
-              <Input
+              <details>
+                <summary className="cursor-pointer text-xs text-muted-foreground">Eigen kaartstijl gebruiken</summary>
+                <Input
+                  aria-label="Adres van je kaartstijl"
                 value={openMapConfig.styleUrl}
                 onChange={(e) => setOpenMapConfig({ ...openMapConfig, styleUrl: e.target.value.trim() })}
                 placeholder="https://tiles.openfreemap.org/styles/liberty"
                 className="font-mono text-xs h-10 bg-background/80"
               />
+              </details>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                 {OPEN_FREE_MAP_STYLES.map((st) => (
                   <button
@@ -528,7 +511,7 @@ export function IntegrationsPage() {
               <div className="space-y-1">
                 <Label className="text-xs font-semibold flex items-center gap-1.5">
                   <Navigation className="h-3.5 w-3.5 text-indigo-500" />
-                  <span>OSRM Routeprofiel</span>
+                  <span>Hoe reis je?</span>
                 </Label>
                 <div className="flex gap-1.5 pt-1">
                   {(['foot', 'cycling', 'driving'] as const).map((prof) => (
@@ -542,30 +525,17 @@ export function IntegrationsPage() {
                           : 'bg-background hover:bg-muted border-border/60 text-muted-foreground'
                       }`}
                     >
-                      {prof === 'foot' ? '🏃 Te Voet' : prof === 'cycling' ? '🚲 Fiets' : '🚗 Auto'}
+                      {prof === 'foot' ? 'Te voet' : prof === 'cycling' ? 'Fiets' : 'Auto'}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-1 pt-1">
-                <span className="font-semibold text-foreground text-[11px]">Geodata Bronnen Overzicht:</span>
-                <ul className="space-y-1 text-[10px] text-muted-foreground list-disc pl-4">
-                  <li><strong>Kadaster PDOK:</strong> Officiële BAG-adressen &amp; postcodes van Nederland.</li>
-                  <li><strong>Photon &amp; Nominatim:</strong> Wereldwijde forward &amp; reverse geocoding.</li>
-                  <li><strong>OSRM:</strong> Realtime looproutes en afstandsberekening.</li>
-                  <li><strong>Overpass API:</strong> POI voorzieningen scan (straal in meters).</li>
-                </ul>
-              </div>
             </div>
           </div>
 
           {/* Save Settings */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border/50">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" />
-              <span>Alle geodata-diensten draaien keyless en sturen automatisch de verplichte User-Agent header mee.</span>
-            </div>
 
             <Button
               onClick={handleSaveOpenMapConfig}
@@ -580,85 +550,19 @@ export function IntegrationsPage() {
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>Kaartinstellingen Opslaan</span>
+                  <span>Instellingen opslaan</span>
                 </>
               )}
             </Button>
           </div>
-
-          {/* Collapsible Open-Source Geo MCP Server Setup */}
-          {showOpenMapMcpGuide && (
-            <div className="mt-4 rounded-2xl bg-muted/30 border border-sky-500/30 p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Terminal className="h-5 w-5 text-sky-500" />
-                  <h3 className="text-sm font-bold text-foreground">
-                    Open-Source Geo Model Context Protocol (MCP) Setup
-                  </h3>
-                </div>
-                <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-600 border-emerald-500/30">
-                  100% Gratis &bull; Geen Token
-                </Badge>
-              </div>
-
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                De Open-Source Geo MCP server stelt AI coding agents (Claude Code CLI, Cursor en OpenCode) in staat om zelfstandig <strong>Nederlandse Kadaster adressen op te zoeken, looproutes via OSRM te berekenen en voorzieningen te scannen via Overpass QL</strong>, volledig zonder API-tokens of verbruikskosten.
-              </p>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span>Claude Desktop / Claude Code Config (<code>claude_desktop_config.json</code>)</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleCopyText(`{\n  "mcpServers": {\n    "open-geo": {\n      "command": "python3",\n      "args": ["${navigator.userAgent.includes('Mac') ? '~' : '/home/jsdrenthe'}/.gemini/config/scripts/open_geo_mcp.py"]\n    }\n  }\n}`, 'Open-Geo MCP configuratie')}
-                    className="h-7 text-xs gap-1 text-primary"
-                  >
-                    <Copy className="h-3 w-3" />
-                    <span>Kopieer JSON Config</span>
-                  </Button>
-                </div>
-                <pre className="rounded-xl bg-background/90 p-3 text-[11px] font-mono text-foreground border overflow-x-auto">
-{`{
-  "mcpServers": {
-    "open-geo": {
-      "command": "python3",
-      "args": ["~/.gemini/config/scripts/open_geo_mcp.py"]
-    }
-  }
-}`}
-                </pre>
-              </div>
-
-              <div className="space-y-1.5 pt-1 text-xs">
-                <p className="font-semibold text-foreground">Beschikbare Open-Source Geo MCP Kaarttools:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/40 space-y-1">
-                    <span className="font-mono font-bold text-sky-600 dark:text-sky-400">geo_geocode</span>
-                    <p className="text-muted-foreground text-[10px]">Zoekt adressen en postcodes via Kadaster PDOK &amp; Photon (OSM).</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/40 space-y-1">
-                    <span className="font-mono font-bold text-sky-600 dark:text-sky-400">geo_reverse_geocode</span>
-                    <p className="text-muted-foreground text-[10px]">Zet GPS-coördinaten om in straatnaam, huisnummer en woonplaats.</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/40 space-y-1">
-                    <span className="font-mono font-bold text-sky-600 dark:text-sky-400">geo_directions</span>
-                    <p className="text-muted-foreground text-[10px]">Berekent de meest efficiënte looproute van deur tot deur via OSRM.</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/40 space-y-1">
-                    <span className="font-mono font-bold text-sky-600 dark:text-sky-400">geo_poi_search</span>
-                    <p className="text-muted-foreground text-[10px]">Vraagt voorzieningen en panden in de buurt op via Overpass QL.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </Card>
 
       {/* ===================================================================== */}
       {/* 3. HUBSPOT LIVE CRM MIGRATION & SYNC BANNER                           */}
       {/* ===================================================================== */}
+      <details className="rounded-2xl border p-4">
+        <summary className="cursor-pointer font-semibold">Importeren uit HubSpot</summary>
       <Card className="relative overflow-hidden rounded-3xl border-2 border-orange-500/30 bg-gradient-to-br from-orange-500/10 via-card/90 to-card p-5 sm:p-7 shadow-md">
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -669,14 +573,14 @@ export function IntegrationsPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg sm:text-xl font-bold text-foreground">
-                    HubSpot CRM Live Data Migratie &amp; Synchronisatie
+                    HubSpot koppelen
                   </h2>
                   <Badge className="bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30 text-[10px]">
                     {hubspotConfig?.lastSyncAt ? 'HubSpot Verbonden' : 'Klaar voor koppeling'}
                   </Badge>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Importeer direct al je echte <strong>Contacten, Bedrijven, Deals, Gesprekken, Taken, Notities en Producten</strong> vanuit HubSpot naar CRMos &amp; Google Cloud Firestore.
+                  Neem je contacten, bedrijven en activiteiten over uit HubSpot.
                 </p>
               </div>
             </div>
@@ -688,7 +592,7 @@ export function IntegrationsPage() {
               className="rounded-full text-xs gap-1.5 border-red-500/30 text-red-500 hover:bg-red-500/10 shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Wis Alle Mock Data</span>
+              <span>Voorbeeldgegevens verwijderen</span>
             </Button>
           </div>
 
@@ -696,7 +600,7 @@ export function IntegrationsPage() {
             <div className="md:col-span-2 space-y-1.5">
               <Label className="text-xs font-semibold flex items-center gap-1.5">
                 <KeyRound className="h-3.5 w-3.5 text-orange-500" />
-                <span>HubSpot Private App Access Token (pat-eu1-... of pat-na1-...)</span>
+                <span>Toegangssleutel van HubSpot</span>
               </Label>
               <Input
                 type="password"
@@ -774,22 +678,17 @@ export function IntegrationsPage() {
           )}
         </div>
       </Card>
+      </details>
 
       {/* Apple-style Header Banner */}
       <div className="relative overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-r from-card/80 via-card/50 to-muted/20 p-5 sm:p-7 backdrop-blur-xl shadow-xs">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <Badge variant="outline" className="text-[11px] font-semibold tracking-wide uppercase px-2.5 py-0.5">
-                Ecosysteem Koppelingen
-              </Badge>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Integraties &amp; Netwerk Partners
+              Koppelingen
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-              Verbind CRMos met je favoriete platforms, netwerken en telecom providers. Van lead scoring en affiliate tracking tot logistiek.
+              Kies een dienst om te koppelen.
             </p>
           </div>
 

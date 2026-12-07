@@ -133,7 +133,7 @@ export const ECOSYSTEM_COMPANIES: EcosystemCompanyData[] = [
     domain: 'crmos.one',
     website: 'https://crmos.one',
     industry: 'SaaS CRM, Field Sales & Recruitment',
-    description: 'Het centrale besturingssysteem voor Field Sales, Telemarketing en Recruitment met realtime Firestore data.',
+    description: 'Het centrale besturingssysteem voor Field Sales, Telemarketing en Recruitment voor je team.',
     gradient: 'from-blue-600 via-indigo-600 to-purple-600',
     textColor: 'text-blue-400',
     borderColor: 'border-blue-500/30',

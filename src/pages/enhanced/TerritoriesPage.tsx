@@ -378,13 +378,11 @@ export function TerritoriesPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-3xl font-bold tracking-tight">Field & D2D Kaarten</h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs px-2.5 py-0.5">
-              Rayonbeheer & Geo-Locaties
-            </Badge>
+            <h1 className="text-3xl font-bold tracking-tight">Werkgebieden</h1>
+
           </div>
           <p className="text-muted-foreground mt-1">
-            Geavanceerd rayonbeheer, vector polygonen en Field Sales Door-to-Door adresregistratie
+            Verdeel de adressen over je team en houd bij waar iedereen is geweest.
           </p>
         </div>
 
@@ -414,7 +412,7 @@ export function TerritoriesPage() {
           {/* Adresdata Default Status Badge */}
           <div
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/25 text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer shadow-sm hover:bg-blue-500/15 transition-all"
-            title="Pand- en adresgegevens worden automatisch gesynchroniseerd voor elk rayon"
+            title="Pand- en adresgegevens worden automatisch gesynchroniseerd voor elk werkgebied"
             onClick={() => {
               setAutoKadasterSync((prev) => {
                 toast.info(!prev ? 'Automatische adresdata synchronisatie ingeschakeld' : 'Adresdata synchronisatie gepauzeerd');
@@ -545,7 +543,7 @@ export function TerritoriesPage() {
 
       {viewMode === 'map' ? (
         <div className="space-y-4">
-          {/* Rayon selection pills & D2D quick metrics */}
+          {/* Werkgebied selection pills & D2D quick metrics */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 bg-muted/20 border rounded-2xl">
             {/* Territory Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
@@ -597,7 +595,7 @@ export function TerritoriesPage() {
             </div>
           </div>
 
-          {/* Main Rayon Map */}
+          {/* Main Werkgebied Map */}
           <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
             <RayonMap
               territory={
@@ -705,7 +703,7 @@ export function TerritoriesPage() {
             <div className="space-y-4 pt-2">
               <p className="text-sm text-muted-foreground">{selectedTerritoryForMap.description}</p>
 
-              {/* Interactive Vector Rayon Map */}
+              {/* Interactive Vector Werkgebied Map */}
               <div className="rounded-2xl border overflow-hidden shadow-inner">
                 <RayonMap territory={selectedTerritoryForMap} className="h-72 w-full" />
               </div>

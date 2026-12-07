@@ -555,7 +555,7 @@ function FieldSalesStats() {
         <StatCard
           title="Totaal Panden (BAG)"
           value={totalPins}
-          description="In beheer in rayons"
+          description="In beheer in werkgebieden"
           icon={MapPin}
           iconColor="text-blue-500"
         />
@@ -589,7 +589,7 @@ function FieldSalesStats() {
               <CardDescription>Laatste deur-tot-deur updates door buitendienst verkopers</CardDescription>
             </div>
             <Button variant="outline" size="sm" asChild className="rounded-full text-xs">
-              <a href="/enhanced/territories">Open Rayonkaarten &rarr;</a>
+              <a href="/enhanced/territories">Open Gebiedskaarten &rarr;</a>
             </Button>
           </div>
         </CardHeader>

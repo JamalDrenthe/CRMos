@@ -65,7 +65,7 @@ export function Navbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
-              Data Intelligence
+              Werkgebieden
             </Link>
             <Link
               to="/compare"
