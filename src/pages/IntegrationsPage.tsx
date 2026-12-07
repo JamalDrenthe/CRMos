@@ -35,14 +35,10 @@ import {
   Database,
   DownloadCloud,
   Trash2,
-  PhoneCall,
-  Phone,
   Terminal,
   Copy,
   ChevronDown,
   ChevronUp,
-  Eye,
-  EyeOff,
   MapPin,
   Map,
   Layers,
@@ -64,15 +60,6 @@ import {
   type HubSpotSyncProgress,
   type HubSpotConfig,
 } from '@/services/hubspotService';
-import {
-  loadTwilioConfigFromFirestore,
-  saveTwilioConfigToFirestore,
-  DEFAULT_TWILIO_CONFIG,
-  TWILIO_MCP_INFO,
-  type TwilioConfig,
-  makeCall,
-  verifyTwilioAccount,
-} from '@/services/twilioService';
 import {
   loadOpenMapConfigFromFirestore,
   saveOpenMapConfigToFirestore,
@@ -102,21 +89,6 @@ export interface Integration {
 }
 
 export const INITIAL_INTEGRATIONS: Integration[] = [
-  {
-    id: 'twilio-voice',
-    name: 'Twilio Voice & AI MCP',
-    tagline: 'Cloud Telefonie, Web Dialer & Model Context Protocol',
-    category: 'AI & FinTech',
-    description:
-      'Echt bellen direct vanuit CRMos. Koppel Twilio Programmable Voice voor in-browser outbound en inbound bellen, opnames, en verbind AI coding agents met de Twilio MCP server (mcp.twilio.com/docs).',
-    icon: PhoneCall,
-    gradient: 'from-red-600 to-rose-600',
-    badgeColor: 'bg-red-500/10 text-red-600 border-red-500/20',
-    website: 'https://www.twilio.com/docs/ai/mcp',
-    status: 'connected',
-    features: ['In-browser Web Dialer', 'Twilio AI MCP Server (1.800+ APIs)', 'Gespreksopnames & Tijdlijn Sync', 'Direct bellen via GSM (`tel:`)'],
-    apiKeyPlaceholder: 'ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
-  },
   {
     id: 'open-geo',
     name: 'Open-Source Kaarten & Geodata Hub',
@@ -332,21 +304,6 @@ export function IntegrationsPage() {
   const [isHubspotSyncing, setIsHubspotSyncing] = useState(false);
   const [hubspotProgress, setHubspotProgress] = useState<HubSpotSyncProgress | null>(null);
 
-  // Twilio Telephony & AI MCP State
-  const [twilioConfig, setTwilioConfig] = useState<TwilioConfig>(DEFAULT_TWILIO_CONFIG);
-  const [isTwilioSaving, setIsTwilioSaving] = useState(false);
-  const [showAuthToken, setShowAuthToken] = useState(false);
-  const [showMcpGuide, setShowMcpGuide] = useState(false);
-  const [testPhoneNumber, setTestPhoneNumber] = useState('');
-  const [isTestingTwilioCall, setIsTestingTwilioCall] = useState(false);
-  const [isVerifyingTwilio, setIsVerifyingTwilio] = useState(false);
-  const [twilioAccountInfo, setTwilioAccountInfo] = useState<{
-    friendlyName?: string;
-    type?: string;
-    status?: string;
-    phoneNumbers?: Array<{ phoneNumber: string; friendlyName: string }>;
-  } | null>(null);
-
   // Open-Source Geodata & Kaarten State (MapLibre & OpenFreeMap)
   const [openMapConfig, setOpenMapConfig] = useState<OpenMapConfig>(DEFAULT_OPEN_MAP_CONFIG);
   const [isOpenMapSaving, setIsOpenMapSaving] = useState(false);
@@ -355,19 +312,12 @@ export function IntegrationsPage() {
   useEffect(() => {
     let current = true;
     setHubspotToken('');
-    setTwilioConfig({ ...DEFAULT_TWILIO_CONFIG });
     loadHubSpotConfigFromFirestore(orgId).then((cfg) => {
       if (current && cfg) {
         setHubspotConfig(cfg);
         setHubspotToken(cfg.accessToken || '');
       }
     });
-
-    loadTwilioConfigFromFirestore(orgId).then((twCfg) => {
-      if (current && twCfg) {
-        setTwilioConfig(twCfg);
-      }
-    }).catch(() => { /* settings are restricted to administrators */ });
 
     loadOpenMapConfigFromFirestore(orgId).then((omCfg) => {
       if (omCfg) {
@@ -428,92 +378,6 @@ export function IntegrationsPage() {
     toast.success(`Alle mock & demo data is gewist (${deleted} records uit Cloud verwijderd).`);
   };
 
-  const handleSaveTwilioConfig = async () => {
-    setIsTwilioSaving(true);
-    try {
-      await saveTwilioConfigToFirestore(twilioConfig, orgId);
-      setTwilioConfig(await loadTwilioConfigFromFirestore(orgId));
-      toast.success('Twilio telefonie instellingen succesvol opgeslagen & gesynchroniseerd!');
-    } catch (err) {
-      console.error(err);
-      toast.error('Fout bij opslaan van Twilio configuratie.');
-    } finally {
-      setIsTwilioSaving(false);
-    }
-  };
-
-  const handleVerifyTwilio = async () => {
-    if (!twilioConfig.accountSid.trim() || (!twilioConfig.hasToken && !twilioConfig.authToken.trim())) {
-      toast.error('Vul eerst je Twilio Account SID en Auth Token in.');
-      return;
-    }
-
-    setIsVerifyingTwilio(true);
-    try {
-      const res = await verifyTwilioAccount({
-        orgId,
-        accountSid: twilioConfig.accountSid.trim(),
-        authToken: twilioConfig.authToken.trim(),
-      });
-
-      if (res.valid) {
-        setTwilioAccountInfo(res);
-        const autoNumber = res.phoneNumbers?.[0]?.phoneNumber;
-        setTwilioConfig((prev) => ({
-          ...prev,
-          enabled: true,
-          phoneNumber: prev.phoneNumber || autoNumber || '',
-        }));
-        toast.success(res.message);
-      } else {
-        toast.error(res.message);
-      }
-    } catch (err: unknown) {
-      toast.error((err as Error)?.message || 'Twilio verificatie mislukt.');
-    } finally {
-      setIsVerifyingTwilio(false);
-    }
-  };
-
-  const handleTestTwilioOutbound = async () => {
-    if (!testPhoneNumber.trim()) {
-      toast.error('Vul een test telefoonnummer in (bijv. +31612345678)');
-      return;
-    }
-    if (!twilioConfig.accountSid.trim() || (!twilioConfig.hasToken && !twilioConfig.authToken.trim())) {
-      toast.error('Vul eerst je Twilio Account SID en Auth Token in.');
-      return;
-    }
-    if (!twilioConfig.phoneNumber.trim()) {
-      toast.error('Vul eerst een Twilio telefoonnummer in (Caller ID) of verifieer je account.');
-      return;
-    }
-
-    setIsTestingTwilioCall(true);
-    try {
-      const res = await makeCall({
-        to: testPhoneNumber.trim(),
-        from: twilioConfig.phoneNumber.trim(),
-        contactName: 'Test Oproep Bestemming',
-        agentName: user?.name || 'CRMos Beheerder',
-        orgId,
-        companyName: user?.company_name || organization?.name || 'CRMos',
-        notes: 'Testoproep uitgevoerd vanuit Integraties Pagina',
-      }, twilioConfig);
-
-      if (res.success) {
-        toast.success(res.message);
-      } else {
-        toast.error(res.message);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Fout bij starten testoproep';
-      toast.error(msg);
-    } finally {
-      setIsTestingTwilioCall(false);
-    }
-  };
-
   const handleCopyText = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
     toast.success(`${label} gekopieerd naar klembord!`);
@@ -572,311 +436,6 @@ export function IntegrationsPage() {
 
   return (
     <div className="space-y-6">
-      {/* ===================================================================== */}
-      {/* 1. TWILIO TELEPHONY & AI MCP HUB                                      */}
-      {/* ===================================================================== */}
-      <Card className="relative overflow-hidden rounded-3xl border-2 border-red-500/30 bg-gradient-to-br from-red-500/10 via-card/90 to-card p-5 sm:p-7 shadow-md">
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5">
-              <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-white shadow-md shrink-0">
-                <PhoneCall className="h-6 w-6" />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg sm:text-xl font-bold text-foreground">
-                    Twilio Voice Telephony &amp; Twilio AI MCP Server
-                  </h2>
-                  <Badge className={`text-[10px] ${
-                    twilioConfig.enabled
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                      : 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30'
-                  }`}>
-                    {twilioConfig.enabled ? 'Twilio Voice Actief' : 'Klaar voor Inrichting'}
-                  </Badge>
-                  <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20 gap-1">
-                    <span>MCP 1.800+ Endpoints</span>
-                  </Badge>
-                </div>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Activeer echt in-app bellen en koppel coding agents direct aan Twilio&apos;s Model Context Protocol server (<code>https://mcp.twilio.com/docs</code>).
-                </p>
-              </div>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowMcpGuide(!showMcpGuide)}
-              className="rounded-full text-xs gap-1.5 border-border/80 text-foreground hover:bg-muted shrink-0"
-            >
-              <Terminal className="h-3.5 w-3.5 text-primary" />
-              <span>{showMcpGuide ? 'Verberg MCP Guide' : 'Twilio MCP Setup Guide'}</span>
-              {showMcpGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            </Button>
-          </div>
-
-          {/* Twilio Credentials Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold flex items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5 text-red-500" />
-                <span>Twilio Account SID</span>
-              </Label>
-              <Input
-                value={twilioConfig.accountSid}
-                onChange={(e) => setTwilioConfig({ ...twilioConfig, accountSid: e.target.value.trim() })}
-                placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                className="font-mono text-xs h-10 bg-background/80"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <KeyRound className="h-3.5 w-3.5 text-red-500" />
-                  <span>Twilio Auth Token / API Secret</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAuthToken(!showAuthToken)}
-                  className="text-[10px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
-                >
-                  {showAuthToken ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  <span>{showAuthToken ? 'Verberg' : 'Toon'}</span>
-                </button>
-              </Label>
-              <Input
-                type={showAuthToken ? 'text' : 'password'}
-                value={twilioConfig.authToken}
-                onChange={(e) => setTwilioConfig({ ...twilioConfig, authToken: e.target.value.trim() })}
-                placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                className="font-mono text-xs h-10 bg-background/80"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-emerald-500" />
-                <span>Twilio Caller ID Telefoonnummer</span>
-              </Label>
-              <Input
-                value={twilioConfig.phoneNumber}
-                onChange={(e) => setTwilioConfig({ ...twilioConfig, phoneNumber: e.target.value.trim() })}
-                placeholder="+31850000000 of +15550001111"
-                className="font-mono text-xs h-10 bg-background/80"
-              />
-            </div>
-          </div>
-
-          {/* Quick Actions & Twilio Account Status */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-muted/30 border border-border/50 text-xs">
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleVerifyTwilio}
-                disabled={isVerifyingTwilio}
-                className="h-8 rounded-xl text-xs gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
-              >
-                {isVerifyingTwilio ? (
-                  <>
-                    <RefreshCw className="h-3 w-3 animate-spin" />
-                    <span>Verifiëren...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                    <span>Verifieer Account &amp; Haal Nummers Op</span>
-                  </>
-                )}
-              </Button>
-
-              {twilioAccountInfo && (
-                <div className="flex items-center gap-1.5 text-muted-foreground">
-                  <span className="font-semibold text-foreground">{twilioAccountInfo.friendlyName}</span>
-                  <Badge variant="outline" className="text-[10px] uppercase">
-                    {twilioAccountInfo.type || 'Account'}
-                  </Badge>
-                </div>
-              )}
-            </div>
-
-            {twilioAccountInfo?.phoneNumbers && twilioAccountInfo.phoneNumbers.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-muted-foreground text-[11px]">Gevonden Twilio nummers:</span>
-                {twilioAccountInfo.phoneNumbers.map((num) => (
-                  <Badge
-                    key={num.phoneNumber}
-                    onClick={() => {
-                      setTwilioConfig((prev) => ({ ...prev, phoneNumber: num.phoneNumber }));
-                      toast.success(`Afzendernummer ingesteld op ${num.phoneNumber}`);
-                    }}
-                    className={`cursor-pointer transition-all text-[11px] font-mono ${
-                      twilioConfig.phoneNumber === num.phoneNumber
-                        ? 'bg-primary text-primary-foreground font-bold'
-                        : 'bg-background hover:bg-muted text-foreground border'
-                    }`}
-                  >
-                    {num.phoneNumber}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Additional Settings & Toggles */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-background/70 border border-border/60">
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl">
-              <div>
-                <p className="text-xs font-semibold">Twilio Voice Bellen</p>
-                <p className="text-[10px] text-muted-foreground">In-browser web dialer activeren</p>
-              </div>
-              <Switch
-                checked={twilioConfig.enabled}
-                onCheckedChange={(checked) => setTwilioConfig({ ...twilioConfig, enabled: checked })}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl">
-              <div>
-                <p className="text-xs font-semibold">Gespreksopnames</p>
-                <p className="text-[10px] text-muted-foreground">Oproepen automatisch opnemen</p>
-              </div>
-              <Switch
-                checked={twilioConfig.recordingEnabled}
-                onCheckedChange={(checked) => setTwilioConfig({ ...twilioConfig, recordingEnabled: checked })}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl">
-              <div>
-                <p className="text-xs font-semibold">Twilio AI MCP Ready</p>
-                <p className="text-[10px] text-muted-foreground">Agents toegang geven tot MCP docs</p>
-              </div>
-              <Switch
-                checked={true}
-                disabled
-              />
-            </div>
-          </div>
-
-          {/* Test Calling Tool & Save */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-2 flex-1 max-w-md">
-              <Input
-                placeholder="Testnummer (bijv. +31612345678)"
-                value={testPhoneNumber}
-                onChange={(e) => setTestPhoneNumber(e.target.value)}
-                className="text-xs h-9"
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleTestTwilioOutbound}
-                disabled={isTestingTwilioCall}
-                className="h-9 rounded-xl text-xs gap-1.5 shrink-0 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10"
-              >
-                <PhoneCall className="h-3.5 w-3.5" />
-                <span>{isTestingTwilioCall ? 'Bezig...' : 'Test Oproep'}</span>
-              </Button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={handleSaveTwilioConfig}
-                disabled={isTwilioSaving}
-                className="h-9 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-semibold text-xs gap-1.5 shadow-sm"
-              >
-                {isTwilioSaving ? (
-                  <>
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                    <span>Opslaan...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Twilio Configuratie Opslaan</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          {/* Collapsible Twilio AI MCP Server Documentation & Setup */}
-          {showMcpGuide && (
-            <div className="rounded-2xl bg-background/90 border border-primary/20 p-4 space-y-3 text-xs mt-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Terminal className="h-4 w-4 text-primary" />
-                  <span className="font-bold text-sm text-foreground">
-                    Twilio Model Context Protocol (MCP) Server Setup
-                  </span>
-                </div>
-                <a
-                  href="https://www.twilio.com/docs/ai/mcp"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline inline-flex items-center gap-1 text-[11px]"
-                >
-                  <span>Officiële Twilio Docs</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-
-              <p className="text-muted-foreground leading-relaxed text-[11px]">
-                De Twilio MCP server (<code>https://mcp.twilio.com/docs</code>) geeft AI coding agents direct toegang tot alle Twilio API documentatie en schema&apos;s voor <strong>Voice, Conversations, Studio, TaskRouter, Flex en Agent Connect</strong>.
-              </p>
-
-              <div className="space-y-2">
-                <p className="font-semibold text-foreground text-[11px]">1. Claude Code CLI Toevoegen:</p>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-muted/60 font-mono text-[11px] border border-border/40">
-                  <span className="truncate">{TWILIO_MCP_INFO.claudeCliCommand}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleCopyText(TWILIO_MCP_INFO.claudeCliCommand, 'Claude Code CLI')}
-                    className="h-6 px-2 text-[10px] gap-1 shrink-0 ml-2"
-                  >
-                    <Copy className="h-3 w-3" /> Kopieer
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="font-semibold text-foreground text-[11px]">2. Cursor Marketplace Command:</p>
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-muted/60 font-mono text-[11px] border border-border/40">
-                  <span>{TWILIO_MCP_INFO.cursorCommand}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => handleCopyText(TWILIO_MCP_INFO.cursorCommand, 'Cursor Command')}
-                    className="h-6 px-2 text-[10px] gap-1 shrink-0 ml-2"
-                  >
-                    <Copy className="h-3 w-3" /> Kopieer
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 pt-1">
-                <p className="font-semibold text-foreground text-[11px]">3. Beschikbare MCP Tools:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/40 space-y-1">
-                    <span className="font-mono font-bold text-primary">twilio__search</span>
-                    <p className="text-muted-foreground text-[10px]">Zoekt met natuurlijke taal door meer dan 1.800 Twilio endpoints en handleidingen.</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-muted/40 border border-border/40 space-y-1">
-                    <span className="font-mono font-bold text-primary">twilio__retrieve</span>
-                    <p className="text-muted-foreground text-[10px]">Haalt de exacte parameters, data types en response schema&apos;s op van geselecteerde API IDs.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {/* ===================================================================== */}
       {/* ===================================================================== */}
       {/* 2. OPEN-SOURCE GEODATA HUB (MAPLIBRE, OPENFREEMAP, PDOK & OSRM)       */}
       {/* ===================================================================== */}
@@ -1230,7 +789,7 @@ export function IntegrationsPage() {
               Integraties &amp; Netwerk Partners
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
-              Verbind CRMos met je favoriete platforms, netwerken en telecom providers. Van AI lead scoring en affiliate tracking tot Twilio telefonie en logistiek.
+              Verbind CRMos met je favoriete platforms, netwerken en telecom providers. Van lead scoring en affiliate tracking tot logistiek.
             </p>
           </div>
 

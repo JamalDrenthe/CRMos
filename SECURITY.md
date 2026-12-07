@@ -25,11 +25,11 @@ De volgende onderdelen vallen onder dit beleid:
 - De webapplicatie (`src/`) en de Cloudflare Pages Functions API (`functions/`, `src/server/`)
 - Firestore Security Rules (`firestore.rules`) en de multi-tenant isolatie
 - De CRMos REST API (`/api/v1/*`) en de API-key-authenticatie
-- Outbound webhooks en integraties (bijvoorbeeld Twilio, VVC-koppelingen)
+- Outbound webhooks en integraties (bijvoorbeeld VVC-koppelingen)
 
 ## Buiten scope
 
-- Kwetsbaarheden in diensten van derden (Firebase, Cloudflare, Twilio); meld deze
+- Kwetsbaarheden in diensten van derden (Firebase, Cloudflare); meld deze
   rechtstreeks bij de betreffende leverancier.
 - Voorbehouden configuratie van gebruikers (bijvoorbeeld een te ruime Firebase
   API-key zonder referrer-restricties valt onder platformconfiguratie, niet onder

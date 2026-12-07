@@ -1,4 +1,3 @@
-import { handleTwilio } from './twilioApi';
 /**
  * CRMos Universal API Core Engine (v2.2.0)
  *
@@ -723,10 +722,6 @@ export async function handleCrmosApiRequest(req: ApiCoreRequest): Promise<ApiCor
       if (v !== undefined) normHeaders[k.toLowerCase()] = v;
     }
 
-    if (pathname.startsWith('/api/twilio/')) {
-      const token = /^Bearer (.+)$/i.exec(normHeaders.authorization || '')?.[1] || '';
-      return await handleTwilio(pathname.slice('/api/twilio/'.length), method, token, req.bodyText || '', projectId, runtimeEnv);
-    }
 
     const rawKeyHeader =
       normHeaders['x-crmos-api-key'] ||

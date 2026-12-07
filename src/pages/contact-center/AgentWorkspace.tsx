@@ -10,7 +10,7 @@ import { useCRMStore } from '@/stores/crmStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useAuthStore } from '@/stores/authStore';
 import { Contact360View } from '@/components/360-view/Contact360View';
-import { cleanPhoneNumber } from '@/services/twilioService';
+import { cleanPhoneNumber } from '@/lib/phoneNumber';
 import { smartSearchContacts } from '@/services/crmSearchEngine';
 import { toast } from 'sonner';
 import {

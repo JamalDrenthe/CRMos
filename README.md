@@ -7,7 +7,7 @@
 [![Cloudflare Pages Functions](https://img.shields.io/badge/Cloudflare-Edge_API_v1-F38020?logo=cloudflare&logoColor=white)](https://pages.cloudflare.com/)
 [![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-Geospatial_D2D-396CB2?logo=maplibre&logoColor=white)](https://maplibre.org/)
 
-**CRMos** (`crmos.one`) is een multi-tenant Enterprise Operating System dat relatiebeheer (CRM), recruitment (ATS), omnichannel contactcenter-operaties (Twilio & AI Voice MCP), veldsales (Door-to-Door geospatial mapping met PDOK/BAG & OpenStreetMap) en een serverloze REST API v1 verenigt in één platform. Het systeem vormt de centrale data- en integratiehub voor de ondernemingen binnen het **Quantum Initium** netwerk.
+**CRMos** (`crmos.one`) is een multi-tenant Enterprise Operating System dat relatiebeheer (CRM), recruitment (ATS), omnichannel contactcenter-operaties, veldsales (Door-to-Door geospatial mapping met PDOK/BAG & OpenStreetMap) en een serverloze REST API v1 verenigt in één platform. Het systeem vormt de centrale data- en integratiehub voor de ondernemingen binnen het **Quantum Initium** netwerk.
 
 ---
 
@@ -20,9 +20,8 @@
 2. **Drietraps Geospatial B2B Enrichment Pipeline (`b2bEnrichmentPipeline.ts`)**:
    - Combineert live overheidsdata uit **PDOK / Kadaster BAG (Basisregistratie Adressen en Gebouwen)** met **OpenStreetMap Overpass API** (via Haversine-afstandsmatching binnen 45 meter) en **KVK-handelsregistermutaties**.
    - Classificeert zakelijke panden (`winkelfunctie`, `kantoorfunctie`, `industriefunctie`, `bijeenkomstfunctie`, `logiesfunctie`, `gezondheidszorgfunctie`) en visualiseert deze realtime op een interactieve **MapLibre GL** vector-kaart voor Door-to-Door (D2D) en B2B-acquisitieteams.
-3. **Node-Based Pitch Flow Engine & Twilio Telefonie (`@xyflow/react`)**:
+3. **Node-Based Pitch Flow Engine (`@xyflow/react`)**:
    - Visuele beslisboom-editor voor callcenter-scripts, bezwaarafhandeling (*objection handling*) en dynamische pitch-flows.
-   - Geïntegreerde **Twilio Voice & AI MCP** service met automatische Nederlandse E.164-nummernormalisatie (`06` / `020` → `+31`), gespreksopnames en realtime call-logging in Firestore.
 4. **Multi-Tenant Ecosysteem-Architectuur**:
    - Fungeert als centrale hub voor **Djobba Works** (recruitment & vacaturesynchronisatie), **Xabi World** (fintech & onboarding), **Quantum Initium Network Mail** (automatische inkomende e-mailcategorisatie met `mail.quantuminitium`-tagging) en **HubSpot CRM** migratie/sync.
 
@@ -55,7 +54,6 @@ flowchart TB
     subgraph ExternalAPIs["Externe Data & Telefonie"]
         BAG["PDOK / Kadaster BAG WFS"]
         OSM["OpenStreetMap Overpass & Nominatim"]
-        Twilio["Twilio Voice API & AI MCP Server"]
     end
 
     subgraph Backend["Google Cloud / Firebase"]
@@ -69,7 +67,6 @@ flowchart TB
     Stores <-->|Realtime Listeners| Firestore
     UI --> FBAuth
     Geo -->|Spatial Query + Haversine 45m| BAG & OSM
-    Pitch --> Twilio
 ```
 
 ---
@@ -154,7 +151,7 @@ curl -X POST https://crmos.one/api/v1/contacts/upsert \
 | **Geospatial & Visualisatie** | MapLibre GL 6.14, PDOK BAG WFS, OpenStreetMap Overpass API, Recharts, `@xyflow/react` v12, `@dnd-kit` |
 | **Backend & Edge API** | Cloudflare Pages Functions (Edge TypeScript runtime), Web Crypto API (SHA-256) |
 | **Database & Auth** | Google Cloud Firestore (multi-tenant security rules & composite indexes), Firebase Authentication (Google OAuth) |
-| **Integraties** | Twilio Voice & AI MCP, HubSpot CRM Sync (`scripts/sync-hubspot.mjs`), Quantum Initium Ecosystem API |
+| **Integraties** | HubSpot CRM Sync (`scripts/sync-hubspot.mjs`), Quantum Initium Ecosystem API |
 
 ---
 
@@ -172,7 +169,7 @@ CRMos/
 │   │   ├── layout/                # Responsive Sidebar, Header & Apple-style mobiele navigatie
 │   │   ├── maps/                  # MapLibre GL kaarten, clusters en B2B pins
 │   │   ├── search/                # Cmd+K Global Spotlight Search (cmdk)
-│   │   ├── telephony/             # Twilio WebRTC dialer & call-controls
+│   │   ├── telephony/             # Telefonie dialer & call-controls
 │   │   └── ui/                    # 40+ herbruikbare Radix/shadcn UI-primitieven
 │   ├── pages/
 │   │   ├── crm/                   # ContactsPage, CompaniesPage, DealsPage, ActivitiesPage
@@ -188,7 +185,6 @@ CRMos/
 │   │   ├── firestoreService.ts    # Realtime Firestore synchronisatie & multi-tenant queries
 │   │   ├── hubspotService.ts      # Bidirectionele HubSpot CRM synchronisatie
 │   │   ├── openMapService.ts      # Nominatim & geospatiale hulpfuncties
-│   │   ├── twilioService.ts       # Twilio telefonie, E.164 formatting & AI MCP integratie
 │   │   └── vvcTagService.ts       # Holding-brede VVC & ecosysteem tag-provisioning
 │   ├── stores/                    # Zustand stores (auth, crm, recruitment, contactCenter, d2d, quotes, enhanced)
 │   └── types/                     # Strikte TypeScript domeinmodellen

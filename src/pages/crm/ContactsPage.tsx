@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DataTable } from '@/components/common/DataTable';
 import { Contact360View } from '@/components/360-view/Contact360View';
-import { TwilioDialerModal } from '@/components/telephony/TwilioDialerModal';
+import { CallDialog } from '@/components/telephony/CallDialog';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
@@ -1277,9 +1277,9 @@ export function ContactsPage() {
         onClose={() => setSelectedContactId(null)}
       />
 
-      {/* Quick Twilio Dialer Modal from Row Phone Click */}
+      {/* Call dialog from Row Phone Click */}
       {dialerContact && (
-        <TwilioDialerModal
+        <CallDialog
           isOpen={!!dialerContact}
           onClose={() => setDialerContact(null)}
           contact={dialerContact}

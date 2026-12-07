@@ -13,6 +13,7 @@ import {
   deleteDoc,
   updateDoc,
   setDoc,
+  serverTimestamp,
 } from 'firebase/firestore';
 
 const projectId = process.env.GCLOUD_PROJECT || 'demo-crmos';
@@ -152,6 +153,23 @@ try {
   await assertFails(setDoc(doc(approvedDb, 'organizations', 'org-acme'), { name: 'Acme' }));
   await assertFails(getDoc(doc(approvedDb, 'organizations', profile.org_id, 'integrations', 'provider')));
 
+  const member = testEnv.authenticatedContext('agent-1', { email: 'member@example.test' }).firestore();
+  const addon = (db, service) => doc(db, 'account_addons', 'agent-1_' + service);
+  const request = service => ({ uid: 'agent-1', email: 'member@example.test', service, status: 'pending', updated_at: serverTimestamp() });
+  const approve = { status: 'active', updated_at: serverTimestamp() };
+  await assertFails(setDoc(addon(member, 'recording'), request('recording')));
+  await assertSucceeds(setDoc(addon(member, 'auto_call'), request('auto_call')));
+  await assertFails(updateDoc(addon(member, 'auto_call'), approve));
+  await assertFails(setDoc(addon(member, 'recording'), request('recording')));
+  await assertSucceeds(updateDoc(addon(adminDb, 'auto_call'), approve));
+  await assertSucceeds(setDoc(addon(member, 'recording'), request('recording')));
+  await assertSucceeds(updateDoc(addon(adminDb, 'recording'), approve));
+  for (const service of ['sms','video','voicemail']) {
+    await assertSucceeds(setDoc(addon(member, service), request(service)));
+    await assertFails(getDoc(addon(unverifiedDb, service)));
+    await assertSucceeds(updateDoc(addon(adminDb, service), {status:'rejected', updated_at:serverTimestamp()}));
+    await assertSucceeds(setDoc(addon(member, service), request(service)));
+  }
   console.log('Firestore rules emulator checks passed.');
 } finally {
   await testEnv.cleanup();

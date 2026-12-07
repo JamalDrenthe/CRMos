@@ -76,6 +76,30 @@ service cloud.firestore {
       return approval.status == 'approved' && approval.company_name == company && approval.email == email;
     }
 
+    match /account_addons/{id} {
+      function ownRequest() {
+        return isAuthenticated() && request.auth.uid == request.resource.data.uid &&
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          request.resource.data.email == request.auth.token.email;
+      }
+      function prerequisite() {
+        let data = request.resource.data;
+        return data['service'] != 'recording' ||
+          get(/databases/$(database)/documents/account_addons/$(data.uid + '_auto_call')).data.status == 'active';
+      }
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+      allow create: if ownRequest() && request.resource.data.keys().hasOnly(['uid','email','service','status','updated_at']) &&
+        request.resource.data['service'] in ['auto_call','recording','sms','video','voicemail'] &&
+        id == request.auth.uid + '_' + request.resource.data['service'] &&
+        request.resource.data.status == 'pending' && request.resource.data.updated_at == request.time && prerequisite();
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updated_at']) &&
+        request.resource.data.updated_at == request.time && (
+          (ownRequest() && resource.data.status == 'rejected' && request.resource.data.status == 'pending' && prerequisite()) ||
+          (isAdmin() && resource.data.status == 'pending' &&
+           (request.resource.data.status == 'rejected' || (request.resource.data.status == 'active' && prerequisite())))
+        );
+    }
+
     // Gebruikersprofielen
     match /users/{userId} {
       allow get: if isPrivileged() || (isAuthenticated() && request.auth.uid == userId);

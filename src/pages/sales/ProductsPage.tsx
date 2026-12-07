@@ -72,7 +72,7 @@ export function ProductsPage() {
       price: 120,
       currency: 'EUR',
       category: 'Telemarketing',
-      description: 'Inclusief Twilio Voice integratie, automatische disposition-logging en Pitch Flows.',
+      description: 'Inclusief Telefonie integratie, automatische disposition-logging en Pitch Flows.',
       is_active: true,
       created_at: new Date().toISOString(),
     },

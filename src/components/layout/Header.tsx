@@ -484,6 +484,9 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
                 <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
               </DropdownMenuItem>
 
+              <DropdownMenuItem onClick={() => navigate('/settings?tab=addons')} className="rounded-xl py-2 px-2.5 cursor-pointer">
+                Add-ons aanvragen
+              </DropdownMenuItem>
               {/* INTEGRATIES PILL - 9 OFFICIAL INTEGRATIONS */}
               <DropdownMenuItem
                 onClick={() => navigate('/settings?tab=integrations')}

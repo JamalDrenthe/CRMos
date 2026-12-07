@@ -13,18 +13,14 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useContactCenterStore } from '@/stores/contactCenterStore';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
-import {
-  cleanPhoneNumber,
-  makeCall,
-} from '@/services/twilioService';
+import { cleanPhoneNumber } from '@/lib/phoneNumber';
 import { toast } from 'sonner';
 import {
-  PhoneCall,
   Smartphone,
   CheckCircle2,
 } from 'lucide-react';
 
-interface TwilioDialerModalProps {
+interface CallDialogProps {
   isOpen: boolean;
   onClose: () => void;
   contact: {
@@ -38,12 +34,12 @@ interface TwilioDialerModalProps {
   };
 }
 
-export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModalProps) {
+export function CallDialog({ isOpen, onClose, contact }: CallDialogProps) {
   const { addCall } = useContactCenterStore();
   const { addActivity } = useCRMStore();
   const { user, organization } = useAuthStore();
 
-  const [callState, setCallState] = useState<'idle' | 'calling' | 'ended'>('idle');
+  const [callState, setCallState] = useState<'idle' | 'ended'>('idle');
   const [duration, setDuration] = useState(0);
   const [notes, setNotes] = useState('');
   const [disposition, setDisposition] = useState<string>('callback');
@@ -80,38 +76,6 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
     toast.success(`Telefoonkiezer geopend voor ${contact.first_name} (${formattedPhone})`);
   };
 
-  const handleStartTwilioCall = async () => {
-    if (!formattedPhone) {
-      toast.error('Dit contact heeft geen geregistreerd telefoonnummer.');
-      return;
-    }
-
-    setCallState('calling');
-    setDuration(0);
-
-    try {
-      const res = await makeCall({
-        to: formattedPhone,
-        contactId: contact.id,
-        contactName: `${contact.first_name} ${contact.last_name}`,
-        agentId: user?.id || 'user1',
-        agentName: user?.name || 'CRMos Gebruiker',
-        orgId: organization?.id || 'default_org',
-        companyName: user?.company_name || organization?.name || 'CRMos',
-      });
-
-      if (!res.success) {
-        toast.error(res.message);
-        setCallState('idle');
-        return;
-      }
-      toast.info(res.message);
-      setCallState('ended');
-    } catch {
-      toast.error('De belopdracht kon niet worden verzonden.');
-      setCallState('idle');
-    }
-  };
 
   const handleSaveAndComplete = async () => {
     const finalDuration = duration;
@@ -203,20 +167,6 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
                 <span>Open telefoonkiezer</span>
               </Button>
 
-              <details>
-                <summary className="cursor-pointer rounded-md py-2 text-sm">Bellen via Twilio (optioneel)</summary>
-                <p className="mb-2 text-xs text-muted-foreground">Voor teams met een geactiveerde Twilio-integratie.</p>
-              <Button
-                variant="outline" size="lg"
-                onClick={handleStartTwilioCall}
-                disabled={!formattedPhone}
-                className="w-full rounded-xl gap-2 font-semibold shadow-md shadow-primary/10 h-12"
-              >
-                <PhoneCall className="h-4 w-4" />
-                <span>Bellen met Twilio</span>
-              </Button>
-
-              </details>
               <Button
                 variant="ghost"
                 size="sm"
@@ -229,7 +179,6 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
           </div>
         )}
 
-        {callState === 'calling' && <p role="status">Belopdracht wordt verzonden…</p>}
 
         {/* State: ENDED - Wrap-up & Disposition */}
         {callState === 'ended' && (

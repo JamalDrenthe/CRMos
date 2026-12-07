@@ -29,7 +29,7 @@ import { useCRMStore } from '@/stores/crmStore';
 import { useContactCenterStore } from '@/stores/contactCenterStore';
 import { useAuthStore } from '@/stores/authStore';
 import { getVvcTag } from '@/services/vvcTagService';
-import { TwilioDialerModal } from '@/components/telephony/TwilioDialerModal';
+import { CallDialog } from '@/components/telephony/CallDialog';
 import { formatDistanceToNow, format } from 'date-fns';
 import { toast } from 'sonner';
 import {
@@ -1509,7 +1509,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
               <TabsContent value="calls" className="mt-0 space-y-3">
                 <div className="flex items-center justify-between pb-2 border-b border-border/40">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Telefonieregistraties &amp; Twilio Calls
+                    Gespreksregistraties
                   </span>
                   <Button
                     size="sm"
@@ -1583,8 +1583,8 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
         </SheetContent>
       </Sheet>
 
-      {/* 1. TWILIO & GSM CALL MODAL */}
-      <TwilioDialerModal
+      {/* 1. Gespreksregistratie */}
+      <CallDialog
         isOpen={isDialerOpen}
         onClose={() => setIsDialerOpen(false)}
         contact={contact}

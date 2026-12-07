@@ -307,7 +307,7 @@ export const NO_CURE_NO_PAY_JOBS: NoCureNoPayJob[] = [
       'Zelfredzaam, resultaatgericht en in staat om een eigen verkooppijplijn op te bouwen en te onderhouden.',
       'Goede beheersing van de Nederlandse en Engelse taal.',
     ],
-    toolsAndStack: ['CRMos Partner Portal', 'Twilio Cloud Telephony', 'Google Workspace', 'Contract Generator'],
+    toolsAndStack: ['CRMos Partner Portal', 'Telefonie', 'Google Workspace', 'Contract Generator'],
     successCriteria: 'Courtage wordt maandelijks voldaan over alle gefactureerde en ontvangen betalingen binnen jouw toegewezen klantenkring.',
   },
   {
@@ -339,7 +339,7 @@ export const NO_CURE_NO_PAY_JOBS: NoCureNoPayJob[] = [
       'Affiniteit met moderne AI-tools, sales automation en CRM-systemen.',
       'Discipline om dagelijks gestructureerd outreach en productdemo’s te verzorgen.',
     ],
-    toolsAndStack: ['CRMos Suite', 'Twilio Power Dialer', 'Loom', 'LinkedIn Sales Navigator', 'Slack'],
+    toolsAndStack: ['CRMos Suite', 'Telefonie', 'Loom', 'LinkedIn Sales Navigator', 'Slack'],
     successCriteria: 'Commissies worden maandelijks afgerekend over alle geactiveerde en betaalde softwareabonnementen.',
   },
   {

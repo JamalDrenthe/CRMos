@@ -1,3 +1,4 @@
+import { AccountAddons } from '@/components/common/AccountAddons';
 import { apiOrigin } from '@/lib/apiOrigin';
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -525,7 +526,7 @@ print(response.json())`;
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab && ['profile', 'integrations', 'organization', 'data', 'api', 'security', 'notifications', 'appearance'].includes(tab)) {
+    if (tab && ['profile', 'addons', 'integrations', 'organization', 'data', 'api', 'security', 'notifications', 'appearance'].includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -687,6 +688,7 @@ print(response.json())`;
               <User className="h-3.5 w-3.5" />
               <span>Profiel</span>
             </TabsTrigger>
+            <TabsTrigger value="addons" className="rounded-full px-4 py-2">Add-ons</TabsTrigger>
 
             <TabsTrigger
               value="integrations"
@@ -755,6 +757,9 @@ print(response.json())`;
         {/* ===================================================================== */}
         {/* TAB 1: PROFILE */}
         {/* ===================================================================== */}
+        <TabsContent value="addons">
+          {user && <AccountAddons key={user.id} uid={user.id} email={user.email} admin={isSuperAdmin} />}
+        </TabsContent>
         <TabsContent value="profile" className="space-y-5 animate-in fade-in duration-200">
           {/* VVC API Tag & CRM Contact Koppeling Card in Profile */}
           <Card className="rounded-3xl border-amber-500/30 bg-amber-500/[0.04] backdrop-blur-xl shadow-xs">
