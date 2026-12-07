@@ -1573,7 +1573,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                       className="rounded-full text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
                     >
                       <PhoneCall className="h-3 w-3" />
-                      <span>Direct bellen via Twilio / GSM</span>
+                      <span>Contact bellen</span>
                     </Button>
                   </div>
                 )}

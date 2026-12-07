@@ -125,7 +125,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           variant="ghost"
           size="icon"
           onClick={onToggleMobileMenu}
-          className="md:hidden h-9 w-9 rounded-full text-foreground hover:bg-muted shrink-0"
+          className="h-9 w-9 rounded-full text-foreground hover:bg-muted shrink-0"
           title="Open Menu"
         >
           <Menu className="h-5 w-5" />

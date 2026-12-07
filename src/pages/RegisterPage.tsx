@@ -1,3 +1,4 @@
+import { Navbar } from '@/components/layout/Navbar';
 import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -12,15 +13,12 @@ import {
   isFirebaseConfigured,
   submitAccessRequest,
 } from '@/lib/firebase';
-import { ThemeToggle } from '@/components/common/ThemeToggle';
-import { LanguageToggle } from '@/components/common/LanguageToggle';
 import { useTranslation } from '@/stores/languageStore';
 import {
   Eye,
   EyeOff,
   Loader2,
   AlertCircle,
-  ArrowLeft,
   Building2,
   Lock,
   CheckCircle2,
@@ -194,21 +192,7 @@ export function RegisterPage() {
     <div className="relative min-h-[100dvh] flex flex-col justify-between bg-background selection:bg-primary/20 selection:text-primary">
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] max-w-[90vw] h-[360px] bg-primary/10 dark:bg-blue-600/10 blur-[150px] rounded-full pointer-events-none -z-10" />
 
-      <header className="w-full flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-5 z-20">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-all py-1.5 px-3 rounded-full bg-background/80 dark:bg-white/5 hover:bg-muted/60 dark:hover:bg-white/10 border border-border/50 dark:border-white/10 backdrop-blur-md shadow-xs active:scale-[0.97]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{t('Back to website')}</span>
-          <span className="sm:hidden">{t('Terug')}</span>
-        </Link>
-
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <LanguageToggle />
-          <ThemeToggle />
-        </div>
-      </header>
+      <Navbar />
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-8 z-10 w-full max-w-[460px] mx-auto">
         <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center text-center">
@@ -470,9 +454,6 @@ export function RegisterPage() {
         </Card>
       </main>
 
-      <footer className="py-4 pb-6 sm:pb-8 text-center text-[11px] text-muted-foreground/75 z-10 px-4">
-        CRMos &bull; Powered by Google Cloud &amp; Firestore
-      </footer>
     </div>
   );
 }

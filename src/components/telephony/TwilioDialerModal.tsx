@@ -7,7 +7,6 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -193,40 +192,31 @@ export function TwilioDialerModal({ isOpen, onClose, contact }: TwilioDialerModa
         {/* State: IDLE - Choice Screen */}
         {callState === 'idle' && (
           <div className="space-y-4 py-2">
-            <div className="rounded-xl border border-border/60 bg-muted/30 p-3.5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground">Telephony Provider</span>
-                <Badge variant="outline" className="text-[10px] gap-1 bg-primary/5 text-primary border-primary/20">
-                  Twilio / Telefoonkiezer
-                </Badge>
-              </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Kies hoe je contact wilt opnemen met {contact.first_name}. Gesprekken en notities worden automatisch gesynchroniseerd met de CRMos tijdlijn.
-              </p>
-            </div>
-
             <div className="grid grid-cols-1 gap-2.5">
               <Button
-                size="lg"
-                onClick={handleStartTwilioCall}
-                disabled={!formattedPhone}
-                className="w-full rounded-xl gap-2 font-semibold shadow-md shadow-primary/10 h-12"
-              >
-                <PhoneCall className="h-4 w-4" />
-                <span>CRMos Twilio Web Dialer Starten</span>
-              </Button>
-
-              <Button
-                variant="outline"
                 size="lg"
                 onClick={handleStartNativeCall}
                 disabled={!formattedPhone}
                 className="w-full rounded-xl gap-2 font-medium h-12 hover:bg-muted/60"
               >
-                <Smartphone className="h-4 w-4 text-emerald-600" />
+                <Smartphone className="h-4 w-4 " />
                 <span>Open telefoonkiezer</span>
               </Button>
 
+              <details>
+                <summary className="cursor-pointer rounded-md py-2 text-sm">Bellen via Twilio (optioneel)</summary>
+                <p className="mb-2 text-xs text-muted-foreground">Voor teams met een geactiveerde Twilio-integratie.</p>
+              <Button
+                variant="outline" size="lg"
+                onClick={handleStartTwilioCall}
+                disabled={!formattedPhone}
+                className="w-full rounded-xl gap-2 font-semibold shadow-md shadow-primary/10 h-12"
+              >
+                <PhoneCall className="h-4 w-4" />
+                <span>Bellen met Twilio</span>
+              </Button>
+
+              </details>
               <Button
                 variant="ghost"
                 size="sm"

@@ -541,7 +541,7 @@ export function ContactsPage() {
                   e.stopPropagation();
                   setDialerContact(row.original);
                 }}
-                title="Direct bellen via Twilio of GSM"
+                title="Contact bellen"
                 className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-colors"
               >
                 <PhoneCall className="h-3 w-3" />
@@ -609,7 +609,7 @@ export function ContactsPage() {
               variant="ghost"
               size="icon"
               onClick={() => setDialerContact(row.original)}
-              title="Bellen via Twilio"
+              title="Contact bellen"
               className="h-8 w-8 rounded-full text-emerald-600 hover:bg-emerald-500/10"
             >
               <PhoneCall className="h-3.5 w-3.5" />

@@ -1,5 +1,5 @@
+import { Navbar } from '@/components/layout/Navbar';
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { CRMosLogo } from '@/components/common/CRMosLogo';
 import { Footer } from '@/components/layout/Footer';
 import {
   NO_CURE_NO_PAY_JOBS,
@@ -137,48 +136,7 @@ export function CareersPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary selection:text-primary-foreground">
       {/* Top Header Navbar */}
-      <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl transition-all">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
-            <CRMosLogo size="sm" showTagline={false} />
-            <span className="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-              Careers &amp; Partners
-            </span>
-          </Link>
-
-          <div className="flex items-center gap-3">
-            <Link
-              to="/solutions"
-              className="hidden md:inline-flex text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Oplossingen
-            </Link>
-            <Link
-              to="/pricing"
-              className="hidden md:inline-flex text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Prijzen
-            </Link>
-            <Link
-              to="/login"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Inloggen
-            </Link>
-            <Button
-              size="sm"
-              onClick={() => {
-                const el = document.getElementById('vacature-overzicht');
-                el?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="rounded-full h-8 px-4 text-xs font-semibold shadow-xs"
-            >
-              <span className="sm:hidden">Vacatures</span><span className="hidden sm:inline">Bekijk 13 functies</span>
-              <ArrowRight className="h-3.5 w-3.5 ml-1" />
-            </Button>
-          </div>
-        </div>
-      </header>
+      <Navbar />
 
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-12 pb-16 sm:pt-20 sm:pb-24 border-b border-border/40 bg-gradient-to-b from-primary/[0.04] via-transparent to-background">

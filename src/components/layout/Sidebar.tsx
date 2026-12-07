@@ -257,7 +257,7 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
             variant="ghost"
             size="icon"
             onClick={onCloseMobile}
-            className="md:hidden h-8 w-8 rounded-full"
+            className="h-8 w-8 rounded-full"
             title="Sluiten"
           >
             <X className="h-4 w-4" />
@@ -402,19 +402,9 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          'hidden md:flex flex-col border-r bg-card transition-all duration-300 z-30 shrink-0',
-          isCollapsed ? 'w-16' : 'w-64'
-        )}
-      >
-        {sidebarContent}
-      </aside>
-
       {/* Mobile Drawer Backdrop & Sliding Panel */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-50">
           {/* Dark Frosted Backdrop */}
           <div
             className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
