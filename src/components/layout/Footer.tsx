@@ -61,7 +61,7 @@ export function Footer() {
                 <Link to="/solutions?tab=callcenter" className="hover:text-foreground transition-colors">Callcenter Software</Link>
               </li>
               <li>
-                <Link to="/solutions?tab=recruitment" className="hover:text-foreground transition-colors">Recruitment CRM (ATS)</Link>
+                <Link to="/solutions?tab=recruitment" className="hover:text-foreground transition-colors">Recruitment CRM</Link>
               </li>
               <li>
                 <Link to="/solutions?tab=revenue" className="hover:text-foreground transition-colors">Recruitment to Revenue</Link>
@@ -92,7 +92,7 @@ export function Footer() {
                 <Link to="/compare?competitor=recruit-crm" className="hover:text-foreground transition-colors">CRMos vs Recruit CRM</Link>
               </li>
               <li>
-                <Link to="/compare" className="hover:text-foreground transition-colors">Alles-in-één Matrix</Link>
+                <Link to="/compare" className="hover:text-foreground transition-colors">Alles-in-1</Link>
               </li>
               <li>
                 <Link to="/pricing" className="hover:text-foreground transition-colors">Kostenvergelijking</Link>
@@ -102,22 +102,13 @@ export function Footer() {
 
           {/* Pricing & Account */}
           <div>
-            <h4 className="font-semibold tracking-wider text-foreground uppercase text-[11px]">Prijzen &amp; Carrière</h4>
+            <h4 className="font-semibold tracking-wider text-foreground uppercase text-[11px]">Account &amp; carrière</h4>
             <ul className="mt-3.5 space-y-2 text-muted-foreground">
               <li>
                 <Link to="/careers" className="hover:text-foreground transition-colors font-medium text-primary flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Vacatures (13 No Cure No Pay)</span>
+                  <span>Vacatures</span>
                 </Link>
-              </li>
-              <li>
-                <Link to="/pricing" className="hover:text-foreground transition-colors">Starter (vanaf €39/mnd)</Link>
-              </li>
-              <li>
-                <Link to="/pricing" className="hover:text-foreground transition-colors">Professional (vanaf €95/mnd)</Link>
-              </li>
-              <li>
-                <Link to="/pricing" className="hover:text-foreground transition-colors">Enterprise (vanaf €199/mnd)</Link>
               </li>
               <li>
                 <Link to="/login" className="hover:text-foreground transition-colors">{t('Log in')}</Link>
@@ -126,7 +117,7 @@ export function Footer() {
                 <Link to="/register" className="hover:text-foreground transition-colors">Toegang aanvragen</Link>
               </li>
               <li>
-                <a href="mailto:info@jamaldrenthe.com" className="hover:text-foreground transition-colors">info@jamaldrenthe.com</a>
+                <a href="mailto:info@crmos.one" className="hover:text-foreground transition-colors">info@crmos.one</a>
               </li>
             </ul>
           </div>

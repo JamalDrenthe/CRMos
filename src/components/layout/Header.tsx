@@ -427,7 +427,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
                       {user?.role || 'admin'}
                     </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground truncate">{user?.email || 'info@jamaldrenthe.com'}</p>
+                  <p className="text-xs text-muted-foreground truncate">{user?.email || 'info@crmos.one'}</p>
                   <div className="flex items-center gap-1 mt-1">
                     <Building2 className="h-3 w-3 text-muted-foreground shrink-0" />
                     <span className="text-[11px] font-medium text-foreground truncate">

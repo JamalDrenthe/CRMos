@@ -338,7 +338,7 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
                   </Badge>
                 </div>
                 <p className="text-[11px] text-muted-foreground truncate">
-                  {user?.email || 'info@jamaldrenthe.com'}
+                  {user?.email || 'info@crmos.one'}
                 </p>
               </div>
             </div>

@@ -86,7 +86,7 @@ export function Navbar() {
               onClick={() => setMobileMenuOpen(false)}
               className="py-1 text-primary font-medium hover:text-primary transition-colors flex items-center justify-between"
             >
-              <span>Vacatures (13 No Cure No Pay)</span>
+              <span>Vacatures</span>
               <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500 border border-emerald-500/20">
                 100% Remote
               </span>

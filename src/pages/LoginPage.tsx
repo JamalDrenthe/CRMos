@@ -359,9 +359,9 @@ export function LoginPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => handleApplyDemo('info@jamaldrenthe.com')}
+                    onClick={() => handleApplyDemo('info@crmos.one')}
                     className={`group relative rounded-xl border p-2.5 text-left transition-all hover:scale-[1.01] active:scale-[0.98] ${
-                      email === 'info@jamaldrenthe.com'
+                      email === 'info@crmos.one'
                         ? 'border-primary/50 bg-primary/10 text-foreground'
                         : 'border-border/60 dark:border-white/10 bg-background/50 dark:bg-white/5 hover:bg-muted/60 dark:hover:bg-white/10 text-muted-foreground hover:text-foreground'
                     }`}
