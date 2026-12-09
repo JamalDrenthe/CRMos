@@ -1,0 +1,48 @@
+name: Deploy Firestore
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - firestore.rules
+      - firestore.indexes.json
+      - scripts/test-firestore-rules.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-dev
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run test:firestore-rules
+      - name: Deploy rules and indexes to crmosone-dev
+        env:
+          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CRMOSONE_DEV }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${FIREBASE_CREDENTIALS:?Set FIREBASE_SERVICE_ACCOUNT_CRMOSONE_DEV in repository secrets}"
+          umask 077
+          GOOGLE_APPLICATION_CREDENTIALS=$(mktemp /dev/shm/firebase-XXXXXX)
+          export GOOGLE_APPLICATION_CREDENTIALS
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          printf '%s' "$FIREBASE_CREDENTIALS" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          unset FIREBASE_CREDENTIALS
+          npx --yes firebase-tools@13.35.1 deploy --only firestore:rules,firestore:indexes --project crmosone-dev --non-interactive
