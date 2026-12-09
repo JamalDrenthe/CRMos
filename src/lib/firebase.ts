@@ -330,10 +330,6 @@ export async function syncFirebaseUserWithFirestore(
   const tokenResult = await fbUser.getIdTokenResult();
   const trustedClaims = tokenResult.claims;
 
-  const userSnap = await getDocFromServer(userRef);
-  const userDocExists = userSnap.exists();
-  const existingUserData: Record<string, unknown> = userSnap.data() || {};
-
   // Profile fields are client-readable, not an authority. Elevated access comes
   // only from Firebase custom claims or the explicitly trusted owner accounts.
   const emailLower = fbUser.email?.trim().toLowerCase() || '';
@@ -341,6 +337,14 @@ export async function syncFirebaseUserWithFirestore(
     (fbUser.emailVerified && SUPER_ADMIN_EMAILS.has(emailLower)) ||
     trustedClaims.is_super_admin === true ||
     trustedClaims.admin === true;
+
+  if (SUPER_ADMIN_EMAILS.has(emailLower) && !isSuperAdmin) {
+    throw new VerificationRequired('Bevestig je e-mailadres via de verificatiemail en log opnieuw in.');
+  }
+
+  const userSnap = await getDocFromServer(userRef);
+  const userDocExists = userSnap.exists();
+  const existingUserData: Record<string, unknown> = userSnap.data() || {};
 
   let approval: AccessRequest | null = null;
   if (!userDocExists && !isSuperAdmin) {
