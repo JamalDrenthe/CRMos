@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { HeaderQuickDial } from '@/components/telephony/HeaderQuickDial';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -29,6 +30,7 @@ import {
   LogOut,
   User,
   Phone,
+  Plus,
   CheckCircle2,
   Command,
   Cloud,
@@ -119,7 +121,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
   return (
     <header className="flex h-14 sm:h-16 shrink-0 min-w-0 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 transition-all">
       {/* Left side - Mobile Hamburger + Search */}
-      <div className="flex flex-1 items-center gap-2 sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
         {/* Mobile Sidebar Hamburger Toggle */}
         <Button
           variant="ghost"
@@ -221,10 +223,10 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
       </div>
 
       {/* Right side - Actions & Account Centrum */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-2.5">
         {/* Company Switcher for Admin OR Company Badge for Users */}
         {isSuperAdmin ? (
-          <div className="hidden sm:flex items-center gap-1.5">
+          <div className="hidden lg:flex items-center gap-1.5">
             <div className="flex items-center gap-1.5 bg-muted/60 border border-border/80 rounded-full px-2.5 py-1 text-xs">
               <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
               <select
@@ -247,7 +249,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
             </div>
           </div>
         ) : (
-          <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-medium text-primary">
+          <div className="hidden lg:flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-medium text-primary">
             <Building2 className="h-3.5 w-3.5" />
             <span className="font-semibold text-[11px] max-w-[120px] truncate">{userCompanyName}</span>
             {isCorePartner && (
@@ -276,7 +278,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
             return (
               <div 
                 title="Je bent offline. Wijzigingen worden bijgewerkt zodra je weer verbinding hebt."
-                className="hidden sm:flex items-center gap-1.5 rounded-full bg-zinc-500/15 border border-zinc-500/30 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 backdrop-blur-md shadow-xs"
+                className="hidden xl:flex items-center gap-1.5 rounded-full bg-zinc-500/15 border border-zinc-500/30 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 backdrop-blur-md shadow-xs"
               >
                 <WifiOff className="h-3 w-3 text-zinc-400" />
                 <span className="text-[11px] font-medium">Offline</span>
@@ -285,8 +287,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           }
 
           if (syncStatus === 'denied' || syncStatus === 'failed') {
-            return <button role="status" onClick={() => window.location.reload()} className="text-xs underline">
-              {syncStatus === 'denied' ? 'Geen toegang tot CRM-gegevens' : 'Gegevens laden mislukt'} · Opnieuw proberen
+            const statusMessage = syncStatus === 'denied' ? 'Geen toegang tot CRM-gegevens' : 'Gegevens laden mislukt';
+            return <button type="button" aria-label={`${statusMessage}. Opnieuw proberen`} title={statusMessage} onClick={() => window.location.reload()}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted sm:w-auto sm:px-2">
+              <RefreshCw aria-hidden="true" className="h-4 w-4 sm:hidden" />
+              <span className="hidden max-w-32 truncate text-xs underline sm:inline">{statusMessage}</span>
             </button>;
           }
           if (syncStatus === 'idle' || syncStatus === 'offline') return null;
@@ -294,7 +299,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
             return (
               <div 
                 title="Realtime gegevens aan het synchroniseren..."
-                className="hidden sm:flex items-center gap-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 px-2.5 py-1 text-xs font-medium text-sky-600 dark:text-sky-400 backdrop-blur-md shadow-xs"
+                className="hidden xl:flex items-center gap-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 px-2.5 py-1 text-xs font-medium text-sky-600 dark:text-sky-400 backdrop-blur-md shadow-xs"
               >
                 <RefreshCw className="h-3 w-3 animate-spin text-sky-500" />
                 <span className="text-[11px] font-medium">Bijwerken…</span>
@@ -305,7 +310,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           return (
             <div 
                 title="Contacten, bedrijven, deals en activiteiten zijn geladen."
-              className="hidden sm:flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 backdrop-blur-md shadow-xs"
+              className="hidden xl:flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 backdrop-blur-md shadow-xs"
             >
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -319,7 +324,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
 
         {/* Active Call Indicator */}
         {activeCall && (
-          <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1">
+          <div className="hidden sm:flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1">
             <Phone className="h-3.5 w-3.5 animate-pulse text-emerald-500" />
             <span className="text-xs font-semibold text-emerald-500">
               {Math.floor((Date.now() - new Date(activeCall.started_at).getTime()) / 1000 / 60)}:
@@ -334,6 +339,18 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           <ThemeToggle />
         </div>
 
+        {user && (
+          <>
+            <HeaderQuickDial />
+            <Button asChild aria-label={t('Create contact')} title={t('Create contact')}
+              className="h-10 w-10 shrink-0 rounded-full p-0">
+              <Link to="/crm/contacts?new=1">
+                <Plus aria-hidden="true" className="h-5 w-5" />
+              </Link>
+            </Button>
+          </>
+        )}
+
         {/* Notifications Popover */}
         <Popover>
           <PopoverTrigger asChild>
@@ -346,7 +363,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-80 p-0 rounded-2xl shadow-xl border-border/60 bg-popover/95 backdrop-blur-xl" align="end">
+          <PopoverContent className="w-[min(20rem,calc(100vw-1.5rem))] p-0 rounded-2xl shadow-xl border-border/60 bg-popover/95 backdrop-blur-xl" align="end">
             <div className="flex items-center justify-between border-b border-border/50 p-3.5">
               <p className="font-semibold text-xs sm:text-sm">{t('Notifications')}</p>
               <Button
@@ -413,7 +430,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
             variant="ghost"
             size="icon"
             onClick={handleLogout}
-            className="h-9 w-9 rounded-full text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
+            className="hidden sm:inline-flex h-9 w-9 rounded-full text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
             title={t('Log out')}
           >
             <LogOut className="h-4 w-4" />

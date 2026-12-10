@@ -183,6 +183,9 @@ try {
     await setDoc(doc(db, 'telephony_usage', 'use_org1'), { org_id: 'org-acme', costMicroUsd: 20100 });
     await setDoc(doc(db, 'telephony_recordings', 'rec_org1'), { org_id: 'org-acme', callId: 'c1' });
     await setDoc(doc(db, 'telephony_recordings', 'rec_org2'), { org_id: 'org_2', callId: 'c2' });
+    await setDoc(doc(db, 'telephony_recording_catalog', 'org-acme', 'private_recording_entries', 'rec_org1'), {
+      organizationId: 'org-acme', status: 'uploaded',
+    });
     await setDoc(doc(db, 'telephony_audit_logs', 'aud_1'), { org_id: 'org-acme', event: 'budget_exhausted' });
   });
 
@@ -208,7 +211,9 @@ try {
   await assertSucceeds(getDoc(doc(agentDb, 'telephony_usage', 'use_org1')));
   await assertFails(updateDoc(doc(agentDb, 'telephony_usage', 'use_org1'), { costMicroUsd: 0 }));
 
-  await assertSucceeds(getDoc(doc(agentDb, 'telephony_recordings', 'rec_org1')));
+  await assertFails(getDoc(doc(agentDb, 'telephony_recordings', 'rec_org1')));
+  await assertFails(getDoc(doc(agentDb, 'telephony_recording_catalog', 'org-acme', 'private_recording_entries', 'rec_org1')));
+  await assertFails(setDoc(doc(agentDb, 'telephony_recording_catalog', 'org-acme', 'private_recording_entries', 'rec_org1'), { status: 'uploaded' }));
   await assertFails(getDoc(doc(agentDb, 'telephony_recordings', 'rec_org2')));
   await assertFails(deleteDoc(doc(agentDb, 'telephony_recordings', 'rec_org1')));
 

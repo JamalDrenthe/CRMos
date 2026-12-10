@@ -34,10 +34,9 @@ type TelephonySection =
   | 'providers'
   | 'phone-numbers'
   | 'usage'
-  | 'costs'
-  | 'recordings';
+  | 'costs';
 
-const SECTION_TABS: Array<{ id: TelephonySection; path: string; label: string; icon: React.ElementType }> = [
+const SECTION_TABS: Array<{ id: TelephonySection | 'recordings'; path: string; label: string; icon: React.ElementType }> = [
   { id: 'telephony-settings', path: '/contact-center/telephony-settings', label: 'Instellingen', icon: Settings },
   { id: 'providers', path: '/contact-center/providers', label: 'SIP Providers', icon: Server },
   { id: 'phone-numbers', path: '/contact-center/phone-numbers', label: 'Nummers & Caller ID', icon: Phone },
@@ -63,7 +62,8 @@ export function TelephonyAdminPage() {
   const isAdmin = isSuperAdminUser(user) || user?.role === 'admin';
 
   const currentSection: TelephonySection =
-    SECTION_TABS.find((t) => location.pathname.endsWith(t.id))?.id || 'telephony-settings';
+    SECTION_TABS.find((t): t is typeof t & { id: TelephonySection } =>
+      t.id !== 'recordings' && location.pathname.endsWith(t.id))?.id || 'telephony-settings';
 
   const [health, setHealth] = useState<TelephonyHealthResponse | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
@@ -411,24 +411,7 @@ export function TelephonyAdminPage() {
         </Card>
       )}
 
-      {currentSection === 'recordings' && (
-        <Card className="rounded-2xl border-border/60">
-          <CardHeader>
-            <CardTitle className="text-base">Gespreksopnames (Private Firebase Storage)</CardTitle>
-            <CardDescription className="text-xs">
-              Lokale Asterisk MixMonitor/ARI opname → FFmpeg → SHA-256 verificatie → Private Firebase Storage (geen publieke links, $0 Twilio opnamekosten).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground space-y-2">
-            <p>
-              Opnames zijn strikt geïsoleerd per organisatie en alleen afspeelbaar met tijdelijk geautoriseerde toegang voor bevoegde gebruikers.
-            </p>
-            <p>
-              Nog geen gespreksopnames beschikbaar totdat <code className="font-mono">RECORDING_ENABLED=true</code> en de GCE Recording Worker actief zijn.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+
     </div>
   );
 }
