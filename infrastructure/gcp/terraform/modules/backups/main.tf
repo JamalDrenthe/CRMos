@@ -25,40 +25,15 @@ resource "google_compute_resource_policy" "daily_snapshots" {
     }
 
     retention_policy {
-      max_retention_days    = 7
-      on_source_disk_delete = "KEEP_AUTO_SNAPSHOTS"
-    }
-
-    snapshot_properties {
-      storage_locations = [var.region]
-      guest_flush       = true
-    }
-  }
-}
-
-resource "google_compute_resource_policy" "weekly_snapshots" {
-  project = var.project_id
-  name    = "crmos-telephony-weekly-snapshots"
-  region  = var.region
-
-  snapshot_schedule_policy {
-    schedule {
-      weekly_schedule {
-        day_of_weeks {
-          day        = "SUNDAY"
-          start_time = "04:00"
-        }
-      }
-    }
-
-    retention_policy {
+      # One schedule per disk: retain daily restore points across four weeks.
       max_retention_days    = 28
       on_source_disk_delete = "KEEP_AUTO_SNAPSHOTS"
     }
 
     snapshot_properties {
       storage_locations = [var.region]
-      guest_flush       = true
+      # No verified guest pre/post snapshot hooks yet; do not claim application consistency.
+      guest_flush = false
     }
   }
 }
@@ -66,6 +41,6 @@ resource "google_compute_resource_policy" "weekly_snapshots" {
 resource "google_compute_disk_resource_policy_attachment" "daily" {
   project = var.project_id
   name    = google_compute_resource_policy.daily_snapshots.name
-  disk    = var.disk_name
+  disk    = basename(var.disk_name)
   zone    = var.zone
 }
