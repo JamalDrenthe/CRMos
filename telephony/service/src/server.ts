@@ -139,7 +139,7 @@ async function authenticateRequest(
 
 export function createTelephonyServer(options: TelephonyServerOptions = {}) {
   let isDraining = false;
-  const idempotencyCache = new Map<string, { statusCode: number; payload: unknown }>();
+  const idempotencyCache = new Map<string, { fingerprint: string; statusCode: number; payload: unknown }>();
   const defaultTrunkConfig = createDefaultTrunkConfig();
   const costEngine = options.costEngine || new TelephonyCostProtectionEngine();
   const providerRegistry = options.providerRegistry || new SipProviderRegistry();
@@ -179,8 +179,10 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
       const ari = await ariClient.ping();
       const primary = providerRegistry.selectPrimary('default_org');
       const providerHealth = primary ? await primary.checkHealth() : null;
-      return sendJson(res, 200, {
-        ready: !isDraining,
+      // Provider health currently validates configuration, not live PSTN connectivity.
+      const ready = !isDraining && ari.ok && providerHealth?.healthy === true;
+      return sendJson(res, ready ? 200 : 503, {
+        ready,
         ari,
         provider: providerHealth,
       });
@@ -195,9 +197,10 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
       }
 
       if (method === 'POST' && url.pathname === '/api/v1/telephony/admin/drain') {
-        if (principal.role !== 'platform_admin' && principal.role !== 'org_admin') {
+        // Drain affects every tenant on this server, not just the caller's organization.
+        if (principal.role !== 'platform_admin') {
           logJson('WARNING', 'telephony_admin_forbidden', { uid: principal.uid, role: principal.role });
-          return sendJson(res, 403, { error: 'Forbidden: admin role required to drain service.' });
+          return sendJson(res, 403, { error: 'Forbidden: platform administrator role required to drain service.' });
         }
         isDraining = true;
         logJson('WARNING', 'telephony_drain_enabled', { uid: principal.uid });
@@ -222,15 +225,23 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
           }
 
           // Server-side entitlement check
-          const requiredEntitlement = body.dialerMode === 'power_dialer' ? 'power_dialer' : 'auto_call';
+          const mode = body.dialerMode ?? 'manual_call';
+          if (mode !== 'manual_call' && mode !== 'preview_dialer' && mode !== 'power_dialer' && mode !== 'auto_call') {
+            return sendJson(res, 400, { allowed: false, reason: 'Unsupported dialer mode.' });
+          }
+          // Legacy auto_call entitlement covers automated calling; manual_call never does.
+          const requiredEntitlements = mode === 'manual_call'
+            ? ['manual_call', 'auto_call']
+            : mode === 'preview_dialer'
+              ? ['preview_dialer', 'auto_call']
+              : ['power_dialer', 'auto_call'];
           if (
             principal.role !== 'platform_admin' &&
-            !principal.entitlements.includes(requiredEntitlement) &&
-            !principal.entitlements.includes('manual_call')
+            !requiredEntitlements.some((entitlement) => principal.entitlements.includes(entitlement))
           ) {
             return sendJson(res, 403, {
               allowed: false,
-              reason: `Forbidden: missing required entitlement (${requiredEntitlement}).`,
+              reason: `Forbidden: missing required entitlement (${requiredEntitlements.join(' or ')}).`,
             });
           }
 
@@ -251,11 +262,10 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
             (req.headers['idempotency-key'] as string) ||
             (body.idempotencyKey as string) ||
             crypto.randomUUID();
-          const cacheKey = `${requestedOrgId}:${idempotencyKey}`;
-          const cached = idempotencyCache.get(cacheKey);
-          if (cached) {
-            return sendJson(res, cached.statusCode, cached.payload);
+          if (typeof idempotencyKey !== 'string' || idempotencyKey.length > 128) {
+            return sendJson(res, 400, { allowed: false, reason: 'Invalid idempotency key.' });
           }
+          const cacheKey = JSON.stringify([requestedOrgId, principal.uid, idempotencyKey]);
 
           const contactRefId = String(body.contactRefId || '').trim();
           let resolvedDestinationE164 = '';
@@ -279,8 +289,14 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
             resolvedDestinationE164 = contactRecord.phoneE164;
             complianceApproved = contactRecord.complianceApproved;
           } else {
-            resolvedDestinationE164 = String(body.resolvedDestinationE164 || '');
-            complianceApproved = Boolean(body.complianceApproved);
+            // Display masking is not an authorization control. Always resolve the
+            // destination and compliance decision from a trusted server source.
+            const contactRecord = contactRefId ? await resolveContact(requestedOrgId, contactRefId) : null;
+            if (!contactRecord || contactRecord.organizationId !== requestedOrgId) {
+              return sendJson(res, 403, { allowed: false, reason: 'Authorized contact reference required.' });
+            }
+            resolvedDestinationE164 = contactRecord.phoneE164;
+            complianceApproved = contactRecord.complianceApproved;
           }
 
           const callerId = String(body.callerId || defaultTrunkConfig.defaultCallerId);
@@ -318,6 +334,21 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
             activeCallLimitAction: 'allow_finish',
           };
 
+          // Check current contact eligibility before returning any previous authorization.
+          if (!complianceApproved) {
+            return sendJson(res, 403, { allowed: false, reason: 'Contact is not approved for outbound calling.' });
+          }
+          const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
+            contactRefId, resolvedDestinationE164, callerId, callReq.campaignId ?? null,
+            mode, wantsRecording, callReq.allowNonEeaOverride,
+          ])).digest('hex');
+          const cached = idempotencyCache.get(cacheKey);
+          if (cached) {
+            if (cached.fingerprint !== fingerprint) {
+              return sendJson(res, 409, { allowed: false, reason: 'Idempotency key already used for a different request.' });
+            }
+            return sendJson(res, cached.statusCode, cached.payload);
+          }
           const decision = costEngine.authorizeAndReserve(callReq, policy);
           const maskedDest = maskPhoneNumber(resolvedDestinationE164);
 
@@ -340,7 +371,7 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
           };
 
           const statusCode = decision.allowed ? 200 : 403;
-          idempotencyCache.set(cacheKey, { statusCode, payload: safeResponse });
+          if (decision.allowed) idempotencyCache.set(cacheKey, { fingerprint, statusCode, payload: safeResponse });
           return sendJson(res, statusCode, safeResponse);
         } catch (err) {
           logJson('ERROR', 'call_authorize_error', { error: (err as Error).message });
