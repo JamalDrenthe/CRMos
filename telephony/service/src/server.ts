@@ -11,6 +11,11 @@ import { maskPhoneNumber } from './cost/eeaRateProtection.js';
 import { SipProviderRegistry, createSipProvider } from './providers/sipTrunkProvider.js';
 import { AsteriskAriClient } from './ari/ariClient.js';
 
+import {
+  applyRecordingHeaders, createRecordingHandlers, isRecordingPath, recordingReply,
+  type RecordingPlaybackStore,
+} from './recordings/recordingPlayback.js';
+
 export interface StructuredLog {
   severity: 'INFO' | 'WARNING' | 'ERROR';
   timestamp: string;
@@ -47,6 +52,7 @@ export interface TelephonyServerOptions {
   costEngine?: TelephonyCostProtectionEngine;
   providerRegistry?: SipProviderRegistry;
   ariClient?: AsteriskAriClient;
+  recordingPlayback?: RecordingPlaybackStore;
 }
 
 export function logJson(
@@ -159,10 +165,25 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
   const verifyToken = options.verifyToken || failClosedVerifier;
   const resolveContact = options.resolveContact || failClosedContactResolver;
   const enforceNumberMasking = options.enforceNumberMasking ?? true;
+  const handleRecordings = createRecordingHandlers(options.recordingPlayback);
 
   const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
     const url = new URL(req.url || '/', 'http://localhost');
+
+    if (isRecordingPath(url.pathname)) {
+      if (!applyRecordingHeaders(req, res)) {
+        return recordingReply(res, 403, { error: 'Recording origin restricted.' });
+      }
+      if (method === 'OPTIONS') {
+        res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization' });
+        return res.end();
+      }
+      const principal = await authenticateRequest(req, verifyToken);
+      if (!principal) return recordingReply(res, 401, { error: 'Unauthorized.' });
+      return handleRecordings(req, res, url, principal);
+    }
 
     if (method === 'GET' && url.pathname === '/health') {
       return sendJson(res, 200, {
@@ -392,9 +413,18 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || '8090');
   // A production process must never silently use the fail-closed test/development verifier.
-  const options = process.env.NODE_ENV === 'production'
-    ? { verifyToken: (await import('./auth/firebaseAuth.js')).createProductionFirebaseTokenVerifier() }
-    : {};
+  const options: TelephonyServerOptions = {};
+  if (process.env.NODE_ENV === 'production') {
+    options.verifyToken = (await import('./auth/firebaseAuth.js')).createProductionFirebaseTokenVerifier();
+    if (process.env.RECORDING_PLAYBACK_ENABLED === 'true') {
+      try {
+        options.recordingPlayback =
+          await (await import('./recordings/firebaseRecordingPlayback.js')).createProductionRecordingPlaybackStore();
+      } catch {
+        logJson('WARNING', 'recording_playback_unconfigured');
+      }
+    }
+  }
   const server = createTelephonyServer(options);
   server.listen(port, '0.0.0.0', () => {
     logJson('INFO', 'telephony_service_started', {

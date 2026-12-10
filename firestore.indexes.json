@@ -1,4 +1,13 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "private_recording_entries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "agentUid", "order": "ASCENDING" },
+        { "fieldPath": "recordedAtMs", "order": "DESCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }
