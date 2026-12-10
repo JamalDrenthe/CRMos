@@ -8,12 +8,16 @@ variable "monthly_budget_eur" {
   type = number
 }
 
+data "google_project" "telephony" {
+  project_id = var.project_id
+}
+
 resource "google_billing_budget" "telephony_monthly" {
   billing_account = var.billing_account_id
   display_name    = "CRMos Telephony Monthly GCP Budget (${var.monthly_budget_eur} EUR)"
 
   budget_filter {
-    projects = ["projects/${var.project_id}"]
+    projects = ["projects/${data.google_project.telephony.number}"]
   }
 
   amount {
