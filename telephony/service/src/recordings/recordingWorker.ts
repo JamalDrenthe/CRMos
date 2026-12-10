@@ -20,6 +20,7 @@ export interface RecordingJob {
   status: 'queued' | 'processing' | 'uploaded' | 'failed';
   sha256?: string;
   storageObjectPath?: string;
+  storageGeneration?: string;
   error?: string;
 }
 
@@ -29,7 +30,7 @@ export interface StorageUploader {
     destinationObjectPath: string,
     sha256: string,
     metadata: Record<string, string>
-  ): Promise<{ verified: boolean }>;
+  ): Promise<{ verified: boolean; generation?: string }>;
 }
 
 /**
@@ -94,7 +95,10 @@ export class RecordingPipelineWorker {
       if (!result.verified) throw new Error('Storage upload integrity verification failed; retaining local spool file.');
 
       await fs.unlink(source);
-      return { ...updated, status: 'uploaded', sha256, storageObjectPath: objectPath, error: undefined };
+      return {
+        ...updated, status: 'uploaded', sha256, storageObjectPath: objectPath,
+        storageGeneration: result.generation, error: undefined,
+      };
     } catch (err) {
       return {
         ...updated,
