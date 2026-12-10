@@ -77,3 +77,19 @@ variable "twilio_signaling_cidrs" {
     "54.244.51.0/24",
   ]
 }
+
+variable "enable_isolated_asterisk_bootcheck" {
+  description = "Install Docker and start only network-isolated, digest-pinned Asterisk and CRMos API processes after authorized provisioning. No production telephony."
+  type        = bool
+  default     = false
+}
+
+variable "isolated_bootcheck_api_image_digest" {
+  description = "Approved sha256 digest from the CRMos telephony API repository in Artifact Registry. Required only for the opt-in isolated GCE bootcheck."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.isolated_bootcheck_api_image_digest == null ? true : can(regex("^sha256:[a-f0-9]{64}$", var.isolated_bootcheck_api_image_digest))
+    error_message = "Use an immutable and reviewed CRMos telephony API sha256 digest, not a tag."
+  }
+}

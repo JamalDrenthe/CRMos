@@ -83,19 +83,21 @@ module "storage" {
 }
 
 module "compute" {
-  source              = "./modules/compute"
-  project_id          = var.project_id
-  region              = var.region
-  zone                = var.zone
-  instance_name       = var.instance_name
-  machine_type        = var.machine_type
-  boot_disk_size_gb   = var.boot_disk_size_gb
-  subnet_self_link    = module.networking.subnet_self_link
-  static_ip_address   = module.networking.static_external_ip
-  runtime_sa_email    = module.iam.runtime_sa_email
-  labels              = local.common_labels
-  deletion_protection = var.environment == "production"
-  depends_on          = [module.networking, module.firewall, module.iam]
+  source                     = "./modules/compute"
+  project_id                 = var.project_id
+  region                     = var.region
+  zone                       = var.zone
+  instance_name              = var.instance_name
+  machine_type               = var.machine_type
+  boot_disk_size_gb          = var.boot_disk_size_gb
+  subnet_self_link           = module.networking.subnet_self_link
+  static_ip_address          = module.networking.static_external_ip
+  runtime_sa_email           = module.iam.runtime_sa_email
+  labels                     = local.common_labels
+  deletion_protection        = var.environment == "production"
+  bootcheck_api_image_digest = var.isolated_bootcheck_api_image_digest
+  startup_script             = var.environment == "production" && var.enable_isolated_asterisk_bootcheck ? file("${path.module}/../scripts/asterisk-vm-bootcheck.sh") : null
+  depends_on                 = [module.networking, module.firewall, module.iam]
 }
 
 module "backups" {
