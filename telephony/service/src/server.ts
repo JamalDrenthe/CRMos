@@ -137,7 +137,7 @@ async function authenticateRequest(
   }
 }
 
-export function createTelephonyServer(options: TelephonyServerOptions = {}): http.Server {
+export function createTelephonyServer(options: TelephonyServerOptions = {}) {
   let isDraining = false;
   const idempotencyCache = new Map<string, { statusCode: number; payload: unknown }>();
   const defaultTrunkConfig = createDefaultTrunkConfig();
@@ -160,7 +160,7 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}): htt
   const resolveContact = options.resolveContact || failClosedContactResolver;
   const enforceNumberMasking = options.enforceNumberMasking ?? true;
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const method = req.method || 'GET';
     const url = new URL(req.url || '/', 'http://localhost');
 
@@ -351,6 +351,11 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}): htt
 
     return sendJson(res, 404, { error: 'Not found' });
   });
+  return Object.assign(server, {
+    beginDrain() {
+      isDraining = true;
+    },
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -365,7 +370,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   });
 
   const gracefulShutdown = (signal: string) => {
-    isDraining = true;
+    server.beginDrain();
     logJson('WARNING', 'telephony_service_shutdown', { signal });
     server.close(() => process.exit(0));
   };

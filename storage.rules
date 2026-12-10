@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Recording uploads and authorized downloads are handled by the backend via IAM.
+    match /private/recordings/{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

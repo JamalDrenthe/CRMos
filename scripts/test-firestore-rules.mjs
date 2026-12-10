@@ -174,46 +174,46 @@ try {
   // Enterprise Telephony & Call Lists multitenancy & privilege isolation tests
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, 'crm_call_lists', 'cl_org1'), { org_id: 'org_1', name: 'Org 1 List' });
+    await setDoc(doc(db, 'crm_call_lists', 'cl_org1'), { org_id: 'org-acme', name: 'Org 1 List' });
     await setDoc(doc(db, 'crm_call_lists', 'cl_org2'), { org_id: 'org_2', name: 'Org 2 List' });
-    await setDoc(doc(db, 'telephony_providers', 'prov_1'), { org_id: 'org_1', providerType: 'twilio_elastic_sip' });
-    await setDoc(doc(db, 'telephony_numbers', 'num_org1'), { org_id: 'org_1', e164: '+31201234567' });
+    await setDoc(doc(db, 'telephony_providers', 'prov_1'), { org_id: 'org-acme', providerType: 'twilio_elastic_sip' });
+    await setDoc(doc(db, 'telephony_numbers', 'num_org1'), { org_id: 'org-acme', e164: '+31201234567' });
     await setDoc(doc(db, 'telephony_numbers', 'num_org2'), { org_id: 'org_2', e164: '+31209999999' });
-    await setDoc(doc(db, 'telephony_budgets', 'bud_org1'), { org_id: 'org_1', maxDailySpendMicroUsd: 50000000 });
-    await setDoc(doc(db, 'telephony_usage', 'use_org1'), { org_id: 'org_1', costMicroUsd: 20100 });
-    await setDoc(doc(db, 'telephony_recordings', 'rec_org1'), { org_id: 'org_1', callId: 'c1' });
+    await setDoc(doc(db, 'telephony_budgets', 'bud_org1'), { org_id: 'org-acme', maxDailySpendMicroUsd: 50000000 });
+    await setDoc(doc(db, 'telephony_usage', 'use_org1'), { org_id: 'org-acme', costMicroUsd: 20100 });
+    await setDoc(doc(db, 'telephony_recordings', 'rec_org1'), { org_id: 'org-acme', callId: 'c1' });
     await setDoc(doc(db, 'telephony_recordings', 'rec_org2'), { org_id: 'org_2', callId: 'c2' });
-    await setDoc(doc(db, 'telephony_audit_logs', 'aud_1'), { org_id: 'org_1', event: 'budget_exhausted' });
+    await setDoc(doc(db, 'telephony_audit_logs', 'aud_1'), { org_id: 'org-acme', event: 'budget_exhausted' });
   });
 
   // crm_call_lists: org_1 can read/write own, cannot read org_2
-  await assertSucceeds(getDoc(doc(agent1Db, 'crm_call_lists', 'cl_org1')));
-  await assertFails(getDoc(doc(agent1Db, 'crm_call_lists', 'cl_org2')));
-  await assertSucceeds(setDoc(doc(agent1Db, 'crm_call_lists', 'cl_new_org1'), { org_id: 'org_1', name: 'New' }));
-  await assertFails(setDoc(doc(agent1Db, 'crm_call_lists', 'cl_forged'), { org_id: 'org_2', name: 'Forged' }));
+  await assertSucceeds(getDoc(doc(agentDb, 'crm_call_lists', 'cl_org1')));
+  await assertFails(getDoc(doc(agentDb, 'crm_call_lists', 'cl_org2')));
+  await assertSucceeds(setDoc(doc(agentDb, 'crm_call_lists', 'cl_new_org1'), { org_id: 'org-acme', name: 'New' }));
+  await assertFails(setDoc(doc(agentDb, 'crm_call_lists', 'cl_forged'), { org_id: 'org_2', name: 'Forged' }));
 
   // telephony_providers: privileged only (agents blocked from reading/writing)
-  await assertFails(getDoc(doc(agent1Db, 'telephony_providers', 'prov_1')));
-  await assertFails(setDoc(doc(agent1Db, 'telephony_providers', 'prov_new'), { org_id: 'org_1' }));
+  await assertFails(getDoc(doc(agentDb, 'telephony_providers', 'prov_1')));
+  await assertFails(setDoc(doc(agentDb, 'telephony_providers', 'prov_new'), { org_id: 'org-acme' }));
   await assertSucceeds(getDoc(doc(adminDb, 'telephony_providers', 'prov_1')));
 
   // telephony_numbers, budgets, usage, recordings: own-tenant read only, NO client writes by agents
-  await assertSucceeds(getDoc(doc(agent1Db, 'telephony_numbers', 'num_org1')));
-  await assertFails(getDoc(doc(agent1Db, 'telephony_numbers', 'num_org2')));
-  await assertFails(updateDoc(doc(agent1Db, 'telephony_numbers', 'num_org1'), { e164: '+14155550199' }));
+  await assertSucceeds(getDoc(doc(agentDb, 'telephony_numbers', 'num_org1')));
+  await assertFails(getDoc(doc(agentDb, 'telephony_numbers', 'num_org2')));
+  await assertFails(updateDoc(doc(agentDb, 'telephony_numbers', 'num_org1'), { e164: '+14155550199' }));
 
-  await assertSucceeds(getDoc(doc(agent1Db, 'telephony_budgets', 'bud_org1')));
-  await assertFails(updateDoc(doc(agent1Db, 'telephony_budgets', 'bud_org1'), { maxDailySpendMicroUsd: 999999999 }));
+  await assertSucceeds(getDoc(doc(agentDb, 'telephony_budgets', 'bud_org1')));
+  await assertFails(updateDoc(doc(agentDb, 'telephony_budgets', 'bud_org1'), { maxDailySpendMicroUsd: 999999999 }));
 
-  await assertSucceeds(getDoc(doc(agent1Db, 'telephony_usage', 'use_org1')));
-  await assertFails(updateDoc(doc(agent1Db, 'telephony_usage', 'use_org1'), { costMicroUsd: 0 }));
+  await assertSucceeds(getDoc(doc(agentDb, 'telephony_usage', 'use_org1')));
+  await assertFails(updateDoc(doc(agentDb, 'telephony_usage', 'use_org1'), { costMicroUsd: 0 }));
 
-  await assertSucceeds(getDoc(doc(agent1Db, 'telephony_recordings', 'rec_org1')));
-  await assertFails(getDoc(doc(agent1Db, 'telephony_recordings', 'rec_org2')));
-  await assertFails(deleteDoc(doc(agent1Db, 'telephony_recordings', 'rec_org1')));
+  await assertSucceeds(getDoc(doc(agentDb, 'telephony_recordings', 'rec_org1')));
+  await assertFails(getDoc(doc(agentDb, 'telephony_recordings', 'rec_org2')));
+  await assertFails(deleteDoc(doc(agentDb, 'telephony_recordings', 'rec_org1')));
 
   // telephony_audit_logs: privileged read/create only, NEVER update or delete even by admin
-  await assertFails(getDoc(doc(agent1Db, 'telephony_audit_logs', 'aud_1')));
+  await assertFails(getDoc(doc(agentDb, 'telephony_audit_logs', 'aud_1')));
   await assertSucceeds(getDoc(doc(adminDb, 'telephony_audit_logs', 'aud_1')));
   await assertFails(updateDoc(doc(adminDb, 'telephony_audit_logs', 'aud_1'), { event: 'tampered' }));
   await assertFails(deleteDoc(doc(adminDb, 'telephony_audit_logs', 'aud_1')));
