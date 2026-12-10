@@ -98,7 +98,8 @@ export class AsteriskAriClient {
     const qs = new URLSearchParams({
       name: recordingName,
       format: 'wav',
-      ifExists: 'overwrite',
+      ifExists: 'fail',
+      maxDurationSeconds: '1800',
       beep: 'false',
       terminateOn: 'none',
     });

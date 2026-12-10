@@ -249,6 +249,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /telephony_recording_intents/{recordingId} {
+      allow read, write: if false;
+    }
+
+    match /telephony_recording_jobs/{recordingId} {
+      allow read, write: if false;
+    }
+
     // Enterprise Telephony: Security & budget audit trail (append-only via privileged backend)
     match /telephony_audit_logs/{logId} {
       allow read: if isPrivileged();

@@ -66,7 +66,7 @@ export class RecordingPipelineWorker {
     return hash.digest('hex');
   }
 
-  public async processJob(job: RecordingJob): Promise<RecordingJob> {
+  public async processJob(job: RecordingJob, acknowledgeBeforeCleanup?: () => Promise<void>): Promise<RecordingJob> {
     const updated: RecordingJob = { ...job, status: 'processing', attempts: job.attempts + 1 };
     let tempDir: string | undefined;
     try {
@@ -121,11 +121,26 @@ export class RecordingPipelineWorker {
         }
       }
 
-      await fs.unlink(source);
-      return {
+      // Transactional lease acknowledgement must precede unlink. If a
+      // process lost the lease or Firestore is unavailable, preserve the WAV
+      // so its next owner can safely verify/retry the immutable upload.
+      if (acknowledgeBeforeCleanup) {
+        if (!this.publish || !result.generation) throw new Error('Verified catalog publication is required.');
+        await acknowledgeBeforeCleanup();
+      }
+      const resultJob: RecordingJob = {
         ...updated, status: 'uploaded', sha256, storageObjectPath: objectPath,
         storageGeneration: result.generation, error: undefined,
       };
+      try {
+        await fs.unlink(source);
+      } catch {
+        if (!acknowledgeBeforeCleanup) throw new Error('Local recording cleanup failed.');
+        // Upload, catalog and durable completion have already committed. An
+        // orphan WAV needs operator cleanup, not a second upload.
+        resultJob.error = 'Uploaded recording awaiting local cleanup.';
+      }
+      return resultJob;
     } catch (err) {
       return {
         ...updated,
