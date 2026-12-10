@@ -289,6 +289,7 @@ test('RecordingPipelineWorker retains local file on upload failure and deletes o
 
 test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, number masking, admin drain, and idempotency', async () => {
   const { createTelephonyServer } = await import('./server.js');
+  let contactApproved = true;
   const server = createTelephonyServer({
     enforceNumberMasking: true,
     verifyToken: async (token) => {
@@ -308,6 +309,14 @@ test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, 
           entitlements: [],
         };
       }
+      if (token === 'manual-agent' || token === 'second-agent' || token === 'org-admin') {
+        return {
+          uid: token,
+          organizationId: 'org_a',
+          role: token === 'org-admin' ? 'org_admin' : 'agent',
+          entitlements: token === 'manual-agent' ? ['manual_call'] : ['auto_call', 'recording'],
+        };
+      }
       if (token === 'platform-admin') {
         return {
           uid: 'uid_admin',
@@ -324,7 +333,7 @@ test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, 
           contactRefId: 'contact_nl_1',
           organizationId: 'org_a',
           phoneE164: '+31612345678',
-          complianceApproved: true,
+          complianceApproved: contactApproved,
         };
       }
       return null;
@@ -421,6 +430,37 @@ test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, 
     const replayJson = (await replayRes.json()) as Record<string, unknown>;
     assert.equal(replayJson.reservationId, okJson.reservationId);
 
+    // A tenant administrator cannot drain shared infrastructure.
+    const orgAdminDrain = await fetch(`${baseUrl}/api/v1/telephony/admin/drain`, {
+      method: 'POST', headers: { Authorization: 'Bearer org-admin' },
+    });
+    assert.equal(orgAdminDrain.status, 403);
+
+    const authorize = (token: string, key: string, body: Record<string, unknown>) =>
+      fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        body: JSON.stringify({ organizationId: 'org_a', contactRefId: 'contact_nl_1', callerId: '+31201234567', ...body }),
+      });
+
+    // A manual-only account may not start automated calls.
+    assert.equal((await authorize('manual-agent', 'manual-power', { dialerMode: 'power_dialer' })).status, 403);
+    assert.equal((await authorize('agent-org-a', 'invalid-mode', { dialerMode: 'unknown' })).status, 400);
+
+    // Reusing a key with a different payload must not replay an old authorization.
+    assert.equal((await authorize('agent-org-a', 'idem-test-1', { campaignId: 'different-campaign' })).status, 409);
+
+    // Identical client keys belonging to two agents cannot return each other's reservation.
+    const otherAgent = await authorize('second-agent', 'idem-test-1', {});
+    assert.equal(otherAgent.status, 200);
+    const otherJson = (await otherAgent.json()) as Record<string, unknown>;
+    assert.notEqual(otherJson.reservationId, okJson.reservationId);
+
+    // Opt-out/eligibility changes must invalidate previously successful authorization replay.
+    contactApproved = false;
+    assert.equal((await authorize('agent-org-a', 'idem-test-1', {})).status, 403);
+    contactApproved = true;
+
     // 9. Admin drain succeeds -> 200, subsequent authorize -> 503
     const adminDrain = await fetch(`${baseUrl}/api/v1/telephony/admin/drain`, {
       method: 'POST',
@@ -434,6 +474,28 @@ test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, 
       body: JSON.stringify({ organizationId: 'org_a', contactRefId: 'contact_nl_1' }),
     });
     assert.equal(afterDrain.status, 503);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('Unmasked mode still requires a trusted contact and never accepts client compliance assertions', async () => {
+  const { createTelephonyServer } = await import('./server.js');
+  const server = createTelephonyServer({
+    enforceNumberMasking: false,
+    verifyToken: async () => ({ uid: 'agent', organizationId: 'org_a', role: 'agent', entitlements: ['auto_call'] }),
+    resolveContact: async () => null,
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resolvedDestinationE164: '+31612345678', complianceApproved: true }),
+    });
+    assert.equal(response.status, 403);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
