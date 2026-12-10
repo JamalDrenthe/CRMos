@@ -173,7 +173,7 @@ export function WorkflowsPage() {
       accessorKey: 'actions',
       header: 'Acties',
       cell: ({ row }: { row: { original: WorkflowType } }) => (
-        <span className="text-sm font-medium">{row.original.actions.length} acties</span>
+        <span className="text-sm font-medium">{(row.original.actions || []).length} acties</span>
       ),
     },
     {
@@ -182,7 +182,7 @@ export function WorkflowsPage() {
       cell: ({ row }: { row: { original: WorkflowType } }) => (
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium">{row.original.run_count.toLocaleString('nl-NL')}</span>
+          <span className="font-medium">{(Number(row.original.run_count) || 0).toLocaleString('nl-NL')}</span>
         </div>
       ),
     },
@@ -326,7 +326,7 @@ export function WorkflowsPage() {
           <CardContent className="p-5">
             <p className="text-sm font-medium text-muted-foreground">Totale Uitvoeringen</p>
             <p className="text-2xl font-bold mt-1">
-              {workflows.reduce((sum, w) => sum + w.run_count, 0).toLocaleString('nl-NL')}
+              {workflows.reduce((sum, w) => sum + (Number(w.run_count) || 0), 0).toLocaleString('nl-NL')}
             </p>
           </CardContent>
         </Card>

@@ -125,11 +125,12 @@ export function CompaniesPage() {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return accessibleCompanies;
     return accessibleCompanies.filter((company) => {
-      const compTag = (company.company_tag || formatCompanyTag(company.name)).toLowerCase();
+      const safeName = company.name || '';
+      const compTag = (company.company_tag || formatCompanyTag(safeName)).toLowerCase();
       return (
-        company.name.toLowerCase().includes(q) ||
+        safeName.toLowerCase().includes(q) ||
         compTag.includes(q) ||
-        company.company_tags?.some((t) => t.toLowerCase().includes(q)) ||
+        company.company_tags?.some((t) => (t || '').toLowerCase().includes(q)) ||
         company.industry?.toLowerCase().includes(q) ||
         company.domain?.toLowerCase().includes(q)
       );
@@ -145,7 +146,8 @@ export function CompaniesPage() {
   // Zoekresultaten voor Medewerkers Zoeken op Bedrijfstag & Uitnodigen
   const employeeSearchResults = useMemo(() => {
     if (!invitingCompany) return [];
-    const targetTag = (invitingCompany.company_tag || formatCompanyTag(invitingCompany.name)).toLowerCase();
+    const safeInvitingName = invitingCompany.name || '';
+    const targetTag = (invitingCompany.company_tag || formatCompanyTag(safeInvitingName)).toLowerCase();
     const targetTagPlain = targetTag.replace(/^#/, '');
     const q = employeeTagQuery.trim().toLowerCase();
     const qPlain = q.replace(/^#/, '');
@@ -154,21 +156,21 @@ export function CompaniesPage() {
       .map((contact) => {
         const contactCompTags = [
           ...(contact.company_tags || []),
-          ...(contact.tags || []).filter((t) => t.startsWith('#')),
-        ].map((t) => t.toLowerCase());
+          ...(contact.tags || []).filter((t) => (t || '').startsWith('#')),
+        ].map((t) => (t || '').toLowerCase());
         const hasCompanyTag =
           contactCompTags.includes(targetTag) ||
           contactCompTags.includes(`#${targetTagPlain}`) ||
-          (contact.company || '').toLowerCase() === invitingCompany.name.toLowerCase();
+          (safeInvitingName !== '' && (contact.company || '').toLowerCase() === safeInvitingName.toLowerCase());
         const isInvited =
           (contact.invited_companies || []).some(
-            (ic) => ic.toLowerCase() === invitingCompany.name.toLowerCase()
+            (ic) => safeInvitingName !== '' && (ic || '').toLowerCase() === safeInvitingName.toLowerCase()
           ) ||
           (invitingCompany.invited_member_ids || []).includes(contact.id) ||
           (contact.company_invitations || []).some((inv) => inv.company_id === invitingCompany.id);
         const isMember =
           (contact.member_companies || []).some(
-            (mc) => mc.toLowerCase() === invitingCompany.name.toLowerCase()
+            (mc) => safeInvitingName !== '' && (mc || '').toLowerCase() === safeInvitingName.toLowerCase()
           ) ||
           (invitingCompany.member_ids || []).includes(contact.id) ||
           (contact.company_invitations || []).some(
@@ -187,16 +189,16 @@ export function CompaniesPage() {
           return false;
         }
         if (!q) return true;
-        const fullName = `${contact.first_name} ${contact.last_name}`.toLowerCase();
+        const fullName = `${contact.first_name || ''} ${contact.last_name || ''}`.toLowerCase();
         const emailMatch = (contact.email || '').toLowerCase().includes(q);
         const companyMatch = (contact.company || '').toLowerCase().includes(q);
         const vvcMatch = (contact.vvc_tag || '').toLowerCase().includes(q);
         const tagMatch =
           (contact.company_tags || []).some(
-            (t) => t.toLowerCase().includes(q) || t.toLowerCase().replace(/^#/, '').includes(qPlain)
+            (t) => (t || '').toLowerCase().includes(q) || (t || '').toLowerCase().replace(/^#/, '').includes(qPlain)
           ) ||
           (contact.tags || []).some(
-            (t) => t.toLowerCase().includes(q) || t.toLowerCase().replace(/^#/, '').includes(qPlain)
+            (t) => (t || '').toLowerCase().includes(q) || (t || '').toLowerCase().replace(/^#/, '').includes(qPlain)
           );
         return fullName.includes(q) || emailMatch || companyMatch || vvcMatch || tagMatch;
       })
@@ -403,13 +405,14 @@ export function CompaniesPage() {
       accessorKey: 'contacts',
       header: 'Medewerkers & Contacten',
       cell: ({ row }: { row: { original: Company } }) => {
-        const compTag = (row.original.company_tag || formatCompanyTag(row.original.name)).toLowerCase();
+        const safeRowName = row.original.name || '';
+        const compTag = (row.original.company_tag || formatCompanyTag(safeRowName)).toLowerCase();
         const taggedCount = contacts.filter(
           (c) =>
             c.company_id === row.original.id ||
-            (c.company || '').toLowerCase() === row.original.name.toLowerCase() ||
-            (c.company_tags || []).some((t) => t.toLowerCase() === compTag) ||
-            (c.tags || []).some((t) => t.toLowerCase() === compTag)
+            (safeRowName !== '' && (c.company || '').toLowerCase() === safeRowName.toLowerCase()) ||
+            (compTag !== '' && (c.company_tags || []).some((t) => (t || '').toLowerCase() === compTag)) ||
+            (compTag !== '' && (c.tags || []).some((t) => (t || '').toLowerCase() === compTag))
         ).length;
         const count = Math.max(row.original.contacts_count || 0, taggedCount);
         return (
@@ -697,8 +700,9 @@ export function CompaniesPage() {
           {accessibleCompanies
             .filter((c) => c.is_crmos_core)
             .map((coreComp) => {
-              const tag = coreComp.company_tag || formatCompanyTag(coreComp.name);
-              const isSelected = searchQuery.toLowerCase() === tag.toLowerCase() || searchQuery.toLowerCase() === coreComp.name.toLowerCase();
+              const safeCoreName = coreComp.name || '';
+              const tag = coreComp.company_tag || formatCompanyTag(safeCoreName);
+              const isSelected = searchQuery.toLowerCase() === tag.toLowerCase() || (safeCoreName !== '' && searchQuery.toLowerCase() === safeCoreName.toLowerCase());
               return (
                 <button
                   key={coreComp.id}

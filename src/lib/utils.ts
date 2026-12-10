@@ -5,11 +5,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatCurrency(value: number, currency = 'EUR'): string {
+export function formatCurrency(value: number | undefined | null, currency = 'EUR'): string {
+  const numericValue = Number(value ?? 0);
   return new Intl.NumberFormat('nl-NL', {
     style: 'currency',
     currency,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
-  }).format(value);
+  }).format(Number.isFinite(numericValue) ? numericValue : 0);
 }

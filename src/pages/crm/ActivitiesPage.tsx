@@ -93,10 +93,11 @@ export function ActivitiesPage() {
   );
 
   const filteredActivities = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return accessibleActivities.filter((activity) => {
       const matchesSearch =
-        activity.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (activity.description && activity.description.toLowerCase().includes(searchQuery.toLowerCase()));
+        (activity.title || '').toLowerCase().includes(q) ||
+        (activity.description || '').toLowerCase().includes(q);
       const matchesFilter = filter === 'all' || activity.status === filter;
       return matchesSearch && matchesFilter;
     });
@@ -111,11 +112,13 @@ export function ActivitiesPage() {
   const handleStartEdit = (act: Activity) => {
     setEditingActivity(act);
     setEditFormData({
-      title: act.title,
+      title: act.title || '',
       description: act.description || '',
-      type: act.type,
-      due_date: act.due_date ? new Date(act.due_date).toISOString().split('T')[0] : '',
-      status: act.status,
+      type: act.type || 'task',
+      due_date: act.due_date && !Number.isNaN(new Date(act.due_date).getTime())
+        ? new Date(act.due_date).toISOString().split('T')[0]
+        : '',
+      status: act.status || 'pending',
     });
   };
 
@@ -134,15 +137,17 @@ export function ActivitiesPage() {
   };
 
   const getRelatedName = (activity: typeof activities[0]) => {
-    if (activity.related_to.type === 'contact') {
-      const contact = accessibleContacts.find((c) => c.id === activity.related_to.id);
-      return contact ? `${contact.first_name} ${contact.last_name}` : 'Unknown';
+    const relType = activity?.related_to?.type;
+    const relId = activity?.related_to?.id || activity?.contact_id;
+    if (relType === 'contact' || (!relType && relId)) {
+      const contact = accessibleContacts.find((c) => c.id === relId);
+      return contact ? `${contact.first_name || ''} ${contact.last_name || ''}`.trim() || contact.email || 'Contact' : 'Algemeen';
     }
-    if (activity.related_to.type === 'deal') {
-      const deal = accessibleDeals.find((d) => d.id === activity.related_to.id);
-      return deal?.name || 'Unknown';
+    if (relType === 'deal') {
+      const deal = accessibleDeals.find((d) => d.id === relId);
+      return deal?.name || 'Deal';
     }
-    return 'Unknown';
+    return activity?.company_name || 'Algemeen';
   };
 
   const getActivityIcon = (type: string) => {
@@ -197,7 +202,7 @@ export function ActivitiesPage() {
       header: 'Titel',
       cell: ({ row }: { row: { original: typeof activities[0] } }) => (
         <div>
-          <p className="font-semibold text-sm">{row.original.title}</p>
+          <p className="font-semibold text-sm">{row.original.title || 'Activiteit'}</p>
           {row.original.description && (
             <p className="text-xs text-muted-foreground line-clamp-1">{row.original.description}</p>
           )}
@@ -209,7 +214,9 @@ export function ActivitiesPage() {
       header: 'Gekoppeld aan',
       cell: ({ row }: { row: { original: typeof activities[0] } }) => (
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-[10px] capitalize font-medium">{row.original.related_to.type}</Badge>
+          <Badge variant="outline" className="text-[10px] capitalize font-medium">
+            {row.original.related_to?.type || (row.original.contact_id ? 'contact' : 'algemeen')}
+          </Badge>
           <span className="text-xs">{getRelatedName(row.original)}</span>
         </div>
       ),

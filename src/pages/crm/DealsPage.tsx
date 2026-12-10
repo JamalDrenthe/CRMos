@@ -187,7 +187,7 @@ interface StageColumnProps {
 
 function StageColumn({ stage, deals, onEdit, onViewDetails, onDelete }: StageColumnProps) {
   const stageDeals = deals.filter((d) => d.stage === stage.id);
-  const totalValue = stageDeals.reduce((sum, d) => sum + d.value, 0);
+  const totalValue = stageDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
 
   const { setNodeRef } = useSortable({
     id: stage.id,
@@ -356,12 +356,12 @@ export function DealsPage() {
 
   const filteredDeals = accessibleDeals.filter(
     (deal) =>
-      deal.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      deal.company_name?.toLowerCase().includes(searchQuery.toLowerCase())
+      (deal.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (deal.company_name || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + d.value, 0);
-  const wonValue = accessibleDeals.filter((d) => d.stage === 'closed-won' || d.stage === 'won').reduce((sum, d) => sum + d.value, 0);
+  const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const wonValue = accessibleDeals.filter((d) => d.stage === 'closed-won' || d.stage === 'won').reduce((sum, d) => sum + (Number(d.value) || 0), 0);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const handleAddDeal = async () => {
@@ -678,7 +678,7 @@ export function DealsPage() {
                       (c.company_id === viewingDeal.company_id ||
                         (c.company &&
                           viewingDeal.company_name &&
-                          c.company.toLowerCase() === viewingDeal.company_name.toLowerCase()))
+                          (c.company || '').toLowerCase() === (viewingDeal.company_name || '').toLowerCase()))
                   );
                 if (!linkedContact) return null;
                 const contactTags = Array.from(

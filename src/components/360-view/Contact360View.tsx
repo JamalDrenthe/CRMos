@@ -168,8 +168,11 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
   }, [deals, contactId]);
 
   const contactActivities = useMemo(() => {
+    if (!contactId) return [];
     return activities.filter(
-      (a) => (a.related_to.type === 'contact' && a.related_to.id === contactId) || a.contact_id === contactId
+      (a) =>
+        (a?.related_to?.type === 'contact' && a?.related_to?.id === contactId) ||
+        a?.contact_id === contactId
     );
   }, [activities, contactId]);
 
@@ -1401,9 +1404,9 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                     <CardContent className="p-4 space-y-2">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="font-bold text-sm text-foreground">{deal.name}</p>
+                          <p className="font-bold text-sm text-foreground">{deal.name || 'Naamloze deal'}</p>
                           <p className="text-xs text-muted-foreground">
-                            €{deal.value.toLocaleString('nl-NL')} • {deal.probability}% sluitingskans
+                            €{(Number(deal.value) || 0).toLocaleString('nl-NL')} • {deal.probability ?? 0}% sluitingskans
                           </p>
                         </div>
                         <Badge

@@ -378,7 +378,7 @@ export const useRecruitmentStore = create<RecruitmentState>()(
 
         for (const ncJob of NO_CURE_NO_PAY_JOBS) {
           const exists = currentJobs.some(
-            (j) => j.id === ncJob.id || j.title.toLowerCase() === ncJob.title.toLowerCase()
+            (j) => j.id === ncJob.id || (j.title || '').toLowerCase() === ncJob.title.toLowerCase()
           );
           if (!exists) {
             missingJobs.push({
@@ -416,14 +416,14 @@ export const useRecruitmentStore = create<RecruitmentState>()(
       },
 
       searchCandidates: (query) => {
-        const lowerQuery = query.toLowerCase();
+        const lowerQuery = (query || '').toLowerCase();
         return get().candidates.filter(
           (c) =>
-            c.first_name.toLowerCase().includes(lowerQuery) ||
-            c.last_name.toLowerCase().includes(lowerQuery) ||
-            c.email.toLowerCase().includes(lowerQuery) ||
+            (c.first_name || '').toLowerCase().includes(lowerQuery) ||
+            (c.last_name || '').toLowerCase().includes(lowerQuery) ||
+            (c.email || '').toLowerCase().includes(lowerQuery) ||
             c.vvc_tag?.toLowerCase().includes(lowerQuery) ||
-            c.skills.some((s) => s.toLowerCase().includes(lowerQuery))
+            (c.skills || []).some((s) => (s || '').toLowerCase().includes(lowerQuery))
         );
       },
 

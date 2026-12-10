@@ -83,7 +83,12 @@ export function RayonMap({
 
   // Toon zowel B2B bedrijfspanden (is_commercial) als daadwerkelijk bezochte deuren op de kaart (negeer reguliere woonhuizen)
   const activePins = useMemo(() => {
-    const list = (propPins || storePins).filter((p) => p.is_commercial || p.current_status !== 'unvisited');
+    const list = (propPins || storePins).filter(
+      (p) =>
+        Number.isFinite(Number(p.longitude)) &&
+        Number.isFinite(Number(p.latitude)) &&
+        (p.is_commercial || p.current_status !== 'unvisited')
+    );
     if (territory) {
       return list.filter((p) => p.territory_id === territory.id || !p.territory_id);
     }
@@ -114,11 +119,18 @@ export function RayonMap({
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    let initialCenter: [number, number] = openMapConfig.defaultCenter || [4.8891, 52.3732];
-    if (territory?.geometry?.coordinates?.[0]?.[0]) {
-      const firstCoord = territory.geometry.coordinates[0][0];
-      initialCenter = [firstCoord[0], firstCoord[1]];
-    } else if (activePins.length > 0) {
+    const isValidCoord = (lng: unknown, lat: unknown): boolean =>
+      typeof lng === 'number' && typeof lat === 'number' && Number.isFinite(lng) && Number.isFinite(lat);
+
+    let initialCenter: [number, number] =
+      openMapConfig.defaultCenter && isValidCoord(openMapConfig.defaultCenter[0], openMapConfig.defaultCenter[1])
+        ? openMapConfig.defaultCenter
+        : [4.8891, 52.3732];
+
+    const firstTerritoryCoord = territory?.geometry?.coordinates?.[0]?.[0];
+    if (firstTerritoryCoord && isValidCoord(firstTerritoryCoord[0], firstTerritoryCoord[1])) {
+      initialCenter = [firstTerritoryCoord[0], firstTerritoryCoord[1]];
+    } else if (activePins.length > 0 && isValidCoord(activePins[0].longitude, activePins[0].latitude)) {
       initialCenter = [activePins[0].longitude, activePins[0].latitude];
     }
 
@@ -298,10 +310,10 @@ export function RayonMap({
       el.className = 'd2d-pin-element cursor-pointer transition-transform hover:scale-125';
       const color = getStatusColor(pin.current_status, pin.is_commercial);
       const borderStyle = '2.5px solid #ffffff';
-      el.title = pin.business_name || `${pin.street} ${pin.house_number}`;
+      el.title = pin.business_name || `${pin.street || ''} ${pin.house_number || ''}`.trim() || 'Locatie';
 
       const label = document.createElement('div');
-      label.textContent = pin.house_number.slice(0, 4);
+      label.textContent = (pin.house_number || '•').slice(0, 4);
       label.style.cssText = `background-color: ${color}; width: 26px; height: 26px; border-radius: ${pin.is_commercial ? '8px' : '50%'}; border: ${borderStyle}; box-shadow: 0 3px 8px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: 800; font-family: system-ui, sans-serif;`;
       el.appendChild(label);
 

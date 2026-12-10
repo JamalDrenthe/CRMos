@@ -351,7 +351,7 @@ export function CampaignsPage() {
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">Doel Contacten</p>
             <p className="text-2xl font-bold">
-              {accessibleCampaigns.reduce((sum, c) => sum + c.target_contacts, 0).toLocaleString()}
+              {accessibleCampaigns.reduce((sum, c) => sum + (Number(c.target_contacts) || 0), 0).toLocaleString()}
             </p>
           </CardContent>
         </Card>
@@ -360,7 +360,7 @@ export function CampaignsPage() {
             <p className="text-sm text-muted-foreground">Gem. Conversie</p>
             <p className="text-2xl font-bold text-purple-500">
               {accessibleCampaigns.length > 0
-                ? (accessibleCampaigns.reduce((sum, c) => sum + c.conversion_rate, 0) / accessibleCampaigns.length).toFixed(1)
+                ? (accessibleCampaigns.reduce((sum, c) => sum + (Number(c.conversion_rate) || 0), 0) / accessibleCampaigns.length).toFixed(1)
                 : '0.0'}%
             </p>
           </CardContent>

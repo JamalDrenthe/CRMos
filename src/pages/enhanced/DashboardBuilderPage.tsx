@@ -55,7 +55,7 @@ export function DashboardBuilderPage() {
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-lg bg-primary/5 p-3">
               <p className="text-sm text-muted-foreground">Pipeline</p>
-              <p className="text-xl font-bold">€{deals.reduce((sum, d) => sum + d.value, 0).toLocaleString()}</p>
+              <p className="text-xl font-bold">€{deals.reduce((sum, d) => sum + (Number(d.value) || 0), 0).toLocaleString()}</p>
             </div>
             <div className="rounded-lg bg-green-500/5 p-3">
               <p className="text-sm text-muted-foreground">Contacts</p>
@@ -130,9 +130,9 @@ export function DashboardBuilderPage() {
                   {entry.rank}
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-medium">{entry.user_name}</p>
+                  <p className="text-sm font-medium">{entry.user_name || 'Onbekend'}</p>
                 </div>
-                <span className="text-sm font-bold">{entry.points.toLocaleString()}</span>
+                <span className="text-sm font-bold">{(Number(entry.points) || 0).toLocaleString()}</span>
               </div>
             ))}
           </div>

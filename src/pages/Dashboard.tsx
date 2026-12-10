@@ -100,11 +100,11 @@ function PipelineOverview({ deals }: { deals: Deal[] }) {
 
   const getStageStats = (stageId: string) => {
     const stageDeals = deals.filter((d) => d.stage === stageId);
-    const value = stageDeals.reduce((sum, d) => sum + d.value, 0);
+    const value = stageDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
     return { count: stageDeals.length, value };
   };
 
-  const totalValue = deals.reduce((sum, d) => sum + d.value, 0);
+  const totalValue = deals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
 
   return (
     <Card className="lg:col-span-2 rounded-2xl border-border/60 min-w-0 overflow-hidden">
@@ -128,7 +128,7 @@ function PipelineOverview({ deals }: { deals: Deal[] }) {
                     <span>{stage.name}</span>
                     <Badge variant="secondary">{stats.count}</Badge>
                   </div>
-                  <span className="font-medium">€{stats.value.toLocaleString()}</span>
+                  <span className="font-medium">€{(Number(stats.value) || 0).toLocaleString()}</span>
                 </div>
                 <Progress value={percentage} className="h-2" />
               </div>
@@ -391,7 +391,7 @@ function RecentActivity({
 function TopDeals({ deals }: { deals: Deal[] }) {
   const topDeals = [...deals]
     .filter((d) => d.stage !== 'closed-won' && d.stage !== 'closed-lost')
-    .sort((a, b) => b.value - a.value)
+    .sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))
     .slice(0, 5);
 
   return (
@@ -404,12 +404,12 @@ function TopDeals({ deals }: { deals: Deal[] }) {
           {topDeals.map((deal) => (
             <div key={deal.id} className="flex items-center justify-between gap-2 min-w-0">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{deal.name}</p>
-                <p className="text-xs text-muted-foreground truncate">{deal.company_name}</p>
+                <p className="text-sm font-medium truncate">{deal.name || 'Naamloze deal'}</p>
+                <p className="text-xs text-muted-foreground truncate">{deal.company_name || 'Geen bedrijf'}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-sm font-medium">€{deal.value.toLocaleString()}</p>
-                <Badge variant="outline" className="text-xs">{deal.stage}</Badge>
+                <p className="text-sm font-medium">€{(Number(deal.value) || 0).toLocaleString()}</p>
+                <Badge variant="outline" className="text-xs">{deal.stage || 'lead'}</Badge>
               </div>
             </div>
           ))}
@@ -446,13 +446,13 @@ function LeaderboardWidget() {
               </div>
               <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={entry.avatar} />
-                <AvatarFallback>{entry.user_name.charAt(0)}</AvatarFallback>
+                <AvatarFallback>{(entry.user_name || 'U').charAt(0)}</AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{entry.user_name}</p>
+                <p className="text-sm font-medium truncate">{entry.user_name || 'Onbekend'}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-sm font-bold">{entry.points.toLocaleString()}</p>
+                <p className="text-sm font-bold">{(Number(entry.points) || 0).toLocaleString()}</p>
                 <p className="text-xs text-muted-foreground">pts</p>
               </div>
             </div>
@@ -589,7 +589,7 @@ function FieldSalesStats() {
               <CardDescription>Laatste deur-tot-deur updates door buitendienst verkopers</CardDescription>
             </div>
             <Button variant="outline" size="sm" asChild className="rounded-full text-xs">
-              <a href="/enhanced/territories">Open Gebiedskaarten &rarr;</a>
+              <a href="/territories">Open Gebiedskaarten &rarr;</a>
             </Button>
           </div>
         </CardHeader>
@@ -603,7 +603,7 @@ function FieldSalesStats() {
                   </div>
                   <div>
                     <p className="font-semibold text-xs text-foreground">
-                      {pin.business_name || `${pin.street} ${pin.house_number}`}
+                      {pin.business_name || `${pin.street || ''} ${pin.house_number || ''}`.trim() || 'Onbekend adres'}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {pin.postal_code} {pin.city} {pin.assigned_agent_name ? `• ${pin.assigned_agent_name}` : ''}
@@ -620,7 +620,7 @@ function FieldSalesStats() {
                   }
                   className="capitalize text-[10px]"
                 >
-                  {pin.current_status.replace('_', ' ')}
+                  {(pin.current_status || 'onbekend').replace(/_/g, ' ')}
                 </Badge>
               </div>
             ))}
@@ -899,9 +899,9 @@ export function Dashboard() {
   };
 
   // Calculate stats from accessible records
-  const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + d.value, 0);
+  const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   const wonDeals = accessibleDeals.filter((d) => d.stage === 'closed-won');
-  const wonRevenue = wonDeals.reduce((sum, d) => sum + d.value, 0);
+  const wonRevenue = wonDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   const activeDeals = accessibleDeals.filter((d) => d.stage !== 'closed-won' && d.stage !== 'closed-lost').length;
 
   return (

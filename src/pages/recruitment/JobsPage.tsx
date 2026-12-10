@@ -87,9 +87,9 @@ export function JobsPage() {
   const filteredJobs = useMemo(() => {
     return accessibleJobs.filter(
       (job) =>
-        job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.location.toLowerCase().includes(searchQuery.toLowerCase())
+        (job.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (job.department || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (job.location || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [accessibleJobs, searchQuery]);
 

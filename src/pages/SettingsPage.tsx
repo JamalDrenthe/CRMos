@@ -99,7 +99,7 @@ export function SettingsPage() {
   const linkedCrmContact = contacts.find(
     (c) =>
       c.id === `contact_usr_${user?.id}` ||
-      (user?.email && c.email.toLowerCase() === user.email.toLowerCase()) ||
+      (user?.email && (c.email || '').toLowerCase() === user.email.toLowerCase()) ||
       (c.vvc_tag && c.vvc_tag.toLowerCase() === profileVvcTag.toLowerCase())
   );
 

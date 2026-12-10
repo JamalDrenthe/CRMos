@@ -163,23 +163,23 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
     const searchTerm = query.toLowerCase().trim();
     deals.forEach((deal) => {
       if (
-        deal.name.toLowerCase().includes(searchTerm) ||
-        deal.company_name?.toLowerCase().includes(searchTerm)
+        (deal.name || '').toLowerCase().includes(searchTerm) ||
+        (deal.company_name || '').toLowerCase().includes(searchTerm)
       ) {
         allResults.push({
           type: 'deal',
           item: deal,
-          title: deal.name,
-          subtitle: `€${deal.value.toLocaleString('nl-NL')} • ${deal.stage}`,
+          title: deal.name || 'Naamloze deal',
+          subtitle: `€${(Number(deal.value) || 0).toLocaleString('nl-NL')} • ${deal.stage || 'lead'}`,
         });
       }
     });
 
     jobs.forEach((job) => {
       if (
-        job.title.toLowerCase().includes(searchTerm) ||
-        job.department.toLowerCase().includes(searchTerm) ||
-        job.location.toLowerCase().includes(searchTerm)
+        (job.title || '').toLowerCase().includes(searchTerm) ||
+        (job.department || '').toLowerCase().includes(searchTerm) ||
+        (job.location || '').toLowerCase().includes(searchTerm)
       ) {
         allResults.push({
           type: 'job',

@@ -914,7 +914,7 @@ export function CandidatesPage() {
                     c.id === `contact_cand_${viewingCandidate.id}` ||
                     c.vvc_tag === candTag ||
                     (viewingCandidate.email &&
-                      c.email?.toLowerCase() === viewingCandidate.email.toLowerCase())
+                      (c.email || '').toLowerCase() === (viewingCandidate.email || '').toLowerCase())
                 );
                 const allTags = Array.from(
                   new Set([

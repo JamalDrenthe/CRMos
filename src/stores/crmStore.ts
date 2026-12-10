@@ -43,13 +43,17 @@ function mergeEcosystemCompanies(existingCompanies: Company[]): {
   addedCompanies: Company[];
 } {
   const result = existingCompanies.map((comp) => {
-    const primaryTag = comp.company_tag || formatCompanyTag(comp.name);
-    const allTags = Array.from(new Set([primaryTag, ...(comp.company_tags || [])].filter(Boolean)));
-    if (comp.company_tag === primaryTag && comp.company_tags?.length === allTags.length) {
+    const safeName = typeof comp.name === 'string' ? comp.name : '';
+    const primaryTag = comp.company_tag || formatCompanyTag(safeName);
+    const allTags = Array.from(
+      new Set([primaryTag, ...(comp.company_tags || [])].filter((t): t is string => typeof t === 'string' && t.length > 0))
+    );
+    if (comp.company_tag === primaryTag && comp.company_tags?.length === allTags.length && typeof comp.name === 'string') {
       return comp;
     }
     return {
       ...comp,
+      name: safeName,
       company_tag: primaryTag,
       company_tags: allTags,
     };
@@ -62,7 +66,7 @@ function mergeEcosystemCompanies(existingCompanies: Company[]): {
     const exists = result.some(
       (c) =>
         c.id === eco.id ||
-        c.name.trim().toLowerCase() === eco.name.trim().toLowerCase() ||
+        (c.name || '').trim().toLowerCase() === eco.name.trim().toLowerCase() ||
         (c.company_tag && eco.company_tag && c.company_tag.toLowerCase() === eco.company_tag.toLowerCase())
     );
     if (!exists) {
@@ -582,7 +586,7 @@ export const useCRMStore = create<CRMState>()(
           score,
           lifetime_value: get()
             .deals.filter((d) => d.contact_id === contactId && (d.stage === 'closed-won' || d.stage === 'won'))
-            .reduce((sum, d) => sum + d.value, 0),
+            .reduce((sum, d) => sum + (Number(d.value) || 0), 0),
           interactions_count: interactions,
           emails_sent,
           emails_opened: Math.floor(emails_sent * 0.7),
@@ -597,13 +601,13 @@ export const useCRMStore = create<CRMState>()(
 
       getActivitiesByContact: (contactId) => {
         return get().activities.filter(
-          (a) => (a.related_to.type === 'contact' && a.related_to.id === contactId) || a.contact_id === contactId
+          (a) => (a?.related_to?.type === 'contact' && a?.related_to?.id === contactId) || a?.contact_id === contactId
         );
       },
 
       getTimelineForContact: (contactId) => {
         const contactActivities = get().activities.filter(
-          (a) => (a.related_to.type === 'contact' && a.related_to.id === contactId) || a.contact_id === contactId
+          (a) => (a?.related_to?.type === 'contact' && a?.related_to?.id === contactId) || a?.contact_id === contactId
         );
         const contactDeals = get().deals.filter((d) => d.contact_id === contactId);
 
@@ -611,9 +615,9 @@ export const useCRMStore = create<CRMState>()(
           ...contactActivities.map((act) => ({
             id: act.id,
             type: (act.type === 'task' ? 'note' : act.type) as TimelineEvent['type'],
-            title: act.title,
+            title: act.title || 'Activiteit',
             description: act.description,
-            timestamp: act.completed_at || act.due_date || act.created_at,
+            timestamp: act.completed_at || act.due_date || act.created_at || new Date().toISOString(),
             user_id: act.assigned_to || 'user1',
           })),
           ...contactDeals.map((deal) => ({
@@ -623,9 +627,9 @@ export const useCRMStore = create<CRMState>()(
               : deal.stage === 'closed-lost'
               ? 'deal_lost'
               : 'deal_created') as TimelineEvent['type'],
-            title: deal.name,
-            description: `Waarde: €${deal.value.toLocaleString('nl-NL')} (${deal.stage})`,
-            timestamp: deal.updated_at || deal.created_at,
+            title: deal.name || 'Naamloze deal',
+            description: `Waarde: €${(Number(deal.value) || 0).toLocaleString('nl-NL')} (${deal.stage || 'onbekend'})`,
+            timestamp: deal.updated_at || deal.created_at || new Date().toISOString(),
             user_id: deal.assigned_to || 'user1',
           })),
         ];
@@ -989,7 +993,7 @@ export const useCRMStore = create<CRMState>()(
         });
 
         // Als de uitgenodigde persoon de momenteel ingelogde gebruiker is, voeg de uitnodiging en tag ook direct aan zijn profiel toe
-        if (authUser && authUser.email.toLowerCase() === contact.email.toLowerCase()) {
+        if (authUser && (authUser.email || '').toLowerCase() === (contact.email || '').toLowerCase() && Boolean(authUser.email)) {
           useAuthStore.getState().updateUser({
             company_tags: Array.from(new Set([...(authUser.company_tags || []), companyTag])),
             company_invitations: [
@@ -1035,7 +1039,7 @@ export const useCRMStore = create<CRMState>()(
         });
 
         const authUser = useAuthStore.getState().user;
-        if (authUser && targetInv && authUser.email.toLowerCase() === contact.email.toLowerCase()) {
+        if (authUser && targetInv && Boolean(authUser.email) && (authUser.email || '').toLowerCase() === (contact.email || '').toLowerCase()) {
           useAuthStore.getState().updateUser({
             company_name: targetInv.company_name,
             company_invitations: (authUser.company_invitations || []).map((inv) =>
@@ -1058,14 +1062,14 @@ export const useCRMStore = create<CRMState>()(
       },
 
       searchDeals: (query) => {
-        const lowerQuery = query.toLowerCase().trim();
+        const lowerQuery = (query || '').toLowerCase().trim();
         if (!lowerQuery) return get().deals;
         return get().deals.filter(
           (d) =>
-            d.name.toLowerCase().includes(lowerQuery) ||
-            d.company_name?.toLowerCase().includes(lowerQuery) ||
-            d.contact_name?.toLowerCase().includes(lowerQuery) ||
-            d.stage?.toLowerCase().includes(lowerQuery)
+            (d.name || '').toLowerCase().includes(lowerQuery) ||
+            (d.company_name || '').toLowerCase().includes(lowerQuery) ||
+            (d.contact_name || '').toLowerCase().includes(lowerQuery) ||
+            (d.stage || '').toLowerCase().includes(lowerQuery)
         );
       },
     }),
