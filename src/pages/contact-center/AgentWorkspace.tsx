@@ -16,7 +16,6 @@ import { toast } from 'sonner';
 import {
   Phone,
   PhoneOff,
-  Star,
   Clock,
   TrendingUp,
   ChevronRight,
@@ -125,7 +124,7 @@ export function AgentWorkspace() {
       addActivity({
         type: 'call',
         title: `Outbound Call (${disposition}): ${activeCall.contact_name}`,
-        description: notes || `Gespreksduur: ${Math.floor(callDuration / 60)}m ${callDuration % 60}s. Beoordeling: ${callRating || '-'}/5 sterren.`,
+        description: notes || `Gespreksduur: ${Math.floor(callDuration / 60)}m ${callDuration % 60}s. Beoordeling: ${callRating || '-'}/5.`,
         related_to: {
           type: 'contact',
           id: activeCall.contact_id || 'general',
@@ -162,14 +161,14 @@ export function AgentWorkspace() {
     : null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="flex min-w-0 max-w-full flex-col gap-4 sm:gap-6">
+      <div className="flex min-w-0 items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Belwerkplek</h1>
-          <p className="text-muted-foreground">Kies een contact, open je telefoonkiezer en registreer de uitkomst.</p>
+          <h1 className="text-2xl font-bold sm:text-3xl">Belwerkplek</h1>
+          <p className="text-sm text-muted-foreground sm:text-base">Kies een contact, open je telefoonkiezer en registreer de uitkomst.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="px-3 py-1">
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <Badge variant="outline" className="whitespace-nowrap px-3 py-1">
             <span className="mr-2">Hotkeys:</span>
             <kbd className="rounded bg-muted px-1 text-xs">C</kbd>=Zoek
             <kbd className="ml-1 rounded bg-muted px-1 text-xs">W</kbd>=Afronden
@@ -178,50 +177,50 @@ export function AgentWorkspace() {
       </div>
 
       {/* Stats */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="order-2 grid min-w-0 grid-cols-2 gap-2.5 md:order-none md:grid-cols-4 md:gap-4">
         <Card>
-          <CardContent className="p-4">
-            <p className="text-sm text-muted-foreground">Calls Made</p>
+          <CardContent className="min-w-0 p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground sm:text-sm">Gebeld</p>
             <p className="text-2xl font-bold">{todayStats.callsMade}</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4">
-            <p className="text-sm text-muted-foreground">Completed</p>
+          <CardContent className="min-w-0 p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground sm:text-sm">Afgerond</p>
             <p className="text-2xl font-bold text-green-500">{todayStats.callsCompleted}</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4">
-            <p className="text-sm text-muted-foreground">Avg Duration</p>
+          <CardContent className="min-w-0 p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground sm:text-sm">Gem. duur</p>
             <p className="text-2xl font-bold">{Math.floor(todayStats.avgDuration / 60)}:{String(todayStats.avgDuration % 60).padStart(2, '0')}</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4">
-            <p className="text-sm text-muted-foreground">Conversion</p>
+          <CardContent className="min-w-0 p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground sm:text-sm">Conversie</p>
             <p className="text-2xl font-bold text-purple-500">{todayStats.conversionRate}%</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="order-1 grid min-w-0 gap-4 md:order-none lg:grid-cols-3 lg:gap-6">
         {/* Call Controls */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
+        <Card className="min-w-0 lg:col-span-2">
+          <CardHeader className="p-4 sm:p-6">
             <CardTitle>Gespreksregistratie</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="min-w-0 px-4 pb-4 sm:px-6 sm:pb-6">
             {!activeCall ? (
-              <div className="space-y-6 py-4">
-                <div className="flex flex-col items-center justify-center py-6 border-b border-border/60">
-                  <div className="mb-4 rounded-full bg-primary/10 p-5">
-                    <Phone className="h-10 w-10 text-primary" />
+              <div className="min-w-0 space-y-4 sm:space-y-6 sm:py-4">
+                <div className="flex flex-col items-center justify-center border-b border-border/60 pb-4 text-center sm:py-6">
+                  <div className="mb-2 rounded-full bg-primary/10 p-3 sm:mb-4 sm:p-5">
+                    <Phone className="h-6 w-6 text-primary sm:h-10 sm:w-10" />
                   </div>
                   <p className="mb-1 text-lg font-bold">Bellen via Outbound Werkplek</p>
-                  <p className="mb-4 text-xs text-muted-foreground">
+                  <p className="mb-3 max-w-full text-xs text-muted-foreground sm:mb-4">
                     {contacts.length > 0 
-                      ? `Kies een contact om de telefoonkiezer te openen. Druk op C om te zoeken (${contacts.length} contacten in teams)`
+                      ? `Kies een contact om de telefoonkiezer te openen (${contacts.length} contacten in teams)`
                       : 'Geen contacten gevonden. Voeg contacten toe via het CRM menu.'}
                   </p>
                   <Button size="lg" onClick={() => handleStartCall()} disabled={contacts.length === 0} className="rounded-full px-6">
@@ -238,11 +237,12 @@ export function AgentWorkspace() {
                       ref={searchInput}
                       value={contactSearchQuery}
                       onChange={(e) => setContactSearchQuery(e.target.value)}
-                      placeholder="Zoek contact op naam (bijv. Reyhan, Julius, Boas), 06-nummer, #tag of team..."
-                      className="pl-9 h-9 text-xs rounded-xl"
+                      aria-label="Zoek contact op naam, nummer, tag of team"
+                      placeholder="Naam, nummer, tag of team…"
+                      className="h-11 min-w-0 rounded-xl pl-9 text-base sm:text-sm"
                     />
                   </div>
-                  <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                  <div className="min-w-0 space-y-2 sm:max-h-[340px] sm:overflow-y-auto sm:pr-1">
                     {smartSearchContacts(contacts, contactSearchQuery)
                       .slice(0, 8)
                       .map((c) => {
@@ -252,34 +252,34 @@ export function AgentWorkspace() {
                         return (
                           <div
                             key={c.id}
-                            className="p-3 rounded-xl border border-border/60 bg-card hover:border-primary/40 flex items-center justify-between gap-3 transition-all"
+                            className="p-3 rounded-xl border border-border/60 bg-card hover:border-primary/40 flex min-w-0 flex-col gap-2 transition-all sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                           >
                             <div className="min-w-0 space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold text-xs sm:text-sm text-foreground">
+                                <span className="min-w-0 break-words text-sm font-bold text-foreground">
                                   {c.first_name} {c.last_name}
                                 </span>
-                                <Badge variant="outline" className="text-[10px]">
+                                <Badge variant="outline" className="max-w-full break-all text-[10px]">
                                   {c.team_name || 'Team Jamal Drenthe'} ({(c.team_status || 'active') === 'active' ? 'Actief' : 'Passief'})
                                 </Badge>
                               </div>
-                              <p className="text-[11px] text-muted-foreground truncate">
+                              <p className="break-words text-xs text-muted-foreground sm:truncate">
                                 {c.phone || 'Geen telefoon'} • {c.email || 'Geen e-mail'} • Via {c.referred_by_name || 'Jamal Drenthe'}
                               </p>
                               <div className="flex flex-wrap gap-1">
                                 {cTags.slice(0, 4).map((t) => (
-                                  <Badge key={t} variant="secondary" className="text-[9px] px-1.5 py-0">
+                                  <Badge key={t} variant="secondary" className="max-w-full break-all px-1.5 py-0 text-[10px]">
                                     {t}
                                   </Badge>
                                 ))}
                               </div>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center sm:gap-1.5">
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() => setSelectedContactId(c.id)}
-                                className="h-8 rounded-xl text-xs gap-1"
+                                className="min-h-11 whitespace-normal rounded-xl text-xs gap-1 sm:min-h-8"
                               >
                                 <Eye className="h-3.5 w-3.5" />
                                 <span>Profiel &amp; Tags</span>
@@ -287,7 +287,7 @@ export function AgentWorkspace() {
                               <Button
                                 size="sm"
                                 disabled={!cleanPhoneNumber(c.phone || c.mobile)} onClick={() => handleStartCall(c)}
-                                className="h-8 rounded-xl text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                className="min-h-11 rounded-xl bg-emerald-600 text-xs text-white hover:bg-emerald-700 sm:min-h-8"
                               >
                                 <Phone className="h-3.5 w-3.5" />
                                 <span>Bel</span>
@@ -312,10 +312,13 @@ export function AgentWorkspace() {
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
+                        type="button"
                         onClick={() => setCallRating(star)}
-                        className={`rounded-full p-2 ${callRating >= star ? 'bg-yellow-500 text-white' : 'bg-muted'}`}
+                        aria-label={`Beoordeling ${star} van 5`}
+                        aria-pressed={callRating === star}
+                        className={`h-11 min-w-0 flex-1 rounded-xl font-semibold sm:flex-none sm:w-11 ${callRating === star ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}
                       >
-                        <Star className="h-5 w-5" />
+                        {star}
                       </button>
                     ))}
                   </div>
@@ -330,24 +333,24 @@ export function AgentWorkspace() {
                     className="mb-4 text-xs"
                   />
                   <p className="mb-2 text-sm font-medium">Selecteer Dispositie (Opslaan in CRM):</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button variant="outline" onClick={() => handleDisposition('Afspraak Gemaakt')} className="justify-start border-emerald-500/40 hover:bg-emerald-500/10 text-emerald-600 font-semibold">
+                  <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                    <Button variant="outline" onClick={() => handleDisposition('Afspraak Gemaakt')} className="min-h-11 justify-start whitespace-normal text-left border-emerald-500/40 hover:bg-emerald-500/10 text-emerald-600 font-semibold">
                       <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-500" />
                       Afspraak Gemaakt
                     </Button>
-                    <Button variant="outline" onClick={() => handleDisposition('Interested')} className="justify-start">
+                    <Button variant="outline" onClick={() => handleDisposition('Interested')} className="min-h-11 justify-start whitespace-normal text-left">
                       <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" />
                       Geïnteresseerd (Warm)
                     </Button>
-                    <Button variant="outline" onClick={() => handleDisposition('Callback')} className="justify-start">
+                    <Button variant="outline" onClick={() => handleDisposition('Callback')} className="min-h-11 justify-start whitespace-normal text-left">
                       <Clock className="mr-2 h-4 w-4 text-blue-500" />
                       Terugbellen
                     </Button>
-                    <Button variant="outline" onClick={() => handleDisposition('Not Interested')} className="justify-start">
+                    <Button variant="outline" onClick={() => handleDisposition('Not Interested')} className="min-h-11 justify-start whitespace-normal text-left">
                       <XCircle className="mr-2 h-4 w-4 text-red-500" />
                       Geen Interesse
                     </Button>
-                    <Button variant="outline" onClick={() => handleDisposition('No Answer')} className="justify-start">
+                    <Button variant="outline" onClick={() => handleDisposition('No Answer')} className="min-h-11 justify-start whitespace-normal text-left">
                       <PhoneOff className="mr-2 h-4 w-4 text-gray-500" />
                       Geen Gehoor / Voicemail
                     </Button>
@@ -358,8 +361,8 @@ export function AgentWorkspace() {
               <div className="space-y-6">
                 {/* Contact Info with Full Details, Team, Active/Passive & Inline Tagging */}
                 <div className="rounded-2xl bg-muted/50 border border-border/60 p-4 space-y-3">
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16">
+                  <div className="flex flex-wrap items-start gap-3 sm:items-center sm:gap-4">
+                    <Avatar className="h-12 w-12 shrink-0 sm:h-16 sm:w-16">
                       <AvatarImage src={currentContact?.avatar} />
                       <AvatarFallback>
                         {currentContact?.first_name?.[0]}{currentContact?.last_name?.[0]}
@@ -367,7 +370,7 @@ export function AgentWorkspace() {
                     </Avatar>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-xl font-bold">{activeCall.contact_name}</p>
+                        <p className="min-w-0 break-words text-lg font-bold sm:text-xl">{activeCall.contact_name}</p>
                         {currentContact && (
                           <Badge variant="outline" className="text-xs">
                             <Users className="h-3 w-3 mr-1" />
@@ -376,7 +379,7 @@ export function AgentWorkspace() {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="break-all text-sm text-muted-foreground">
                         {activeCall.to_number} {currentContact?.email ? `• ${currentContact.email}` : ''}
                       </p>
                       <p className="text-xs text-muted-foreground">
@@ -386,9 +389,9 @@ export function AgentWorkspace() {
                         </strong>
                       </p>
                     </div>
-                    <div className="text-right space-y-1">
+                    <div className="w-full space-y-1 sm:w-auto sm:text-right">
                       <p className="text-3xl font-mono font-bold">{formatDuration(callDuration)}</p>
-                      <div className="flex items-center gap-1.5 justify-end">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                         <Badge variant="secondary">Handmatige registratie</Badge>
                         {currentContact && (
                           <Button
@@ -501,7 +504,7 @@ export function AgentWorkspace() {
         </Card>
 
         {/* Side Panel */}
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
           {/* Today's Progress */}
           <Card>
             <CardHeader>

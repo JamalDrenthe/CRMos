@@ -53,6 +53,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -71,7 +72,7 @@ type ContactFilterMode =
 
 export function ContactsPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     contacts,
     companies,
@@ -122,6 +123,17 @@ export function ContactsPage() {
   const [pageSize, setPageSize] = useState(25);
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const openNewContactFromHeader = searchParams.get('new') === '1';
+  const handleAddDialogOpenChange = (next: boolean) => {
+    setIsAddDialogOpen(next);
+    if (!next && openNewContactFromHeader) {
+      setSearchParams((previous) => {
+        const updated = new URLSearchParams(previous);
+        updated.delete('new');
+        return updated;
+      }, { replace: true });
+    }
+  };
   const [customTagsString, setCustomTagsString] = useState('');
   const [newContact, setNewContact] = useState({
     first_name: '',
@@ -277,7 +289,7 @@ export function ContactsPage() {
         user_name: user?.name || 'CRMos Gebruiker',
         new_values: newContact,
       });
-      setIsAddDialogOpen(false);
+      handleAddDialogOpenChange(false);
       setCustomTagsString('');
       setNewContact({
         first_name: '',
@@ -718,22 +730,23 @@ export function ContactsPage() {
             Zoek een contact, voeg iemand toe of plan de volgende afspraak.
           </p>
         </div>
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <Dialog open={isAddDialogOpen || openNewContactFromHeader} onOpenChange={handleAddDialogOpenChange}>
           <DialogTrigger asChild>
             <Button className="rounded-full shadow-sm gap-1.5 h-10 px-5 text-xs font-semibold">
               <Plus className="h-4 w-4" />
               <span>Nieuw contact</span>
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-lg rounded-2xl max-h-[85dvh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-base font-bold">Contactpersoon / Recruit toevoegen</DialogTitle>
+              <DialogDescription>Vul minimaal een voornaam in om het contact op te slaan.</DialogDescription>
             </DialogHeader>
             <div className="grid gap-3 py-2 text-xs sm:text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Voornaam</Label>
-                  <Input
+                  <Label htmlFor="create-contact-first-name" className="text-xs font-semibold">Voornaam</Label>
+                  <Input id="create-contact-first-name" autoComplete="given-name"
                     value={newContact.first_name}
                     onChange={(e) => setNewContact({ ...newContact, first_name: e.target.value })}
                     placeholder="Bijv. Reyhan"
@@ -741,8 +754,8 @@ export function ContactsPage() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Achternaam</Label>
-                  <Input
+                  <Label htmlFor="create-contact-last-name" className="text-xs font-semibold">Achternaam</Label>
+                  <Input id="create-contact-last-name" autoComplete="family-name"
                     value={newContact.last_name}
                     onChange={(e) => setNewContact({ ...newContact, last_name: e.target.value })}
                     placeholder="Bijv. Salesmates"

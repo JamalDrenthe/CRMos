@@ -152,6 +152,7 @@ export function View360Page() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [visibleCols, setVisibleCols] = useState<Record<ColumnKey, boolean>>(DEFAULT_VISIBLE_COLUMNS);
   const [denseMode, setDenseMode] = useState(true);
+  const [showMobileTable, setShowMobileTable] = useState(false);
   const [pageSize, setPageSize] = useState(50);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -490,16 +491,27 @@ export function View360Page() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Alle contacten in een snelle spreadsheet-weergave met kolomfilters, sortering en directe acties.
+            Zoek, sorteer en selecteer contacten. Open de tabel voor alle kolomfilters.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
+          <Button
+            size="sm"
+            variant={showMobileTable ? 'secondary' : 'outline'}
+            onClick={() => setShowMobileTable((visible) => !visible)}
+            aria-pressed={showMobileTable}
+            className="min-h-11 rounded-xl text-sm md:hidden"
+          >
+            {showMobileTable ? 'Toon kaarten' : 'Toon tabel'}
+          </Button>
+
           <Button
             size="sm"
             variant={showFilterRow ? 'secondary' : 'outline'}
             onClick={() => setShowFilterRow((v) => !v)}
-            className="h-8 rounded-xl text-xs gap-1.5"
+            aria-pressed={showFilterRow}
+            className={`min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8 ${showMobileTable ? '' : 'hidden md:inline-flex'}`}
           >
             <Filter className="h-3.5 w-3.5" />
             Filters
@@ -509,7 +521,8 @@ export function View360Page() {
             size="sm"
             variant="outline"
             onClick={() => setDenseMode((v) => !v)}
-            className="h-8 rounded-xl text-xs gap-1.5"
+            aria-pressed={denseMode}
+            className={`min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8 ${showMobileTable ? '' : 'hidden md:inline-flex'}`}
             title="Wissel tussen compacte Excel-rijen en ruime rijen"
           >
             <Rows3 className="h-3.5 w-3.5" />
@@ -518,7 +531,7 @@ export function View360Page() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" className="h-8 rounded-xl text-xs gap-1.5">
+              <Button size="sm" variant="outline" className={`min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8 ${showMobileTable ? '' : 'hidden md:inline-flex'}`}>
                 <Columns3 className="h-3.5 w-3.5" />
                 Kolommen
               </Button>
@@ -545,7 +558,7 @@ export function View360Page() {
             size="sm"
             variant="outline"
             onClick={handleExportCsv}
-            className="h-8 rounded-xl text-xs gap-1.5"
+            className="min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8"
           >
             <Download className="h-3.5 w-3.5" />
             Excel / CSV
@@ -555,8 +568,8 @@ export function View360Page() {
 
       {/* Toolbar: Search + Quick Dropdown Filters + Bulk Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-2.5 rounded-2xl border border-border/70 bg-card shadow-xs min-w-0">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="grid min-w-0 flex-1 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+          <div className="relative col-span-2 min-w-0 sm:min-w-[180px] sm:max-w-sm sm:flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={searchQuery}
@@ -564,8 +577,9 @@ export function View360Page() {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Snel zoeken in alle kolommen..."
-              className="pl-8 h-8 rounded-xl text-xs"
+              aria-label="Zoek in alle contacten"
+              placeholder="Zoek een contact…"
+              className="h-11 rounded-xl pl-8 text-base sm:text-sm md:h-8 md:text-xs"
             />
           </div>
 
@@ -576,7 +590,7 @@ export function View360Page() {
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-8 rounded-xl border border-input bg-background px-2.5 text-xs font-medium"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2.5 text-sm font-medium sm:w-auto md:h-8 md:text-xs"
           >
             <option value="all">Alle statussen</option>
             {statusOptions.map((st) => (
@@ -593,7 +607,7 @@ export function View360Page() {
               setTeamFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-8 rounded-xl border border-input bg-background px-2.5 text-xs font-medium"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2.5 text-sm font-medium sm:w-auto md:h-8 md:text-xs"
           >
             <option value="all">Alle teams</option>
             {teamOptions.map((tm) => (
@@ -610,7 +624,7 @@ export function View360Page() {
               setPhoneFilter(e.target.value as 'all' | 'has_phone' | 'no_phone');
               setCurrentPage(1);
             }}
-            className="h-8 rounded-xl border border-input bg-background px-2.5 text-xs font-medium"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2.5 text-sm font-medium sm:w-auto md:h-8 md:text-xs"
           >
             <option value="all">Alle nummers</option>
             <option value="has_phone">Met telefoon</option>
@@ -622,7 +636,7 @@ export function View360Page() {
               size="sm"
               variant="ghost"
               onClick={resetAllFilters}
-              className="h-8 rounded-xl text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+              className="min-h-11 rounded-xl text-xs text-muted-foreground hover:text-foreground gap-1 px-2 md:min-h-8"
             >
               <X className="h-3.5 w-3.5" />
               Wis filters
@@ -643,7 +657,7 @@ export function View360Page() {
                 setNewCallListName('');
                 setIsCallListDialogOpen(true);
               }}
-              className="h-8 rounded-xl text-xs gap-1.5"
+              className="min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8"
             >
               <ListChecks className="h-3.5 w-3.5" />
               In bellijst plaatsen
@@ -652,7 +666,7 @@ export function View360Page() {
               size="sm"
               variant="ghost"
               onClick={() => setSelectedIds([])}
-              className="h-8 rounded-xl text-xs px-2"
+              className="min-h-11 rounded-xl text-xs px-2 md:min-h-8"
             >
               Deselecteren
             </Button>
@@ -662,7 +676,106 @@ export function View360Page() {
 
       {/* Excel-style Spreadsheet Table */}
       <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden min-w-0">
-        <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
+        {!showMobileTable && (
+          <section aria-label="Contactkaarten" className="md:hidden">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  disabled={pageContacts.length === 0}
+                  onChange={toggleSelectAllPage}
+                  className="h-5 w-5 shrink-0 accent-primary"
+                />
+                Selecteer pagina
+              </label>
+              <Button size="sm" variant="ghost" className="min-h-11" onClick={() => toggleSort('name')} aria-label="Sorteer op naam">
+                Naam {renderSortIcon('name')}
+              </Button>
+            </div>
+            {isInitialLoading || pageContacts.length === 0 ? (
+              <p role="status" className="px-3 py-8 text-center text-sm text-muted-foreground">
+                {isInitialLoading ? 'Contacten laden…' : 'Geen contacten gevonden met de huidige filters.'}
+              </p>
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {pageContacts.map((contact) => {
+                  const fullName = getContactFullName(contact);
+                  const cleanPhone = cleanPhoneNumber(contact.phone || contact.mobile);
+                  const company = contact.company || contact.company_name;
+                  const selected = selectedSet.has(contact.id);
+                  return (
+                    <li key={contact.id} className={`min-w-0 p-3 ${selected ? 'bg-primary/5' : ''}`}>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Selecteer ${fullName}`}
+                            checked={selected}
+                            onChange={() => toggleRowSelection(contact.id)}
+                            className="h-5 w-5 accent-primary"
+                          />
+                        </label>
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedContactId(contact.id)}
+                            className="min-h-11 max-w-full break-words text-left font-semibold hover:text-primary hover:underline"
+                          >
+                            {fullName}
+                          </button>
+                          {(company || contact.title) && (
+                            <p className="break-words text-sm text-muted-foreground">
+                              {[company, contact.title].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                          <div className="mt-1 flex min-w-0 flex-wrap gap-1.5">
+                            {contact.status && <Badge variant="outline" className="max-w-full break-all">{contact.status}</Badge>}
+                            {contact.team_name && <Badge variant="secondary" className="max-w-full break-all">{contact.team_name}</Badge>}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="ml-12 mt-1 flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedContactId(contact.id)}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
+                        >
+                          <Eye className="h-4 w-4" aria-hidden="true" /> Profiel
+                        </button>
+                        {cleanPhone && (
+                          <a
+                            href={`tel:${cleanPhone}`}
+                            aria-label={`Bel ${fullName} via je telefoonkiezer`}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-emerald-600 hover:bg-muted"
+                          >
+                            <Phone className="h-4 w-4" aria-hidden="true" />
+                          </a>
+                        )}
+                        {contact.email && (
+                          <a
+                            href={`mailto:${contact.email}`}
+                            aria-label={`Mail ${fullName}`}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-blue-600 hover:bg-muted"
+                          >
+                            <Mail className="h-4 w-4" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <div
+          role="region"
+          aria-label="Schuifbare contacttabel"
+          tabIndex={0}
+          className={`max-h-[68vh] min-w-0 overflow-auto ${showMobileTable ? '' : 'hidden md:block'}`}
+        >
           <table className="w-full border-collapse text-left">
             <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm border-b border-border">
               <tr className="divide-x divide-border/70">
@@ -1174,7 +1287,7 @@ export function View360Page() {
                 setPageSize(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="h-7 rounded-lg border border-input bg-background px-2 text-xs"
+              className="h-10 rounded-lg border border-input bg-background px-2 text-sm md:h-7 md:text-xs"
             >
               <option value={25}>25 / pag</option>
               <option value={50}>50 / pag</option>
@@ -1187,7 +1300,7 @@ export function View360Page() {
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage <= 1}
               onClick={() => setCurrentPage(1)}
             >
@@ -1196,7 +1309,7 @@ export function View360Page() {
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             >
@@ -1208,7 +1321,7 @@ export function View360Page() {
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage >= totalPages}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             >
@@ -1217,7 +1330,7 @@ export function View360Page() {
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage >= totalPages}
               onClick={() => setCurrentPage(totalPages)}
             >

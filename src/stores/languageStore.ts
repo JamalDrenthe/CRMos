@@ -12,6 +12,14 @@ interface LanguageState {
 
 export const translations: Record<Language, Record<string, string>> = {
   nl: {
+    'Direct dial': 'Direct bellen',
+    'Create contact': 'Contact toevoegen',
+    'Choose a contact to open your device’s phone app. CRMos does not start or record this call.': 'Kies een contact om de telefoonapp van je apparaat te openen. CRMos start of neemt dit gesprek niet op.',
+    'Find a contact to call': 'Zoek een contact om te bellen',
+    'Search by name or company': 'Zoek op naam of bedrijf',
+    'Type at least two characters to find a contact.': 'Typ minimaal twee tekens om een contact te vinden.',
+    'No matching contact with a regular Dutch phone number.': 'Geen passend contact met een regulier Nederlands telefoonnummer.',
+    'Open phone app': 'Open kiesapp',
     "All prices exclude VAT.": "Alle prijzen zijn exclusief btw.",
     "Enterprise features": "Enterprise-functies",
     "billed annually": "jaarlijks gefactureerd",
