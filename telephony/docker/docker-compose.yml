@@ -5,7 +5,7 @@
 
 services:
   asterisk:
-    image: andrius/asterisk:20.11.0
+    image: docker.io/andrius/asterisk@sha256:3fda8b60ee11ecf53d98c34bca80da54e3b854af46df0dcf8aeedb4c1db09c61
     container_name: crmos-asterisk
     # Host networking avoids Docker NAT issues with WebRTC ICE + 10000 UDP RTP ports
     network_mode: host

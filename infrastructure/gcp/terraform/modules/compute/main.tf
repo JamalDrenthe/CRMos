@@ -32,6 +32,16 @@ variable "deletion_protection" {
   type = bool
 }
 
+variable "startup_script" {
+  type    = string
+  default = null
+}
+
+variable "bootcheck_api_image_digest" {
+  type    = string
+  default = null
+}
+
 resource "google_compute_instance" "telephony" {
   project                   = var.project_id
   name                      = var.instance_name
@@ -72,9 +82,22 @@ resource "google_compute_instance" "telephony" {
     enable_integrity_monitoring = true
   }
 
-  metadata = {
-    enable-oslogin         = "TRUE"
-    block-project-ssh-keys = "TRUE"
+  metadata = merge(
+    {
+      enable-oslogin         = "TRUE"
+      block-project-ssh-keys = "TRUE"
+    },
+    var.startup_script == null ? {} : {
+      startup-script                       = var.startup_script
+      crmos-telephony-bootcheck-api-digest = coalesce(var.bootcheck_api_image_digest, "missing")
+    }
+  )
+
+  lifecycle {
+    precondition {
+      condition     = var.startup_script == null || var.bootcheck_api_image_digest != null
+      error_message = "The isolated bootcheck requires a reviewed CRMos API Artifact Registry digest; leave it off for cost-only plans."
+    }
   }
 
   service_account {
