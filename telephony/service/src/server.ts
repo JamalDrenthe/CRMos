@@ -391,7 +391,11 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || '8090');
-  const server = createTelephonyServer();
+  // A production process must never silently use the fail-closed test/development verifier.
+  const options = process.env.NODE_ENV === 'production'
+    ? { verifyToken: (await import('./auth/firebaseAuth.js')).createProductionFirebaseTokenVerifier() }
+    : {};
+  const server = createTelephonyServer(options);
   server.listen(port, '0.0.0.0', () => {
     logJson('INFO', 'telephony_service_started', {
       port,
