@@ -1,8 +1,18 @@
-variable "project_id" { type = string }
-variable "environment" { type = string }
-variable "runtime_sa_email" { type = string }
-variable "recording_worker_sa_email" { type = string }
-variable "labels" { type = map(string) }
+variable "project_id" {
+  type = string
+}
+variable "environment" {
+  type = string
+}
+variable "runtime_sa_email" {
+  type = string
+}
+variable "recording_worker_sa_email" {
+  type = string
+}
+variable "labels" {
+  type = map(string)
+}
 
 # Provision secret shells ONLY — actual secret values are added outside Terraform
 # so sensitive credentials NEVER enter Terraform state.

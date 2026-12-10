@@ -1,7 +1,15 @@
-variable "project_id" { type = string }
-variable "network_name" { type = string }
-variable "twilio_signaling_cidrs" { type = list(string) }
-variable "enable_coturn_firewall" { type = bool }
+variable "project_id" {
+  type = string
+}
+variable "network_name" {
+  type = string
+}
+variable "twilio_signaling_cidrs" {
+  type = list(string)
+}
+variable "enable_coturn_firewall" {
+  type = bool
+}
 
 # Default deny all ingress (lowest priority catch-all)
 resource "google_compute_firewall" "deny_all_ingress" {
@@ -11,10 +19,14 @@ resource "google_compute_firewall" "deny_all_ingress" {
   direction = "INGRESS"
   priority  = 65534
 
-  deny { protocol = "all" }
+  deny {
+    protocol = "all"
+  }
   source_ranges = ["0.0.0.0/0"]
 
-  log_config { metadata = "INCLUDE_ALL_METADATA" }
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
 }
 
 # SSH strictly via Google Identity-Aware Proxy (IAP) — NEVER public SSH
@@ -32,7 +44,9 @@ resource "google_compute_firewall" "allow_iap_ssh" {
     ports    = ["22"]
   }
 
-  log_config { metadata = "INCLUDE_ALL_METADATA" }
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
 }
 
 # HTTPS API & Secure WebSocket (WSS) on 443 + optional HTTP-01 challenge on 80
@@ -66,7 +80,9 @@ resource "google_compute_firewall" "allow_twilio_sip_tls" {
     ports    = ["5061"]
   }
 
-  log_config { metadata = "INCLUDE_ALL_METADATA" }
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
 }
 
 # Asterisk RTP/SRTP media (10000-20000/udp) — open to dynamic browser/PSTN media endpoints

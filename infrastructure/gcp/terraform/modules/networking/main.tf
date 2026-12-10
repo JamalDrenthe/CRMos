@@ -1,7 +1,15 @@
-variable "project_id" { type = string }
-variable "region" { type = string }
-variable "environment" { type = string }
-variable "subnet_cidr" { type = string }
+variable "project_id" {
+  type = string
+}
+variable "region" {
+  type = string
+}
+variable "environment" {
+  type = string
+}
+variable "subnet_cidr" {
+  type = string
+}
 
 resource "google_compute_network" "vpc" {
   project                 = var.project_id
@@ -37,6 +45,12 @@ resource "google_compute_address" "static_ip" {
   }
 }
 
-output "vpc_name" { value = google_compute_network.vpc.name }
-output "subnet_self_link" { value = google_compute_subnetwork.subnet.self_link }
-output "static_external_ip" { value = google_compute_address.static_ip.address }
+output "vpc_name" {
+  value = google_compute_network.vpc.name
+}
+output "subnet_self_link" {
+  value = google_compute_subnetwork.subnet.self_link
+}
+output "static_external_ip" {
+  value = google_compute_address.static_ip.address
+}

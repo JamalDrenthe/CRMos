@@ -1,7 +1,15 @@
-variable "project_id" { type = string }
-variable "region" { type = string }
-variable "zone" { type = string }
-variable "disk_name" { type = string }
+variable "project_id" {
+  type = string
+}
+variable "region" {
+  type = string
+}
+variable "zone" {
+  type = string
+}
+variable "disk_name" {
+  type = string
+}
 
 resource "google_compute_resource_policy" "daily_snapshots" {
   project = var.project_id

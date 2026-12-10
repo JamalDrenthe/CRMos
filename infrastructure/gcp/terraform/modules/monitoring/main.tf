@@ -1,5 +1,9 @@
-variable "project_id" { type = string }
-variable "instance_name" { type = string }
+variable "project_id" {
+  type = string
+}
+variable "instance_name" {
+  type = string
+}
 
 resource "google_monitoring_alert_policy" "high_cpu" {
   project      = var.project_id

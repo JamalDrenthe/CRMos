@@ -1,7 +1,15 @@
-variable "project_id" { type = string }
-variable "region" { type = string }
-variable "environment" { type = string }
-variable "labels" { type = map(string) }
+variable "project_id" {
+  type = string
+}
+variable "region" {
+  type = string
+}
+variable "environment" {
+  type = string
+}
+variable "labels" {
+  type = map(string)
+}
 
 resource "google_storage_bucket" "config_backups" {
   project                     = var.project_id
@@ -26,4 +34,6 @@ resource "google_storage_bucket" "config_backups" {
   }
 }
 
-output "backup_bucket_name" { value = google_storage_bucket.config_backups.name }
+output "backup_bucket_name" {
+  value = google_storage_bucket.config_backups.name
+}

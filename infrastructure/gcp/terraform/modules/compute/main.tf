@@ -1,14 +1,36 @@
-variable "project_id" { type = string }
-variable "region" { type = string }
-variable "zone" { type = string }
-variable "instance_name" { type = string }
-variable "machine_type" { type = string }
-variable "boot_disk_size_gb" { type = number }
-variable "subnet_self_link" { type = string }
-variable "static_ip_address" { type = string }
-variable "runtime_sa_email" { type = string }
-variable "labels" { type = map(string) }
-variable "deletion_protection" { type = bool }
+variable "project_id" {
+  type = string
+}
+variable "region" {
+  type = string
+}
+variable "zone" {
+  type = string
+}
+variable "instance_name" {
+  type = string
+}
+variable "machine_type" {
+  type = string
+}
+variable "boot_disk_size_gb" {
+  type = number
+}
+variable "subnet_self_link" {
+  type = string
+}
+variable "static_ip_address" {
+  type = string
+}
+variable "runtime_sa_email" {
+  type = string
+}
+variable "labels" {
+  type = map(string)
+}
+variable "deletion_protection" {
+  type = bool
+}
 
 resource "google_compute_instance" "telephony" {
   project                   = var.project_id
@@ -38,9 +60,9 @@ resource "google_compute_instance" "telephony" {
   }
 
   scheduling {
-    preemptible        = false
-    provisioning_model = "STANDARD"
-    automatic_restart  = true
+    preemptible         = false
+    provisioning_model  = "STANDARD"
+    automatic_restart   = true
     on_host_maintenance = "MIGRATE"
   }
 
@@ -61,5 +83,9 @@ resource "google_compute_instance" "telephony" {
   }
 }
 
-output "instance_name" { value = google_compute_instance.telephony.name }
-output "boot_disk_name" { value = google_compute_instance.telephony.boot_disk[0].source }
+output "instance_name" {
+  value = google_compute_instance.telephony.name
+}
+output "boot_disk_name" {
+  value = google_compute_instance.telephony.boot_disk[0].source
+}

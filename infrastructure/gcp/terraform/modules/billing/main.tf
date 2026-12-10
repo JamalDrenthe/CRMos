@@ -1,6 +1,12 @@
-variable "project_id" { type = string }
-variable "billing_account_id" { type = string }
-variable "monthly_budget_eur" { type = number }
+variable "project_id" {
+  type = string
+}
+variable "billing_account_id" {
+  type = string
+}
+variable "monthly_budget_eur" {
+  type = number
+}
 
 resource "google_billing_budget" "telephony_monthly" {
   billing_account = var.billing_account_id

@@ -1,6 +1,12 @@
-variable "project_id" { type = string }
-variable "region" { type = string }
-variable "labels" { type = map(string) }
+variable "project_id" {
+  type = string
+}
+variable "region" {
+  type = string
+}
+variable "labels" {
+  type = map(string)
+}
 
 resource "google_artifact_registry_repository" "telephony" {
   project       = var.project_id

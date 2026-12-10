@@ -70,7 +70,7 @@ variable "monthly_budget_eur" {
 variable "twilio_signaling_cidrs" {
   description = "Official Twilio Elastic SIP Trunking signaling IP ranges (EU Frankfurt/Dublin + Global)"
   type        = list(string)
-  default = [
+  default     = [
     "54.171.127.192/26",
     "35.156.191.128/25",
     "54.172.60.0/23",

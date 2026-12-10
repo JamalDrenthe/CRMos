@@ -56,13 +56,13 @@ module "iam" {
 }
 
 module "secrets" {
-  source                   = "./modules/secrets"
-  project_id               = var.project_id
-  environment              = var.environment
-  runtime_sa_email         = module.iam.runtime_sa_email
+  source                    = "./modules/secrets"
+  project_id                = var.project_id
+  environment               = var.environment
+  runtime_sa_email          = module.iam.runtime_sa_email
   recording_worker_sa_email = module.iam.recording_worker_sa_email
-  labels                   = local.common_labels
-  depends_on               = [google_project_service.required]
+  labels                    = local.common_labels
+  depends_on                = [google_project_service.required]
 }
 
 module "artifact_registry" {

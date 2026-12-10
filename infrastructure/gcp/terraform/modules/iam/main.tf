@@ -1,5 +1,9 @@
-variable "project_id" { type = string }
-variable "environment" { type = string }
+variable "project_id" {
+  type = string
+}
+variable "environment" {
+  type = string
+}
 
 resource "google_service_account" "runtime" {
   project      = var.project_id
@@ -62,6 +66,12 @@ resource "google_project_iam_member" "monitoring_viewer" {
   member  = "serviceAccount:${google_service_account.monitoring.email}"
 }
 
-output "runtime_sa_email" { value = google_service_account.runtime.email }
-output "deployment_sa_email" { value = google_service_account.deployment.email }
-output "recording_worker_sa_email" { value = google_service_account.recording_worker.email }
+output "runtime_sa_email" {
+  value = google_service_account.runtime.email
+}
+output "deployment_sa_email" {
+  value = google_service_account.deployment.email
+}
+output "recording_worker_sa_email" {
+  value = google_service_account.recording_worker.email
+}
