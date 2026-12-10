@@ -1,0 +1,23 @@
+# CRMos Reverse Proxy (Caddy 2.9) — TLS Termination for API & SIP over WSS
+# Asterisk ARI (8088) and AMI (5038) are NEVER exposed here.
+
+telephony.crmos.one {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8090 {
+        health_uri /health
+        health_interval 15s
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+    }
+}
+
+sip.crmos.one {
+    reverse_proxy /ws https://127.0.0.1:8089 {
+        transport http {
+            tls_insecure_skip_verify
+        }
+    }
+}

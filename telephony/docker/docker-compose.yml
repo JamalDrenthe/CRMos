@@ -1,0 +1,146 @@
+# CRMos Enterprise Telephony Stack — Production Docker Compose
+# Deployed on Google Compute Engine (crmos-telephony-prod-01, europe-west4-a)
+# All container images pinned to explicit versions (no floating :latest tags).
+# Secrets injected via environment file generated from Google Secret Manager at boot.
+
+services:
+  asterisk:
+    image: andrius/asterisk:20.11.0
+    container_name: crmos-asterisk
+    # Host networking avoids Docker NAT issues with WebRTC ICE + 10000 UDP RTP ports
+    network_mode: host
+    restart: unless-stopped
+    env_file:
+      - /run/crmos-secrets/telephony.env
+    volumes:
+      - ../asterisk/config:/etc/asterisk/templates:ro
+      - asterisk-recordings:/var/spool/asterisk/monitor
+      - asterisk-logs:/var/log/asterisk
+      - tls-certs:/etc/asterisk/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "1.25"
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "asterisk", "-rx", "core show uptime"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  telephony-api:
+    build:
+      context: ../service
+      dockerfile: Dockerfile
+    image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
+    container_name: crmos-telephony-api
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    env_file:
+      - /run/crmos-secrets/telephony.env
+    depends_on:
+      asterisk:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8090/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  recording-worker:
+    image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
+    container_name: crmos-recording-worker
+    command: ["node", "dist/recordings/recordingWorker.js"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    env_file:
+      - /run/crmos-secrets/telephony.env
+    volumes:
+      - asterisk-recordings:/var/spool/asterisk/monitor
+    networks:
+      - crmos-internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 1G
+
+  reverse-proxy:
+    image: caddy:2.9.1-alpine
+    container_name: crmos-reverse-proxy
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - tls-certs:/etc/asterisk/certs:ro
+    depends_on:
+      telephony-api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+
+  # Optional Coturn relay — enable only via `docker compose --profile coturn up -d`
+  coturn:
+    image: coturn/coturn:4.6.3-alpine
+    container_name: crmos-coturn
+    profiles: ["coturn"]
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - "--listening-port=3478"
+      - "--tls-listening-port=5349"
+      - "--min-port=49152"
+      - "--max-port=49352"
+      - "--use-auth-secret"
+      - "--static-auth-secret=${TURN_SERVER_SECRET}"
+      - "--realm=turn.crmos.one"
+      - "--cert=/etc/asterisk/certs/fullchain.pem"
+      - "--pkey=/etc/asterisk/certs/privkey.pem"
+      - "--no-multicast-peers"
+      - "--no-cli"
+      - "--denied-peer-ip=10.0.0.0-10.255.255.255"
+      - "--denied-peer-ip=127.0.0.0-127.255.255.255"
+      - "--denied-peer-ip=169.254.0.0-169.254.255.255"
+    volumes:
+      - tls-certs:/etc/asterisk/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+
+networks:
+  crmos-internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  asterisk-recordings:
+  asterisk-logs:
+  tls-certs:
+  caddy-data:
+  caddy-config:

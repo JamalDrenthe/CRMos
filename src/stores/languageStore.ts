@@ -33,6 +33,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'Campaigns': 'Campagnes',
     'Call Lists': 'Bellijsten',
     'Pitch Flows': 'Belscripts',
+    'Telephony Admin': 'Telefoniebeheer',
     '360° View': '360° Overzicht',
     'Game': 'Game',
     'Gamification': 'Game',

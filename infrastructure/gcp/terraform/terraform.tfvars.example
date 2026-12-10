@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars (gitignored) and fill in project-specific non-secret values.
+# NEVER put Twilio secrets, SIP passwords, or API keys in tfvars files.
+
+project_id             = "crmos-telephony-prod"
+billing_account_id     = "01ABCD-234567-89EFGH"
+environment            = "production"
+region                 = "europe-west4"
+zone                   = "europe-west4-a"
+instance_name          = "crmos-telephony-prod-01"
+machine_type           = "e2-standard-2"
+boot_disk_size_gb      = 50
+subnet_cidr            = "10.40.10.0/24"
+enable_coturn_firewall = false
+monthly_budget_eur     = 100

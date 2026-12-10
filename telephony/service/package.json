@@ -1,0 +1,22 @@
+{
+  "name": "@crmos/telephony-service",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CRMos Enterprise Telephony Backend — Asterisk ARI, Twilio Elastic SIP Trunking, Cost Protection & Recording Worker",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "start:worker": "node dist/recordings/recordingWorker.js",
+    "test": "tsc -p tsconfig.json && node --test dist/**/*.test.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

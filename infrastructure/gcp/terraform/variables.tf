@@ -1,0 +1,79 @@
+variable "project_id" {
+  description = "Dedicated Google Cloud Project ID for CRMos Telephony infrastructure"
+  type        = string
+}
+
+variable "billing_account_id" {
+  description = "Google Cloud Billing Account ID (optional; required to provision billing budget)"
+  type        = string
+  default     = ""
+}
+
+variable "environment" {
+  description = "Deployment environment (development or production)"
+  type        = string
+  default     = "production"
+  validation {
+    condition     = contains(["development", "production"], var.environment)
+    error_message = "environment must be development or production."
+  }
+}
+
+variable "region" {
+  description = "Primary GCP region"
+  type        = string
+  default     = "europe-west4"
+}
+
+variable "zone" {
+  description = "Primary GCP zone"
+  type        = string
+  default     = "europe-west4-a"
+}
+
+variable "instance_name" {
+  description = "Compute Engine instance name"
+  type        = string
+  default     = "crmos-telephony-prod-01"
+}
+
+variable "machine_type" {
+  description = "Initial Compute Engine machine type"
+  type        = string
+  default     = "e2-standard-2"
+}
+
+variable "boot_disk_size_gb" {
+  description = "Balanced Persistent Disk boot size in GB"
+  type        = number
+  default     = 50
+}
+
+variable "subnet_cidr" {
+  description = "Custom VPC subnet CIDR block"
+  type        = string
+  default     = "10.40.10.0/24"
+}
+
+variable "enable_coturn_firewall" {
+  description = "Enable firewall rules for optional Coturn STUN/TURN ports (3478, 5349, 49152-49352)"
+  type        = bool
+  default     = false
+}
+
+variable "monthly_budget_eur" {
+  description = "Monthly GCP infrastructure budget in EUR"
+  type        = number
+  default     = 100
+}
+
+variable "twilio_signaling_cidrs" {
+  description = "Official Twilio Elastic SIP Trunking signaling IP ranges (EU Frankfurt/Dublin + Global)"
+  type        = list(string)
+  default = [
+    "54.171.127.192/26",
+    "35.156.191.128/25",
+    "54.172.60.0/23",
+    "54.244.51.0/24",
+  ]
+}

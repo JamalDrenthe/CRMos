@@ -101,6 +101,7 @@ const mainNavItems: NavItem[] = [
       { title: 'Call Lists', href: '/contact-center/call-lists', icon: ListChecks },
       { title: 'Campaigns', href: '/contact-center/campaigns', icon: Target },
       { title: 'Pitch Flows', href: '/contact-center/pitch-flows', icon: MessageSquare },
+      { title: 'Telephony Admin', href: '/contact-center/telephony-settings', icon: Settings },
     ],
   },
 ];

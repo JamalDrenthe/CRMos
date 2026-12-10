@@ -34,3 +34,11 @@ dist-ssr
 firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
+
+# Telephony service build & Terraform state (NEVER commit state or secret tfvars)
+telephony/service/dist/
+infrastructure/gcp/terraform/**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example

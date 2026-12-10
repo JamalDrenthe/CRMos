@@ -216,6 +216,42 @@ service cloud.firestore {
       allow delete: if canReadTenant();
     }
 
+    // Enterprise Telephony: Provider & trunk configuratie (admin/service only — bevat geen raw secrets)
+    match /telephony_providers/{providerId} {
+      allow read, write: if isPrivileged();
+    }
+
+    // Enterprise Telephony: Geautoriseerde telefoonnummers & Caller IDs
+    match /telephony_numbers/{numberId} {
+      allow read: if canReadTenant();
+      allow create, update, delete: if isPrivileged();
+    }
+
+    // Enterprise Telephony: Kostenlimieten & budgetten (alleen server-side/admin muteert)
+    match /telephony_budgets/{budgetId} {
+      allow read: if canReadTenant();
+      allow write: if isPrivileged();
+    }
+
+    // Enterprise Telephony: Verbruiks- en reconciliatierecords (server-side only writes)
+    match /telephony_usage/{usageId} {
+      allow read: if canReadTenant();
+      allow write: if isPrivileged();
+    }
+
+    // Enterprise Telephony: Gespreksopname-metadata (strict tenant-isolated, server-side writes)
+    match /telephony_recordings/{recordingId} {
+      allow read: if canReadTenant();
+      allow write: if isPrivileged();
+    }
+
+    // Enterprise Telephony: Security & budget audit trail (append-only via privileged backend)
+    match /telephony_audit_logs/{logId} {
+      allow read: if isPrivileged();
+      allow create: if isPrivileged();
+      allow update, delete: if false;
+    }
+
     // Sales: Offertes
     match /crm_quotes/{quoteId} {
       allow read: if canReadTenant();
