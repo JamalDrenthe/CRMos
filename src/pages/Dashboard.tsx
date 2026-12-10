@@ -1,11 +1,11 @@
 // Dashboard page
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,12 +27,14 @@ import { useAuthStore } from '@/stores/authStore';
 import { useD2DStore } from '@/stores/d2dStore';
 import { filterRecordsForUser, isSuperAdminUser } from '@/lib/companyAccess';
 import {
+  isFirebaseConfigured,
   reviewAccessRequest,
   subscribeToAccessRequests,
   type AccessRequest,
 } from '@/lib/firebase';
-import { isCoreEcosystemCompany, type Candidate, type Deal, type Contact, type Activity as ActivityType, type Job } from '@/types';
+import { isCoreEcosystemCompany, type Candidate, type Deal, type Contact, type Activity as ActivityType, type Job, type Call, type D2DAddressPin } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
+import { nl } from 'date-fns/locale';
 import {
   TrendingUp,
   Users,
@@ -44,7 +46,9 @@ import {
   GraduationCap,
   Trophy,
   ArrowUpRight,
-  ArrowDownRight,
+  ClipboardList,
+  Handshake,
+  Headset,
   Clock,
   ShieldCheck,
   Layers,
@@ -57,88 +61,116 @@ import {
   Mail,
 } from 'lucide-react';
 
+const numberFormat = new Intl.NumberFormat('nl-NL');
+const euroFormat = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const metricGrid = 'grid min-w-0 grid-cols-2 gap-2 sm:gap-3';
+const panelClass = 'min-w-0 gap-4 rounded-2xl border-border/70 py-4 shadow-none sm:py-5';
+const panelHeader = 'min-w-0 px-4 sm:px-5';
+const panelBody = 'min-w-0 px-4 sm:px-5';
+const dashboardDialog = 'max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-md overflow-y-auto rounded-2xl p-4 duration-0 data-[state=open]:animate-none data-[state=closed]:animate-none sm:p-6 [&_[data-slot=dialog-close]]:right-2 [&_[data-slot=dialog-close]]:top-2 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-11 [&_[data-slot=dialog-close]]:place-items-center';
+const formControl = 'min-h-11 w-full min-w-0 rounded-xl text-base sm:text-sm';
+const dashboardDialogPosition = { transform: 'translate(-50%, -50%)', animation: 'none' };
+const nativeSelect = `${formControl} border border-input bg-background px-3 py-2 text-foreground`;
+const actionFocus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+
+function EmptyState({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-dashed bg-muted/25 px-3 py-5 text-center sm:px-4">
+      <p className="text-sm font-medium">{title}</p>
+      {children && <div className="mt-1 text-xs leading-relaxed text-muted-foreground">{children}</div>}
+    </div>
+  );
+}
+
 interface StatCardProps {
   title: string;
   value: string | number;
   description?: string;
-  trend?: 'up' | 'down';
-  trendValue?: string;
   icon: React.ElementType;
   iconColor?: string;
 }
 
-function StatCard({ title, value, description, trend, trendValue, icon: Icon, iconColor = 'text-primary' }: StatCardProps) {
+function StatCard({ title, value, description, icon: Icon, iconColor = 'text-primary' }: StatCardProps) {
   return (
-    <Card className="rounded-2xl border-border/60 shadow-xs">
-      <CardContent className="p-3.5 sm:p-5 lg:p-6">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs sm:text-sm font-medium text-muted-foreground truncate">{title}</p>
-            <p className="mt-1 sm:mt-2 text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">{value}</p>
-            {description && (
-              <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">{description}</p>
-            )}
-            {trend && trendValue && (
-              <div className={`mt-1.5 sm:mt-2 flex items-center gap-1 text-xs sm:text-sm ${trend === 'up' ? 'text-green-500' : 'text-red-500'}`}>
-                {trend === 'up' ? <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" /> : <ArrowDownRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />}
-                <span>{trendValue}</span>
-              </div>
-            )}
-          </div>
-          <div className={`rounded-xl bg-primary/10 p-2 sm:p-3 shrink-0 ${iconColor}`}>
-            <Icon className="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="min-w-0 rounded-2xl border border-border/70 bg-card p-3 sm:p-4">
+      <div className="flex items-start gap-1.5 sm:gap-2">
+        <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${iconColor}`} />
+        <p className="min-w-0 text-xs font-medium leading-snug text-muted-foreground [overflow-wrap:anywhere] sm:text-sm">{title}</p>
+      </div>
+      <p className="mt-2 text-lg font-semibold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
+        {typeof value === 'number' ? numberFormat.format(value) : value}
+      </p>
+      {description && <p className="mt-1 text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
+    </div>
+  );
+}
+
+function ActionTile({ title, icon: Icon, onClick, emphasis = false }: {
+  title: string;
+  icon: React.ElementType;
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  emphasis?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex min-h-14 min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold leading-tight transition-colors motion-reduce:transition-none sm:min-h-16 sm:p-3 sm:text-sm ${actionFocus} ${
+        emphasis ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90' : 'border-border/80 bg-card text-card-foreground hover:bg-muted'
+      }`}
+    >
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{title}</span>
+      <ArrowUpRight aria-hidden="true" className="hidden size-4 shrink-0 opacity-60 md:block" />
+    </button>
   );
 }
 
 function PipelineOverview({ deals }: { deals: Deal[] }) {
-  const { pipelines } = useCRMStore();
-  const defaultPipeline = pipelines[0];
-
-  const getStageStats = (stageId: string) => {
-    const stageDeals = deals.filter((d) => d.stage === stageId);
-    const value = stageDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-    return { count: stageDeals.length, value };
-  };
-
-  const totalValue = deals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const defaultPipeline = useCRMStore((state) => state.pipelines[0]);
+  const pipelineDeals = deals.filter((deal) => deal.pipeline_id === defaultPipeline?.id);
+  const totalValue = pipelineDeals.reduce((sum, deal) => sum + (Number(deal.value) || 0), 0);
 
   return (
-    <Card className="lg:col-span-2 rounded-2xl border-border/60 min-w-0 overflow-hidden">
-      <CardHeader className="pb-3 sm:pb-4">
-        <CardTitle className="text-base sm:text-lg">Pipeline Overview</CardTitle>
-        <CardDescription className="text-xs">{defaultPipeline?.name}</CardDescription>
+    <Card className={`lg:col-span-2 ${panelClass}`}>
+      <CardHeader className={panelHeader}>
+        <CardTitle className="text-base">Verkooppijplijn</CardTitle>
+        <CardDescription className="text-xs">{defaultPipeline?.name || 'Geen pipeline ingesteld'}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {defaultPipeline?.stages.map((stage) => {
-            const stats = getStageStats(stage.id);
-            const percentage = totalValue > 0 ? (stats.value / totalValue) * 100 : 0;
-            return (
-              <div key={stage.id} className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-2">
-                    <div 
-                      className="h-3 w-3 rounded-full" 
-                      style={{ backgroundColor: stage.color }}
-                    />
-                    <span>{stage.name}</span>
-                    <Badge variant="secondary">{stats.count}</Badge>
+      <CardContent className={panelBody}>
+        {!pipelineDeals.length ? (
+          <EmptyState title="Geen zichtbare deals in deze pipeline">Nieuwe deals verschijnen hier zodra ze aan deze pipeline zijn gekoppeld.</EmptyState>
+        ) : (
+          <ul className="space-y-4">
+            {defaultPipeline?.stages.map((stage) => {
+              const stageDeals = pipelineDeals.filter((deal) => deal.stage === stage.id);
+              const value = stageDeals.reduce((sum, deal) => sum + (Number(deal.value) || 0), 0);
+              const percentage = totalValue > 0 ? Math.min(100, Math.max(0, (value / totalValue) * 100)) : 0;
+              return (
+                <li key={stage.id} className="space-y-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden="true" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{stage.name}</span>
+                      <Badge variant="secondary">{numberFormat.format(stageDeals.length)}</Badge>
+                    </div>
+                    <span className="font-medium tabular-nums [overflow-wrap:anywhere]">{euroFormat.format(value)}</span>
                   </div>
-                  <span className="font-medium">€{(Number(stats.value) || 0).toLocaleString()}</span>
-                </div>
-                <Progress value={percentage} className="h-2" />
-              </div>
-            );
-          })}
-        </div>
+                  <Progress aria-label={`Aandeel van ${stage.name} in de pipelinewaarde`} value={percentage} className="h-1.5" />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Link className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline ${actionFocus}`} to="/crm/deals">
+          Deals bekijken <ArrowUpRight aria-hidden="true" className="size-4" />
+        </Link>
       </CardContent>
     </Card>
   );
 }
+
+type RecentRecord = ActivityType & { date?: string; deal_id?: string };
 
 function RecentActivity({
   activities,
@@ -155,9 +187,9 @@ function RecentActivity({
 
   // Sorteer op recentste datum (created_at, date of due_date)
   const sortedActivities = useMemo(() => {
-    return [...activities].sort((a, b) => {
-      const timeA = new Date(a.created_at || (a as any).date || a.due_date || 0).getTime();
-      const timeB = new Date(b.created_at || (b as any).date || b.due_date || 0).getTime();
+    return [...activities as RecentRecord[]].sort((a, b) => {
+      const timeA = new Date(a.created_at || a.date || a.due_date || 0).getTime();
+      const timeB = new Date(b.created_at || b.date || b.due_date || 0).getTime();
       return timeB - timeA;
     });
   }, [activities]);
@@ -174,7 +206,7 @@ function RecentActivity({
 
     if (filter === 'all') return baseList;
     if (filter === 'api' && isSuperAdmin) {
-      return baseList.filter((a: any) =>
+      return baseList.filter((a) =>
         Boolean(
           a.performed_by?.toLowerCase().includes('agent') ||
           a.performed_by?.toLowerCase().includes('api') ||
@@ -187,15 +219,15 @@ function RecentActivity({
       );
     }
     if (filter === 'contact') {
-      return baseList.filter((a) => a.related_to?.type === 'contact' || (a as any).contact_id);
+      return baseList.filter((a) => a.related_to?.type === 'contact' || a.contact_id);
     }
     if (filter === 'deal') {
-      return baseList.filter((a) => a.related_to?.type === 'deal' || (a as any).deal_id);
+      return baseList.filter((a) => a.related_to?.type === 'deal' || a.deal_id);
     }
     return baseList;
   }, [sortedActivities, filter, isSuperAdmin]);
 
-  const getRelatedName = (activity: any) => {
+  const getRelatedName = (activity: RecentRecord) => {
     if (activity.related_to?.type === 'contact' || activity.contact_id) {
       const cId = activity.related_to?.id || activity.contact_id;
       const contact = contacts.find((c) => c.id === cId);
@@ -209,7 +241,7 @@ function RecentActivity({
     return activity.company_name || activity.performed_by || 'CRMos';
   };
 
-  const getActivityIcon = (activity: any) => {
+  const getActivityIcon = (activity: RecentRecord) => {
     const isAgent =
       activity.performed_by?.toLowerCase().includes('agent') ||
       activity.title?.toLowerCase().includes('api') ||
@@ -228,161 +260,68 @@ function RecentActivity({
     }
   };
 
-  const getTimeAgo = (activity: any) => {
+  const getTimeAgo = (activity: RecentRecord) => {
     const rawDate = activity.created_at || activity.date || activity.due_date;
-    if (!rawDate) return 'Recent';
+    if (!rawDate) return 'Datum onbekend';
     try {
       const d = new Date(rawDate);
-      if (isNaN(d.getTime())) return 'Recent';
-      return formatDistanceToNow(d, { addSuffix: true });
+      if (isNaN(d.getTime())) return 'Datum onbekend';
+      return formatDistanceToNow(d, { addSuffix: true, locale: nl });
     } catch {
-      return 'Recent';
+      return 'Datum onbekend';
     }
   };
 
-  return (
-    <Card className="rounded-2xl border-border/60 shadow-xs flex flex-col min-w-0 overflow-hidden">
-      <CardHeader className="pb-3 border-b border-border/40 min-w-0">
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <CardTitle className="text-base font-semibold truncate">
-              {isSuperAdmin ? 'Live Ecosysteem Activiteiten' : 'Recente Activiteiten'}
-            </CardTitle>
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-          </div>
-          <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-500 border-emerald-500/30 font-medium">
-            Live Synced
-          </Badge>
-        </div>
-        <CardDescription className="text-xs">
-          {isSuperAdmin
-            ? 'Realtime overzicht van partner-integraties, interacties en deals.'
-            : 'Overzicht van recente taken, gesprekken en contactmomenten.'}
-        </CardDescription>
+  const filters = [
+    { id: 'all', label: 'Alles' },
+    ...(isSuperAdmin ? [{ id: 'api', label: 'AI en API' } as const] : []),
+    { id: 'contact', label: 'Contacten' },
+    { id: 'deal', label: 'Deals' },
+  ] as const;
 
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-1.5 pt-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setFilter('all')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors ${
-              filter === 'all'
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
-            }`}
-          >
-            Alles ({filteredActivities.length})
-          </button>
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => setFilter('api')}
-              className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors flex items-center gap-1 ${
-                filter === 'api'
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-muted/60 text-muted-foreground hover:bg-muted'
-              }`}
-            >
-              AI Agents &amp; API
+  return (
+    <Card className={panelClass}>
+      <CardHeader className={panelHeader}>
+        <CardTitle className="text-base">{isSuperAdmin ? 'Ecosysteemactiviteiten' : 'Recente activiteiten'}</CardTitle>
+        <CardDescription className="text-xs">Taken, gesprekken en contactmomenten in deze selectie.</CardDescription>
+        <div className="grid min-w-0 grid-cols-2 gap-1.5 pt-1 xl:flex xl:flex-wrap" role="group" aria-label="Activiteiten filteren">
+          {filters.map(({ id, label }) => (
+            <button type="button" key={id} onClick={() => setFilter(id)} aria-pressed={filter === id}
+              className={`min-h-11 min-w-0 rounded-lg border px-2 text-xs font-medium transition-colors motion-reduce:transition-none ${actionFocus} ${
+                filter === id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'
+              }`}>
+              {label}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setFilter('contact')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors ${
-              filter === 'contact'
-                ? 'bg-blue-600 text-white'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
-            }`}
-          >
-            Contacten
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter('deal')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors ${
-              filter === 'deal'
-                ? 'bg-emerald-600 text-white'
-                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
-            }`}
-          >
-            Deals
-          </button>
+          ))}
         </div>
       </CardHeader>
-
-      <CardContent className="pt-3 flex-1 min-w-0">
-        <ScrollArea className="h-[320px] w-full max-w-full pr-2 [&>div]:!block">
-          {filteredActivities.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-center text-muted-foreground p-4">
-              <Bot className="h-8 w-8 text-muted-foreground/40 mb-2" />
-              <p className="text-xs font-medium">Nog geen activiteiten in deze selectie</p>
-              <p className="text-[11px] text-muted-foreground/80 mt-1 max-w-[220px]">
-                {isSuperAdmin
-                  ? 'Zodra partner-integraties communiceren verschijnen interacties hier realtime.'
-                  : 'Nieuwe contactmomenten en taken verschijnen hier automatisch.'}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5 min-w-0">
-              {filteredActivities.slice(0, 20).map((activity) => {
-                const isAgent =
-                  activity.performed_by?.toLowerCase().includes('agent') ||
-                  activity.title?.toLowerCase().includes('api') ||
-                  activity.title?.toLowerCase().includes('agent');
-
-                return (
-                  <div
-                    key={activity.id}
-                    className="group relative flex items-start gap-2.5 p-2 rounded-xl border border-border/50 bg-card/60 hover:bg-accent/40 hover:border-border transition-all duration-150 min-w-0"
-                  >
-                    <div className="mt-0.5 rounded-lg bg-muted/80 p-1.5 flex-shrink-0 group-hover:scale-105 transition-transform">
-                      {getActivityIcon(activity)}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="text-xs font-semibold truncate leading-tight">
-                          {activity.title}
-                        </p>
-                        <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
-                          {getTimeAgo(activity)}
-                        </span>
-                      </div>
-
-                      {activity.description && (
-                        <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug break-words">
-                          {activity.description}
-                        </p>
-                      )}
-
-                      <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                        {activity.company_name && (
-                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-primary/20 text-primary max-w-full truncate">
-                            {activity.company_name}
-                          </Badge>
-                        )}
-                        {activity.performed_by && activity.performed_by !== activity.company_name && (
-                          <span className="text-[10px] text-muted-foreground/80 flex items-center gap-0.5 truncate">
-                            {isAgent && <Bot className="h-2.5 w-2.5 text-purple-400 shrink-0" />}
-                            {activity.performed_by}
-                          </span>
-                        )}
-                        <span className="text-[10px] text-muted-foreground/60">•</span>
-                        <span className="text-[10px] text-muted-foreground font-medium truncate">
-                          {getRelatedName(activity)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </ScrollArea>
+      <CardContent className={panelBody}>
+        {filteredActivities.length === 0 ? (
+          <EmptyState title="Geen activiteiten in deze selectie">Kies een ander filter of leg een contactmoment vast met een snelle actie.</EmptyState>
+        ) : (
+          <ul className="divide-y divide-border/60 rounded-lg xl:max-h-96 xl:overflow-y-auto xl:pr-1">
+            {filteredActivities.slice(0, 20).map((activity) => (
+              <li key={activity.id} className="flex min-w-0 items-start gap-2.5 py-3 first:pt-1">
+                <div aria-hidden="true" className="shrink-0 rounded-lg bg-muted p-1.5">{getActivityIcon(activity)}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium leading-snug [overflow-wrap:anywhere]">{activity.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{getTimeAgo(activity)}</p>
+                  {activity.description && (
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+                      {activity.description}
+                    </p>
+                  )}
+                  <p className="mt-1 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">
+                    {[activity.company_name, activity.performed_by, getRelatedName(activity)].filter((label, index, list) => label && list.indexOf(label) === index).join(' · ')}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline ${actionFocus}`} to="/crm/activities">
+          Activiteiten bekijken <ArrowUpRight aria-hidden="true" className="size-4" />
+        </Link>
       </CardContent>
     </Card>
   );
@@ -395,21 +334,22 @@ function TopDeals({ deals }: { deals: Deal[] }) {
     .slice(0, 5);
 
   return (
-    <Card className="rounded-2xl border-border/60 shadow-xs min-w-0 overflow-hidden">
-      <CardHeader>
-        <CardTitle>Top Deals</CardTitle>
+    <Card className={panelClass}>
+      <CardHeader className={panelHeader}>
+        <CardTitle className="text-base">Grootste open deals</CardTitle>
       </CardHeader>
-      <CardContent className="min-w-0">
+      <CardContent className={panelBody}>
+        {topDeals.length === 0 && <EmptyState title="Geen open deals">Gebruik Nieuwe deal om een verkoopkans toe te voegen.</EmptyState>}
         <div className="space-y-4">
           {topDeals.map((deal) => (
-            <div key={deal.id} className="flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{deal.name || 'Naamloze deal'}</p>
-                <p className="text-xs text-muted-foreground truncate">{deal.company_name || 'Geen bedrijf'}</p>
+            <div key={deal.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <p className="text-sm font-medium">{deal.name || 'Naamloze deal'}</p>
+                <p className="text-xs text-muted-foreground">{deal.company_name || 'Geen bedrijf'}</p>
               </div>
-              <div className="text-right shrink-0">
-                <p className="text-sm font-medium">€{(Number(deal.value) || 0).toLocaleString()}</p>
-                <Badge variant="outline" className="text-xs">{deal.stage || 'lead'}</Badge>
+              <div className="min-w-0 max-w-full text-right [overflow-wrap:anywhere]">
+                <p className="text-sm font-medium tabular-nums">{euroFormat.format(Number(deal.value) || 0)}</p>
+                <Badge variant="outline" className="max-w-full whitespace-normal text-xs">{deal.stage || 'lead'}</Badge>
               </div>
             </div>
           ))}
@@ -424,15 +364,16 @@ function LeaderboardWidget() {
   const topPerformers = leaderboard.slice(0, 5);
 
   return (
-    <Card className="rounded-2xl border-border/60 shadow-xs min-w-0 overflow-hidden">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 min-w-0">
+    <Card className={panelClass}>
+      <CardHeader className={`flex flex-row items-center justify-between gap-2 ${panelHeader}`}>
         <div className="min-w-0">
-          <CardTitle>Leaderboard</CardTitle>
-          <CardDescription>Top performers this month</CardDescription>
+          <CardTitle className="text-base">Ranglijst</CardTitle>
+          <CardDescription className="mt-1 text-xs">{isFirebaseConfigured() ? 'Beschikbare ranglijstgegevens' : 'Voorbeeldweergave (offline)'}</CardDescription>
         </div>
         <Trophy className="h-5 w-5 text-yellow-500 shrink-0" />
       </CardHeader>
-      <CardContent className="min-w-0">
+      <CardContent className={panelBody}>
+        {topPerformers.length === 0 && <EmptyState title="Geen ranglijstgegevens beschikbaar" />}
         <div className="space-y-3">
           {topPerformers.map((entry, index) => (
             <div key={entry.user_id} className="flex items-center gap-3 min-w-0">
@@ -478,25 +419,25 @@ function RecruitmentStats({
   ).length;
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className={`${metricGrid} md:grid-cols-3`}>
       <StatCard
-        title="New Candidates"
+        title="Nieuwe kandidaten"
         value={newCandidates}
-        description="Awaiting review"
+        description="Wachten op beoordeling"
         icon={Users}
         iconColor="text-blue-500"
       />
       <StatCard
-        title="Active Jobs"
+        title="Open vacatures"
         value={activeJobs}
-        description="Currently open"
+        description="Gepubliceerd"
         icon={Briefcase}
         iconColor="text-green-500"
       />
       <StatCard
-        title="Hired This Month"
+        title="Aangenomen"
         value={hiredThisMonth}
-        description="Successful placements"
+        description="Afgelopen 30 dagen"
         icon={GraduationCap}
         iconColor="text-purple-500"
       />
@@ -504,46 +445,31 @@ function RecruitmentStats({
   );
 }
 
-function ContactCenterStats() {
-  const { todayStats } = useContactCenterStore();
+function formatDuration(seconds?: number) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return 'Geen duur geregistreerd';
+  const rounded = Math.max(0, Math.round(seconds));
+  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}`;
+}
+
+function ContactCenterStats({ calls }: { calls: Call[] }) {
+  const today = new Date();
+  const todaysCalls = calls.filter((call) => new Date(call.started_at).toDateString() === today.toDateString());
+  const completed = todaysCalls.filter((call) => call.status === 'completed');
+  const durations = completed.flatMap((call) => typeof call.duration === 'number' && Number.isFinite(call.duration) ? [call.duration] : []);
+  const avgDuration = durations.length ? durations.reduce((sum, seconds) => sum + seconds, 0) / durations.length : undefined;
+  const interested = completed.filter((call) => call.disposition === 'Interested').length;
 
   return (
-    <div className="grid gap-4 md:grid-cols-4">
-      <StatCard
-        title="Calls Made"
-        value={todayStats.callsMade}
-        description="Today's calls"
-        icon={Phone}
-        iconColor="text-blue-500"
-      />
-      <StatCard
-        title="Completed"
-        value={todayStats.callsCompleted}
-        description="Successful calls"
-        icon={Target}
-        iconColor="text-green-500"
-      />
-      <StatCard
-        title="Avg Duration"
-        value={`${Math.floor(todayStats.avgDuration / 60)}:${String(todayStats.avgDuration % 60).padStart(2, '0')}`}
-        description="Minutes per call"
-        icon={Clock}
-        iconColor="text-orange-500"
-      />
-      <StatCard
-        title="Conversion"
-        value={`${todayStats.conversionRate}%`}
-        description="Interest rate"
-
-        icon={TrendingUp}
-        iconColor="text-purple-500"
-      />
+    <div className={`${metricGrid} md:grid-cols-4`}>
+      <StatCard title="Gesprekken" value={todaysCalls.length} description="Vandaag geregistreerd" icon={Phone} iconColor="text-blue-500" />
+      <StatCard title="Afgerond" value={completed.length} description="Vandaag geregistreerd" icon={Target} iconColor="text-green-500" />
+      <StatCard title="Gemiddelde duur" value={avgDuration === undefined ? 'Niet beschikbaar' : formatDuration(avgDuration)} description="Van afgeronde gesprekken met duur" icon={Clock} iconColor="text-orange-500" />
+      <StatCard title="Interesse" value={completed.length ? `${Math.round((interested / completed.length) * 100)}%` : 'Niet beschikbaar'} description="Van afgeronde gesprekken" icon={TrendingUp} iconColor="text-purple-500" />
     </div>
   );
 }
 
-function FieldSalesStats() {
-  const { pins } = useD2DStore();
+function FieldSalesStats({ pins }: { pins: D2DAddressPin[] }) {
   const totalPins = pins.length;
   const closedDeals = pins.filter((p) => p.current_status === 'deal_closed').length;
   const appointments = pins.filter((p) => p.current_status === 'appointment').length;
@@ -551,7 +477,7 @@ function FieldSalesStats() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className={`${metricGrid} md:grid-cols-4`}>
         <StatCard
           title="Totaal Panden (BAG)"
           value={totalPins}
@@ -581,28 +507,29 @@ function FieldSalesStats() {
           iconColor="text-purple-500"
         />
       </div>
-      <Card className="rounded-2xl border-border/60">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Recente Veldbezoeken & Adres-statussen</CardTitle>
-              <CardDescription>Laatste deur-tot-deur updates door buitendienst verkopers</CardDescription>
+      <Card className={panelClass}>
+        <CardHeader className={panelHeader}>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <CardTitle className="text-base">Recente veldbezoeken</CardTitle>
+              <CardDescription className="mt-1 text-xs">Laatst bijgewerkte adressen en bezoekstatussen.</CardDescription>
             </div>
-            <Button variant="outline" size="sm" asChild className="rounded-full text-xs">
-              <a href="/territories">Open Gebiedskaarten &rarr;</a>
+            <Button variant="outline" asChild className="min-h-11 self-start rounded-xl text-xs">
+              <Link to="/territories">Gebiedskaart bekijken <ArrowUpRight aria-hidden="true" /></Link>
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className={panelBody}>
+          {pins.length === 0 && <EmptyState title="Geen veldbezoeken gevonden">Geregistreerde bezoeken uit deze selectie verschijnen hier.</EmptyState>}
           <div className="space-y-3">
-            {pins.slice(0, 6).map((pin) => (
-              <div key={pin.id} className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+            {[...pins].sort((a, b) => Date.parse(b.last_visit_at || b.updated_at) - Date.parse(a.last_visit_at || a.updated_at)).slice(0, 6).map((pin) => (
+              <div key={pin.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 rounded-xl border bg-muted/20 p-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="h-9 w-9 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
                     <MapPin className="h-4 w-4" />
                   </div>
-                  <div>
-                    <p className="font-semibold text-xs text-foreground">
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <p className="font-semibold text-sm text-foreground">
                       {pin.business_name || `${pin.street || ''} ${pin.house_number || ''}`.trim() || 'Onbekend adres'}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
@@ -632,9 +559,10 @@ function FieldSalesStats() {
 }
 
 export function Dashboard() {
-  const { deals, contacts, activities, pipelines, addActivity, addDeal } = useCRMStore();
+  const { deals, contacts, activities, pipelines, addActivity, addDeal, syncStatus } = useCRMStore();
   const { candidates, jobs } = useRecruitmentStore();
   const { campaigns, calls } = useContactCenterStore();
+  const pins = useD2DStore((state) => state.pins);
   const { user, adminCompanyFilter } = useAuthStore();
 
   const isCore = isCoreEcosystemCompany(user?.company_name);
@@ -672,11 +600,27 @@ export function Dashboard() {
     [user, calls, adminCompanyFilter]
   );
 
+  const offline = !isFirebaseConfigured();
+  const accessiblePins = useMemo(() => filterRecordsForUser(user, pins, adminCompanyFilter).filter(
+    (pin) => offline || !/^pin_(?:ams|rdam|utr)_\d+$/.test(pin.id)
+  ), [user, pins, adminCompanyFilter, offline]);
+
   // Quick Actions modal states
   const [isLogCallOpen, setIsLogCallOpen] = useState(false);
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [isNewDealOpen, setIsNewDealOpen] = useState(false);
+
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const openAction = (event: React.MouseEvent<HTMLButtonElement>, setter: (open: boolean) => void) => {
+    opener.current = event.currentTarget;
+    setter(true);
+  };
+  const restoreActionFocus = (event: Event) => {
+    if (!opener.current?.isConnected) return;
+    event.preventDefault();
+    opener.current.focus();
+  };
 
   // Form states: Log Call
   const [callForm, setCallForm] = useState({
@@ -898,51 +842,74 @@ export function Dashboard() {
     }
   };
 
-  // Calculate stats from accessible records
-  const totalPipelineValue = accessibleDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-  const wonDeals = accessibleDeals.filter((d) => d.stage === 'closed-won');
-  const wonRevenue = wonDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-  const activeDeals = accessibleDeals.filter((d) => d.stage !== 'closed-won' && d.stage !== 'closed-lost').length;
+  const openDeals = accessibleDeals.filter((deal) => deal.stage !== 'closed-won' && deal.stage !== 'closed-lost');
+  const totalPipelineValue = openDeals.reduce((sum, deal) => sum + (Number(deal.value) || 0), 0);
+  const wonDeals = accessibleDeals.filter((deal) => deal.stage === 'closed-won');
+  const wonRevenue = wonDeals.reduce((sum, deal) => sum + (Number(deal.value) || 0), 0);
+  const isSyncing = syncStatus === 'syncing' || (syncStatus === 'idle' && !offline);
+  const syncNotice = isSyncing
+    ? 'CRM-gegevens worden bijgewerkt. Dit overzicht kan nog onvolledig zijn.'
+    : offline || syncStatus === 'offline' ? 'Offline weergave. Je bekijkt alleen lokaal beschikbare gegevens.'
+    : syncStatus === 'denied' ? 'Niet alle CRM-gegevens zijn toegankelijk in deze werkruimte.'
+    : syncStatus === 'failed' ? 'Niet alle CRM-gegevens konden worden bijgewerkt.'
+    : null;
+  const noSalesData = isSyncing && accessibleDeals.length === 0;
+  const jobsPublished = accessibleJobs.filter((job) => job.status === 'published');
+  const activeCampaigns = accessibleCampaigns.filter((campaign) => campaign.status === 'active');
+  const callStatusLabels: Record<Call['status'], string> = {
+    ringing: 'Gaat over',
+    'in-progress': 'In gesprek',
+    completed: 'Afgerond',
+    missed: 'Gemist',
+    voicemail: 'Voicemail',
+  };
 
   return (
-    <div className="space-y-4 sm:space-y-6 min-w-0 max-w-full">
-      {/* Header & Multi-Tenant Company Badge */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">
-            Welkom terug, {user?.name?.split(' ')[0] || 'Gebruiker'}!
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Overzicht van jouw commerciële operatie, deals en personeelspijplijn.
-          </p>
+    <div className="mx-auto w-full max-w-[90rem] min-w-0 space-y-4 pb-4 sm:space-y-6">
+      <section aria-labelledby="dashboard-title" className="min-w-0 rounded-2xl border border-border/70 bg-gradient-to-br from-primary/5 via-card to-card p-4 sm:rounded-3xl sm:p-6">
+        <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground">Dashboard</p>
+            <h1 id="dashboard-title" className="mt-1 text-[1.65rem] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl">Werkoverzicht</h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+              Welkom terug, {user?.name?.trim().split(/\s+/)[0] || 'gebruiker'}.
+            </p>
+          </div>
+          <div className="flex min-w-0 flex-wrap gap-1.5 md:max-w-[45%] md:justify-end">
+            <span className="inline-flex min-w-0 max-w-full items-start gap-1.5 rounded-lg border border-border/70 bg-card px-2.5 py-1.5 text-xs font-medium">
+              {isCore ? <Layers aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" /> : <ShieldCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />}
+              <span className="min-w-0 [overflow-wrap:anywhere]">{isCore ? 'Core' : 'Werkruimte'}: {user?.company_name || (isCore ? 'CRMos' : 'Eigen bedrijf')}</span>
+            </span>
+            {isSuperAdmin && adminCompanyFilter && adminCompanyFilter !== 'all' && (
+              <span className="max-w-full rounded-lg border border-border/70 bg-card px-2.5 py-1.5 text-xs font-medium [overflow-wrap:anywhere]">
+                Filter: {adminCompanyFilter === 'crmos_core' ? 'CRMos Core' : adminCompanyFilter}
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Company Isolation Status Pill */}
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          {isCore ? (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-[11px] sm:text-xs text-emerald-600 dark:text-emerald-400 font-medium shadow-xs max-w-full min-w-0">
-              <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-              <span className="truncate">Core ({user?.company_name || 'CRMos'})</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 text-[11px] sm:text-xs text-indigo-500 font-medium shadow-xs max-w-full min-w-0">
-              <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-              <span className="truncate">Workspace: {user?.company_name || 'Eigen Bedrijf'}</span>
-            </div>
-          )}
+        <section aria-labelledby="dashboard-actions" className="mt-4 sm:mt-5">
+          <h2 id="dashboard-actions" className="mb-2 text-sm font-medium">Snelle acties</h2>
+          <div className={`${metricGrid} md:grid-cols-4`}>
+            <ActionTile title="Gesprek registreren" icon={Phone} emphasis onClick={(event) => openAction(event, setIsLogCallOpen)} />
+            <ActionTile title="Notitie toevoegen" icon={FileText} onClick={(event) => openAction(event, setIsAddNoteOpen)} />
+            <ActionTile title="Taak inplannen" icon={ClipboardList} onClick={(event) => openAction(event, setIsCreateTaskOpen)} />
+            <ActionTile title="Nieuwe deal" icon={Handshake} onClick={(event) => openAction(event, setIsNewDealOpen)} />
+          </div>
+        </section>
+      </section>
 
-          {isSuperAdmin && adminCompanyFilter && adminCompanyFilter !== 'all' && (
-            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-[11px] max-w-full truncate">
-              Filter: {adminCompanyFilter === 'crmos_core' ? 'CRMos Core' : adminCompanyFilter}
-            </Badge>
-          )}
+      {syncNotice && (
+        <div role="status" className="flex min-w-0 items-start gap-2 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{syncNotice}</span>
         </div>
-      </div>
+      )}
 
       {/* Admin Access Requests Panel (Exclusief voor Jamal) */}
       {isSuperAdmin && pendingRequests.length > 0 && (
-        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5 shadow-xs min-w-0 overflow-hidden">
-          <CardHeader className="pb-2.5 sm:pb-3">
+        <Card className={`${panelClass} border-amber-500/30 bg-amber-500/5`}>
+          <CardHeader className={panelHeader}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="rounded-xl bg-amber-500/15 p-2 text-amber-600 dark:text-amber-400">
@@ -959,7 +926,7 @@ export function Dashboard() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2.5">
+          <CardContent className={`${panelBody} space-y-2.5`}>
             {pendingRequests.map((req) => (
               <div
                 key={req.id}
@@ -967,14 +934,14 @@ export function Dashboard() {
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-xs sm:text-sm text-foreground">{req.name}</span>
-                    <Badge variant="secondary" className="text-[10px]">
+                    <span className="min-w-0 text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{req.name}</span>
+                    <Badge variant="secondary" className="max-w-full whitespace-normal text-xs [overflow-wrap:anywhere]">
                       {req.company_name}{req.plan_id && ` · Pakket ${req.plan_id}`}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground flex items-center gap-1 truncate">
+                  <p className="flex min-w-0 items-start gap-1 text-xs text-muted-foreground">
                     <Mail className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{req.email}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{req.email}</span>
                   </p>
                   {req.motivation && (
                     <p className="text-[11px] text-muted-foreground/90 italic line-clamp-2">
@@ -987,7 +954,7 @@ export function Dashboard() {
                     size="sm"
                     variant="outline"
                     onClick={() => handleReviewRequest(req, 'rejected')}
-                    className="h-8 rounded-full text-xs text-destructive border-destructive/30 hover:bg-destructive/10 flex-1 sm:flex-none"
+                    className="min-h-11 rounded-xl text-xs text-destructive border-destructive/30 hover:bg-destructive/10 flex-1 sm:flex-none"
                   >
                     <XCircle className="h-3.5 w-3.5 mr-1" />
                     Afwijzen
@@ -995,7 +962,7 @@ export function Dashboard() {
                   <Button
                     size="sm"
                     onClick={() => handleReviewRequest(req, 'approved')}
-                    className="h-8 rounded-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex-1 sm:flex-none"
+                    className="min-h-11 rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex-1 sm:flex-none"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                     Goedkeuren
@@ -1007,283 +974,170 @@ export function Dashboard() {
         </Card>
       )}
 
-      {/* Main Stats (Mobile-first 2 columns, desktop 4 columns) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
-        <StatCard
-          title="Pipeline Value"
-          value={`€${totalPipelineValue.toLocaleString()}`}
+      <section aria-labelledby="dashboard-metrics">
+        <h2 id="dashboard-metrics" className="mb-2 text-sm font-semibold">Verkoop in cijfers</h2>
+        <div className={`${metricGrid} lg:grid-cols-4`} aria-busy={isSyncing}>
+          <StatCard title="Open pipelinewaarde" value={noSalesData ? 'Laden' : euroFormat.format(totalPipelineValue)} icon={Euro} iconColor="text-emerald-600 dark:text-emerald-400" />
+          <StatCard title="Gewonnen omzet" value={noSalesData ? 'Laden' : euroFormat.format(wonRevenue)} icon={TrendingUp} iconColor="text-blue-600 dark:text-blue-400" />
+          <StatCard title="Open deals" value={noSalesData ? 'Laden' : openDeals.length} icon={Briefcase} iconColor="text-purple-600 dark:text-purple-400" />
+          <StatCard title="Zichtbare contacten" value={isSyncing && accessibleContacts.length === 0 ? 'Laden' : accessibleContacts.length} icon={Users} iconColor="text-orange-600 dark:text-orange-400" />
+        </div>
+      </section>
 
-          icon={Euro}
-          iconColor="text-green-500"
-        />
-        <StatCard
-          title="Won Revenue"
-          value={`€${wonRevenue.toLocaleString()}`}
-
-          icon={TrendingUp}
-          iconColor="text-blue-500"
-        />
-        <StatCard
-          title="Active Deals"
-          value={activeDeals}
-          description="In progress"
-          icon={Briefcase}
-          iconColor="text-purple-500"
-        />
-        <StatCard
-          title="Mijn Contacten"
-          value={accessibleContacts.length}
-
-          icon={Users}
-          iconColor="text-orange-500"
-        />
-      </div>
-
-      {/* Tabs for different views (horizontally scrollable on small screens) */}
-      <Tabs defaultValue="sales" className="space-y-4 min-w-0 max-w-full">
-        <TabsList className="w-full max-w-full sm:w-auto overflow-x-auto flex-nowrap justify-start h-auto p-1 scrollbar-none">
-          <TabsTrigger value="sales" className="shrink-0 text-xs sm:text-sm">Sales &amp; Deals</TabsTrigger>
-          <TabsTrigger value="field-sales" className="shrink-0 text-xs sm:text-sm">Field Sales (D2D)</TabsTrigger>
-          <TabsTrigger value="recruitment" className="shrink-0 text-xs sm:text-sm">Recruitment</TabsTrigger>
-          <TabsTrigger value="contact-center" className="shrink-0 text-xs sm:text-sm">Contact Center</TabsTrigger>
+      <Tabs defaultValue="sales" className="min-w-0 gap-4">
+        <TabsList aria-label="Onderdelen van het werkoverzicht" className="grid h-auto w-full min-w-0 grid-cols-2 gap-1.5 rounded-xl border border-border/60 bg-muted/65 p-1.5 md:grid-cols-4">
+          {([
+            { id: 'sales', name: 'Verkoop', icon: Briefcase },
+            { id: 'field-sales', name: 'Buitendienst', icon: MapPin },
+            { id: 'recruitment', name: 'Werving', icon: Users },
+            { id: 'contact-center', name: 'Contactcenter', icon: Headset },
+          ]).map(({ id, name, icon: Icon }) => (
+            <TabsTrigger key={id} value={id} className="min-h-11 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-lg px-2 text-left text-xs leading-tight sm:justify-center sm:text-sm">
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        <TabsContent value="sales" className="space-y-4 min-w-0">
-          <div className="grid gap-4 lg:grid-cols-3 min-w-0">
-            <PipelineOverview deals={accessibleDeals} />
-            <RecentActivity
-              activities={accessibleActivities}
-              contacts={accessibleContacts}
-              deals={accessibleDeals}
-              isSuperAdmin={isSuperAdmin}
-            />
-          </div>
-          <div className="grid gap-4 lg:grid-cols-3 min-w-0">
+        <TabsContent value="sales" className="min-w-0 space-y-4">
+          {isSyncing && !accessibleDeals.length && !accessibleActivities.length ? (
+            <EmptyState title="Verkoopoverzicht laden">Deals en activiteiten verschijnen zodra gegevens beschikbaar zijn.</EmptyState>
+          ) : (
+            <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+              <PipelineOverview deals={accessibleDeals} />
+              <RecentActivity activities={accessibleActivities} contacts={accessibleContacts} deals={accessibleDeals} isSuperAdmin={isSuperAdmin} />
+            </div>
+          )}
+          <div className="grid min-w-0 gap-4 md:grid-cols-2">
             <TopDeals deals={accessibleDeals} />
             <LeaderboardWidget />
-            <Card className="rounded-2xl border-border/60 shadow-xs min-w-0 overflow-hidden">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
-                  <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
-                    1-klik acties
-                  </Badge>
-                </div>
-                <CardDescription className="text-xs">
-                  Voer direct operationele CRM-acties uit met automatische dossiervastlegging.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setIsLogCallOpen(true)}
-                    className="group relative flex flex-col justify-between rounded-xl border border-border/60 bg-card p-3.5 text-left transition-all duration-200 hover:border-blue-500/40 hover:bg-blue-500/5 hover:shadow-xs active:scale-[0.98] cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between w-full mb-2">
-                      <div className="rounded-lg bg-blue-500/10 p-2 text-blue-500 group-hover:bg-blue-500 group-hover:text-white transition-colors">
-                        <Phone className="h-4 w-4" />
-                      </div>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-blue-500 transition-colors" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-xs tracking-tight">Log Call</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">Gesprek registreren</p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAddNoteOpen(true)}
-                    className="group relative flex flex-col justify-between rounded-xl border border-border/60 bg-card p-3.5 text-left transition-all duration-200 hover:border-emerald-500/40 hover:bg-emerald-500/5 hover:shadow-xs active:scale-[0.98] cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between w-full mb-2">
-                      <div className="rounded-lg bg-emerald-500/10 p-2 text-emerald-500 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
-                        <Activity className="h-4 w-4" />
-                      </div>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-emerald-500 transition-colors" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-xs tracking-tight">Add Note</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">Notitie toevoegen</p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateTaskOpen(true)}
-                    className="group relative flex flex-col justify-between rounded-xl border border-border/60 bg-card p-3.5 text-left transition-all duration-200 hover:border-purple-500/40 hover:bg-purple-500/5 hover:shadow-xs active:scale-[0.98] cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between w-full mb-2">
-                      <div className="rounded-lg bg-purple-500/10 p-2 text-purple-500 group-hover:bg-purple-500 group-hover:text-white transition-colors">
-                        <Target className="h-4 w-4" />
-                      </div>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-purple-500 transition-colors" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-xs tracking-tight">Create Task</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">Taak inplannen</p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsNewDealOpen(true)}
-                    className="group relative flex flex-col justify-between rounded-xl border border-border/60 bg-card p-3.5 text-left transition-all duration-200 hover:border-amber-500/40 hover:bg-amber-500/5 hover:shadow-xs active:scale-[0.98] cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between w-full mb-2">
-                      <div className="rounded-lg bg-amber-500/10 p-2 text-amber-500 group-hover:bg-amber-500 group-hover:text-white transition-colors">
-                        <Briefcase className="h-4 w-4" />
-                      </div>
-                      <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/40 group-hover:text-amber-500 transition-colors" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-xs tracking-tight">New Deal</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">Nieuwe verkoopkans</p>
-                    </div>
-                  </button>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </TabsContent>
 
-        <TabsContent value="recruitment" className="space-y-4">
-          <RecruitmentStats
-            candidates={accessibleCandidates}
-            jobs={accessibleJobs}
-          />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Candidate Pipeline</CardTitle>
+        <TabsContent value="recruitment" className="min-w-0 space-y-4">
+          <RecruitmentStats candidates={accessibleCandidates} jobs={accessibleJobs} />
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <Card className={panelClass}>
+              <CardHeader className={panelHeader}>
+                <CardTitle className="text-base">Kandidaten per fase</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {['new', 'screening', 'interview', 'offer', 'hired'].map((stage) => {
-                    const count = accessibleCandidates.filter((c) => c.status === stage).length;
-                    return (
-                      <div key={stage} className="flex items-center justify-between">
-                        <span className="capitalize text-xs font-medium">{stage}</span>
-                        <div className="flex items-center gap-3">
-                          <Progress value={count * 10} className="w-24" />
-                          <Badge variant="secondary">{count}</Badge>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Open Positions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {accessibleJobs
-                    .filter((j) => j.status === 'published')
-                    .map((job) => (
-                      <div key={job.id} className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-sm">{job.title}</p>
-                          <p className="text-xs text-muted-foreground">{job.department} • {job.location}</p>
-                        </div>
-                        <Badge variant="secondary">{job.candidates_count} candidates</Badge>
-                      </div>
-                    ))}
-                  {accessibleJobs.filter((j) => j.status === 'published').length === 0 && (
-                    <p className="text-xs text-muted-foreground py-4 text-center">
-                      Geen openstaande vacatures gevonden voor jouw bedrijf.
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="contact-center" className="space-y-4">
-          <ContactCenterStats />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Active Campaigns</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {accessibleCampaigns
-                    .filter((c) => c.status === 'active')
-                    .map((campaign) => (
-                      <div key={campaign.id} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <p className="font-medium text-sm">{campaign.name}</p>
-                          <Badge>{campaign.type}</Badge>
-                        </div>
-                        <Progress 
-                          value={campaign.target_contacts > 0 ? (campaign.completed_contacts / campaign.target_contacts) * 100 : 0} 
-                          className="h-2" 
-                        />
-                        <div className="flex justify-between text-xs text-muted-foreground">
-                          <span>{campaign.completed_contacts} / {campaign.target_contacts} contacts</span>
-                          <span>{campaign.conversion_rate}% conversion</span>
-                        </div>
-                      </div>
-                    ))}
-                  {accessibleCampaigns.filter((c) => c.status === 'active').length === 0 && (
-                    <p className="text-xs text-muted-foreground py-4 text-center">
-                      Geen actieve belcampagnes gevonden voor jouw bedrijf.
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Calls</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {accessibleCalls
-                    .slice(0, 5)
-                    .map((call) => (
-                      <div key={call.id} className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className={`rounded-full p-2 ${call.direction === 'inbound' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'}`}>
-                            <Phone className="h-4 w-4" />
+              <CardContent className={panelBody}>
+                {accessibleCandidates.length === 0 ? <EmptyState title="Geen kandidaten in deze selectie" /> : (
+                  <ul className="space-y-4">
+                    {Object.entries({ new: 'Nieuw', screening: 'Screening', interview: 'Gesprek', offer: 'Aanbod', hired: 'Aangenomen' }).map(([stage, label]) => {
+                      const count = accessibleCandidates.filter((candidate) => candidate.status === stage).length;
+                      return (
+                        <li key={stage} className="space-y-1.5">
+                          <div className="flex min-w-0 justify-between gap-2">
+                            <span className="text-sm">{label}</span>
+                            <Badge variant="secondary">{numberFormat.format(count)}</Badge>
                           </div>
-                          <div>
-                            <p className="font-medium text-sm">{call.contact_name || call.to_number}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {call.duration ? `${Math.floor(call.duration / 60)}:${String(call.duration % 60).padStart(2, '0')}` : 'Missed'}
-                            </p>
+                          <Progress aria-label={`Aandeel kandidaten in fase ${label}`} value={count * 100 / accessibleCandidates.length} className="h-1.5" />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <Link className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline ${actionFocus}`} to="/recruitment/candidates">
+                  Kandidaten bekijken <ArrowUpRight aria-hidden="true" className="size-4" />
+                </Link>
+              </CardContent>
+            </Card>
+            <Card className={panelClass}>
+              <CardHeader className={panelHeader}>
+                <CardTitle className="text-base">Open vacatures</CardTitle>
+              </CardHeader>
+              <CardContent className={panelBody}>
+                {!jobsPublished.length ? <EmptyState title="Geen open vacatures in deze selectie" /> : (
+                  <ul className="divide-y divide-border/60">
+                    {jobsPublished.map((job) => (
+                      <li key={job.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-3 first:pt-0">
+                        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                          <p className="text-sm font-medium">{job.title}</p>
+                          <p className="text-xs text-muted-foreground">{[job.department, job.location].filter(Boolean).join(' · ')}</p>
+                        </div>
+                        <Badge variant="secondary">{numberFormat.format(job.candidates_count)} kandidaten</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline ${actionFocus}`} to="/recruitment/jobs">
+                  Vacatures bekijken <ArrowUpRight aria-hidden="true" className="size-4" />
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="contact-center" className="min-w-0 space-y-4">
+          <ContactCenterStats calls={accessibleCalls} />
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <Card className={panelClass}>
+              <CardHeader className={panelHeader}>
+                <CardTitle className="text-base">Actieve campagnes</CardTitle>
+              </CardHeader>
+              <CardContent className={panelBody}>
+                {!activeCampaigns.length ? <EmptyState title="Geen actieve campagnes in deze selectie" /> : (
+                  <ul className="space-y-4">
+                    {activeCampaigns.map((campaign) => (
+                      <li key={campaign.id} className="space-y-2">
+                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                          <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{campaign.name}</p>
+                          <Badge>{campaign.type === 'inbound' ? 'Inkomend' : 'Uitgaand'}</Badge>
+                        </div>
+                        <Progress aria-label={`Voortgang campagne ${campaign.name}`} value={campaign.target_contacts > 0 ? Math.min(100, (campaign.completed_contacts / campaign.target_contacts) * 100) : 0} className="h-1.5" />
+                        <div className="flex min-w-0 flex-wrap justify-between gap-1.5 text-xs text-muted-foreground">
+                          <span>{numberFormat.format(campaign.completed_contacts)} / {numberFormat.format(campaign.target_contacts)} contacten</span>
+                          <span>{campaign.conversion_rate}% conversie</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline ${actionFocus}`} to="/contact-center/campaigns">
+                  Campagnes bekijken <ArrowUpRight aria-hidden="true" className="size-4" />
+                </Link>
+              </CardContent>
+            </Card>
+            <Card className={panelClass}>
+              <CardHeader className={panelHeader}>
+                <CardTitle className="text-base">Recente gesprekken</CardTitle>
+                <CardDescription className="text-xs">Geregistreerde gesprekken. Dit is geen verbindingsstatus.</CardDescription>
+              </CardHeader>
+              <CardContent className={panelBody}>
+                {!accessibleCalls.length ? <EmptyState title="Geen gesprekken in deze selectie" /> : (
+                  <ul className="divide-y divide-border/60">
+                    {[...accessibleCalls].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)).slice(0, 5).map((call) => (
+                      <li key={call.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-3 first:pt-0">
+                        <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                          <Phone aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 [overflow-wrap:anywhere]">
+                            <p className="text-sm font-medium">{call.contact_name || (call.direction === 'inbound' ? call.from_number : call.to_number) || 'Onbekend contact'}</p>
+                            <p className="text-xs text-muted-foreground">{formatDuration(call.duration)}</p>
                           </div>
                         </div>
-                        <Badge variant={call.status === 'completed' ? 'default' : 'secondary'}>
-                          {call.status}
-                        </Badge>
-                      </div>
+                        <Badge variant={call.status === 'completed' ? 'default' : 'secondary'}>{callStatusLabels[call.status]}</Badge>
+                      </li>
                     ))}
-                  {accessibleCalls.length === 0 && (
-                    <p className="text-xs text-muted-foreground py-4 text-center">
-                      Geen recente gesprekken gevonden voor jouw bedrijf.
-                    </p>
-                  )}
-                </div>
+                  </ul>
+                )}
+                <Link className={`mt-2 inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline ${actionFocus}`} to="/contact-center/workspace">
+                  Naar het contactcenter <ArrowUpRight aria-hidden="true" className="size-4" />
+                </Link>
               </CardContent>
             </Card>
           </div>
         </TabsContent>
 
-        <TabsContent value="field-sales" className="space-y-4">
-          <FieldSalesStats />
+        <TabsContent value="field-sales" className="min-w-0 space-y-4">
+          <FieldSalesStats pins={accessiblePins} />
         </TabsContent>
       </Tabs>
 
       {/* Quick Action Dialog: Log Call */}
       <Dialog open={isLogCallOpen} onOpenChange={setIsLogCallOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
+        <DialogContent className={dashboardDialog} style={dashboardDialogPosition} onCloseAutoFocus={restoreActionFocus}>
+          <DialogHeader className="pr-10 text-left">
             <DialogTitle className="flex items-center gap-2">
               <Phone className="h-4 w-4 text-blue-500" />
               <span>Telefoongesprek registreren</span>
@@ -1294,9 +1148,9 @@ export function Dashboard() {
           </DialogHeader>
           <form onSubmit={handleSaveLogCall} className="space-y-3.5 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Contactpersoon / Relatie</Label>
-              <select
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+              <Label htmlFor="dashboard-call-contact" className="text-sm">Contactpersoon / Relatie</Label>
+              <select id="dashboard-call-contact"
+                className={nativeSelect}
                 value={callForm.contactId}
                 onChange={(e) => setCallForm({ ...callForm, contactId: e.target.value })}
               >
@@ -1310,20 +1164,20 @@ export function Dashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Onderwerp / Titel</Label>
-              <Input
+              <Label htmlFor="dashboard-call-title" className="text-sm">Onderwerp / Titel</Label>
+              <Input id="dashboard-call-title"
                 placeholder="bijv. Follow-up offerte of kennismakingsgesprek"
                 value={callForm.title}
                 onChange={(e) => setCallForm({ ...callForm, title: e.target.value })}
-                className="rounded-xl text-xs"
+                className={formControl}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Gespreksresultaat</Label>
-                <select
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+                <Label htmlFor="dashboard-call-outcome" className="text-sm">Gespreksresultaat</Label>
+                <select id="dashboard-call-outcome"
+                  className={nativeSelect}
                   value={callForm.outcome}
                   onChange={(e) => setCallForm({ ...callForm, outcome: e.target.value })}
                 >
@@ -1336,25 +1190,25 @@ export function Dashboard() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs">Duur (minuten)</Label>
-                <Input
+                <Label htmlFor="dashboard-call-duration" className="text-sm">Duur (minuten)</Label>
+                <Input id="dashboard-call-duration"
                   type="number"
                   min="1"
                   value={callForm.duration}
                   onChange={(e) => setCallForm({ ...callForm, duration: e.target.value })}
-                  className="rounded-xl text-xs"
+                  className={formControl}
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Gespreksnotities &amp; Afspraken</Label>
-              <Textarea
+              <Label htmlFor="dashboard-call-notes" className="text-sm">Gespreksnotities &amp; Afspraken</Label>
+              <Textarea id="dashboard-call-notes"
                 rows={3}
                 placeholder="Wat is er besproken? Welke vervolgacties zijn er afgesproken..."
                 value={callForm.notes}
                 onChange={(e) => setCallForm({ ...callForm, notes: e.target.value })}
-                className="rounded-xl text-xs resize-none"
+                className={`${formControl} resize-y`}
               />
             </div>
 
@@ -1364,11 +1218,11 @@ export function Dashboard() {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsLogCallOpen(false)}
-                className="rounded-xl text-xs"
+                className="min-h-11 rounded-xl sm:px-5"
               >
                 Annuleren
               </Button>
-              <Button type="submit" size="sm" className="rounded-xl text-xs">
+              <Button type="submit" size="sm" className="min-h-11 rounded-xl sm:px-5">
                 Gesprek Opslaan
               </Button>
             </DialogFooter>
@@ -1378,8 +1232,8 @@ export function Dashboard() {
 
       {/* Quick Action Dialog: Add Note */}
       <Dialog open={isAddNoteOpen} onOpenChange={setIsAddNoteOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
+        <DialogContent className={dashboardDialog} style={dashboardDialogPosition} onCloseAutoFocus={restoreActionFocus}>
+          <DialogHeader className="pr-10 text-left">
             <DialogTitle className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-emerald-500" />
               <span>Notitie toevoegen</span>
@@ -1390,9 +1244,9 @@ export function Dashboard() {
           </DialogHeader>
           <form onSubmit={handleSaveAddNote} className="space-y-3.5 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Gekoppeld Contact (Optioneel)</Label>
-              <select
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+              <Label htmlFor="dashboard-note-contact" className="text-sm">Gekoppeld Contact (Optioneel)</Label>
+              <select id="dashboard-note-contact"
+                className={nativeSelect}
                 value={noteForm.contactId}
                 onChange={(e) => setNoteForm({ ...noteForm, contactId: e.target.value })}
               >
@@ -1406,24 +1260,24 @@ export function Dashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Onderwerp / Titel</Label>
-              <Input
+              <Label htmlFor="dashboard-note-title" className="text-sm">Onderwerp / Titel</Label>
+              <Input id="dashboard-note-title"
                 placeholder="bijv. Notities kwartaalevaluatie of tariefafspraak"
                 value={noteForm.title}
                 onChange={(e) => setNoteForm({ ...noteForm, title: e.target.value })}
-                className="rounded-xl text-xs"
+                className={formControl}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Inhoud van de notitie *</Label>
-              <Textarea
+              <Label htmlFor="dashboard-note-content" className="text-sm">Inhoud van de notitie *</Label>
+              <Textarea id="dashboard-note-content"
                 rows={4}
                 required
                 placeholder="Schrijf hier je gedetailleerde aantekeningen..."
                 value={noteForm.content}
                 onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
-                className="rounded-xl text-xs resize-none"
+                className={`${formControl} resize-y`}
               />
             </div>
 
@@ -1433,11 +1287,11 @@ export function Dashboard() {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsAddNoteOpen(false)}
-                className="rounded-xl text-xs"
+                className="min-h-11 rounded-xl sm:px-5"
               >
                 Annuleren
               </Button>
-              <Button type="submit" size="sm" className="rounded-xl text-xs">
+              <Button type="submit" size="sm" className="min-h-11 rounded-xl sm:px-5">
                 Notitie Opslaan
               </Button>
             </DialogFooter>
@@ -1447,8 +1301,8 @@ export function Dashboard() {
 
       {/* Quick Action Dialog: Create Task */}
       <Dialog open={isCreateTaskOpen} onOpenChange={setIsCreateTaskOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
+        <DialogContent className={dashboardDialog} style={dashboardDialogPosition} onCloseAutoFocus={restoreActionFocus}>
+          <DialogHeader className="pr-10 text-left">
             <DialogTitle className="flex items-center gap-2">
               <Target className="h-4 w-4 text-purple-500" />
               <span>Nieuwe taak inplannen</span>
@@ -1459,31 +1313,31 @@ export function Dashboard() {
           </DialogHeader>
           <form onSubmit={handleSaveCreateTask} className="space-y-3.5 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Taakomschrijving *</Label>
-              <Input
+              <Label htmlFor="dashboard-task-title" className="text-sm">Taakomschrijving *</Label>
+              <Input id="dashboard-task-title"
                 required
                 placeholder="bijv. Offerte toesturen en telefonisch nabellen"
                 value={taskForm.title}
                 onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
-                className="rounded-xl text-xs"
+                className={formControl}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Vervaldatum</Label>
-                <Input
+                <Label htmlFor="dashboard-task-due" className="text-sm">Vervaldatum</Label>
+                <Input id="dashboard-task-due"
                   type="date"
                   value={taskForm.dueDate}
                   onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value })}
-                  className="rounded-xl text-xs"
+                  className={formControl}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs">Prioriteit</Label>
-                <select
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+                <Label htmlFor="dashboard-task-priority" className="text-sm">Prioriteit</Label>
+                <select id="dashboard-task-priority"
+                  className={nativeSelect}
                   value={taskForm.priority}
                   onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
                 >
@@ -1495,9 +1349,9 @@ export function Dashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Gekoppeld Contact (Optioneel)</Label>
-              <select
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+              <Label htmlFor="dashboard-task-contact" className="text-sm">Gekoppeld Contact (Optioneel)</Label>
+              <select id="dashboard-task-contact"
+                className={nativeSelect}
                 value={taskForm.contactId}
                 onChange={(e) => setTaskForm({ ...taskForm, contactId: e.target.value })}
               >
@@ -1511,13 +1365,13 @@ export function Dashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Toelichting &amp; Notities</Label>
-              <Textarea
+              <Label htmlFor="dashboard-task-note" className="text-sm">Toelichting &amp; Notities</Label>
+              <Textarea id="dashboard-task-note"
                 rows={2}
                 placeholder="Eventuele extra details over de taakuitvoering..."
                 value={taskForm.description}
                 onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
-                className="rounded-xl text-xs resize-none"
+                className={`${formControl} resize-y`}
               />
             </div>
 
@@ -1527,11 +1381,11 @@ export function Dashboard() {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsCreateTaskOpen(false)}
-                className="rounded-xl text-xs"
+                className="min-h-11 rounded-xl sm:px-5"
               >
                 Annuleren
               </Button>
-              <Button type="submit" size="sm" className="rounded-xl text-xs">
+              <Button type="submit" size="sm" className="min-h-11 rounded-xl sm:px-5">
                 Taak Inplannen
               </Button>
             </DialogFooter>
@@ -1541,8 +1395,8 @@ export function Dashboard() {
 
       {/* Quick Action Dialog: New Deal */}
       <Dialog open={isNewDealOpen} onOpenChange={setIsNewDealOpen}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
+        <DialogContent className={dashboardDialog} style={dashboardDialogPosition} onCloseAutoFocus={restoreActionFocus}>
+          <DialogHeader className="pr-10 text-left">
             <DialogTitle className="flex items-center gap-2">
               <Briefcase className="h-4 w-4 text-amber-500" />
               <span>Nieuwe Deal aanmaken</span>
@@ -1553,22 +1407,22 @@ export function Dashboard() {
           </DialogHeader>
           <form onSubmit={handleSaveNewDeal} className="space-y-3.5 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Dealnaam *</Label>
-              <Input
+              <Label htmlFor="dashboard-deal-name" className="text-sm">Dealnaam *</Label>
+              <Input id="dashboard-deal-name"
                 required
                 placeholder="bijv. Jaarcontract CRMos Enterprise 2026"
                 value={dealForm.name}
                 onChange={(e) => setDealForm({ ...dealForm, name: e.target.value })}
-                className="rounded-xl text-xs"
+                className={formControl}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label className="text-xs">Waarde (€ EUR) *</Label>
+                <Label htmlFor="dashboard-deal-value" className="text-sm">Waarde (€ EUR) *</Label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">€</span>
-                  <Input
+                  <Input id="dashboard-deal-value"
                     type="number"
                     min="0"
                     step="50"
@@ -1576,15 +1430,15 @@ export function Dashboard() {
                     placeholder="5000"
                     value={dealForm.value}
                     onChange={(e) => setDealForm({ ...dealForm, value: e.target.value })}
-                    className="rounded-xl pl-7 text-xs font-medium"
+                    className={`${formControl} pl-7 font-medium`}
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs">Pipeline Fase</Label>
-                <select
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+                <Label htmlFor="dashboard-deal-stage" className="text-sm">Pipeline Fase</Label>
+                <select id="dashboard-deal-stage"
+                  className={nativeSelect}
                   value={dealForm.stage}
                   onChange={(e) => setDealForm({ ...dealForm, stage: e.target.value })}
                 >
@@ -1598,9 +1452,9 @@ export function Dashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Gekoppeld Contact / Relatie</Label>
-              <select
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground font-medium"
+              <Label htmlFor="dashboard-deal-contact" className="text-sm">Gekoppeld Contact / Relatie</Label>
+              <select id="dashboard-deal-contact"
+                className={nativeSelect}
                 value={dealForm.contactId}
                 onChange={(e) => setDealForm({ ...dealForm, contactId: e.target.value })}
               >
@@ -1614,23 +1468,23 @@ export function Dashboard() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Verwachte Sluitdatum</Label>
-              <Input
+              <Label htmlFor="dashboard-deal-close" className="text-sm">Verwachte Sluitdatum</Label>
+              <Input id="dashboard-deal-close"
                 type="date"
                 value={dealForm.expectedClose}
                 onChange={(e) => setDealForm({ ...dealForm, expectedClose: e.target.value })}
-                className="rounded-xl text-xs"
+                className={formControl}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Notities &amp; Verwachtingen</Label>
-              <Textarea
+              <Label htmlFor="dashboard-deal-note" className="text-sm">Notities &amp; Verwachtingen</Label>
+              <Textarea id="dashboard-deal-note"
                 rows={2}
                 placeholder="Informatie over budget, besluitvormer of vervolgstappen..."
                 value={dealForm.notes}
                 onChange={(e) => setDealForm({ ...dealForm, notes: e.target.value })}
-                className="rounded-xl text-xs resize-none"
+                className={`${formControl} resize-y`}
               />
             </div>
 
@@ -1640,11 +1494,11 @@ export function Dashboard() {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsNewDealOpen(false)}
-                className="rounded-xl text-xs"
+                className="min-h-11 rounded-xl sm:px-5"
               >
                 Annuleren
               </Button>
-              <Button type="submit" size="sm" className="rounded-xl text-xs">
+              <Button type="submit" size="sm" className="min-h-11 rounded-xl sm:px-5">
                 Deal Aanmaken
               </Button>
             </DialogFooter>
