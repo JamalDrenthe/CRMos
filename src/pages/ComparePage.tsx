@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
+import { crmosPlanPrices, formatCrmosPrice } from '@/lib/crmosPricing';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
 import {
   Check,
   X,
   ChevronRight,
-  TrendingDown,
 } from 'lucide-react';
 
 type CompetitorId = 'all' | 'salesdock' | 'leaddesk' | 'recruit-crm';
@@ -172,15 +172,14 @@ export function ComparePage() {
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <div className="rounded-3xl border border-primary/30 bg-card/60 p-6 sm:p-8 backdrop-blur-xl flex flex-col md:flex-row items-center justify-between gap-6">
               <div className="space-y-2 text-center md:text-left">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                  <TrendingDown className="h-3.5 w-3.5" />
-                  <span>Tot 60% kostenbesparing op softwarelicenties</span>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+                  <span>CRM, recruitment en klantcontact op één platform</span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-bold text-foreground">
-                  3 losse abonnementen (€320+/mnd) vs. CRMos (vanaf €39/mnd)
+                  CRMos vanaf {formatCrmosPrice(crmosPlanPrices.starter.annual)} per maand bij jaarfacturatie
                 </h3>
                 <p className="text-xs sm:text-sm text-muted-foreground max-w-xl">
-                  Naast licentiekosten bespaar je honderden uren op dubbele data-invoer, API-connectors en IT-onderhoud.
+                  Vergelijk per pakket welke modules en functies je krijgt. Telefonie is een aparte add-on. Bedragen zijn exclusief btw.
                 </p>
               </div>
               <Button
