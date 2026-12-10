@@ -28,6 +28,7 @@ const CallListsPage = lazy(() => import('@/pages/contact-center/CallListsPage').
 const CampaignsPage = lazy(() => import('@/pages/contact-center/CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const PitchFlowsPage = lazy(() => import('@/pages/contact-center/PitchFlowsPage').then((m) => ({ default: m.PitchFlowsPage })));
 const TelephonyAdminPage = lazy(() => import('@/pages/contact-center/TelephonyAdminPage').then((m) => ({ default: m.TelephonyAdminPage })));
+const RecordingsPage = lazy(() => import('@/pages/contact-center/RecordingsPage').then((m) => ({ default: m.RecordingsPage })));
 const View360Page = lazy(() => import('@/pages/enhanced/View360Page').then((m) => ({ default: m.View360Page })));
 const GamificationPage = lazy(() => import('@/pages/enhanced/GamificationPage').then((m) => ({ default: m.GamificationPage })));
 const TerritoriesPage = lazy(() => import('@/pages/enhanced/TerritoriesPage').then((m) => ({ default: m.TerritoriesPage })));
@@ -607,7 +608,7 @@ function App() {
             path="/contact-center/recordings"
             element={
               <ProtectedRoute>
-                <TelephonyAdminPage />
+                <RecordingsPage />
               </ProtectedRoute>
             }
           />

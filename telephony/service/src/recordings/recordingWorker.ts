@@ -10,7 +10,16 @@ const run = promisify(execFile);
 const PATH_COMPONENT = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_INPUT_BYTES = 1_000_000_000;
 
+export interface FinalizedCallMetadata {
+  agentUid: string;
+  recordedAtMs: number;
+  durationSeconds: number;
+  direction: 'inbound' | 'outbound';
+}
+
 export interface RecordingJob {
+  // Supplied only by a trusted call-finalization workflow, not by the browser.
+  catalogDetails?: FinalizedCallMetadata;
   recordingId: string;
   organizationId: string;
   callId: string;
@@ -20,8 +29,15 @@ export interface RecordingJob {
   status: 'queued' | 'processing' | 'uploaded' | 'failed';
   sha256?: string;
   storageObjectPath?: string;
+  storageGeneration?: string;
   error?: string;
 }
+
+export type RecordingCatalogPublisher = (job: RecordingJob, verified: {
+  generation: string;
+  size: number;
+  sha256: string;
+}) => Promise<void>;
 
 export interface StorageUploader {
   uploadPrivateRecording(
@@ -29,7 +45,7 @@ export interface StorageUploader {
     destinationObjectPath: string,
     sha256: string,
     metadata: Record<string, string>
-  ): Promise<{ verified: boolean }>;
+  ): Promise<{ verified: boolean; generation?: string }>;
 }
 
 /**
@@ -41,6 +57,7 @@ export class RecordingPipelineWorker {
   constructor(
     private readonly uploader: StorageUploader,
     private readonly spoolRoot: string,
+    private readonly publish?: RecordingCatalogPublisher,
   ) {}
 
   public async computeSha256(filePath: string): Promise<string> {
@@ -56,6 +73,7 @@ export class RecordingPipelineWorker {
       if (![job.organizationId, job.callId, job.recordingId].every((id) => PATH_COMPONENT.test(id))) {
         throw new Error('Invalid recording identifiers.');
       }
+      if (this.publish && !job.catalogDetails) throw new Error('Finalized call metadata is required.');
       const root = await fs.realpath(this.spoolRoot);
       if (!path.isAbsolute(job.localFilePath) || path.extname(job.localFilePath).toLowerCase() !== '.wav') {
         throw new Error('Expected a local WAV recording.');
@@ -83,7 +101,8 @@ export class RecordingPipelineWorker {
       } catch {
         throw new Error('FFmpeg could not transcode the WAV recording.');
       }
-      if ((await fs.stat(normalized)).size === 0) throw new Error('FFmpeg output is empty.');
+      const size = (await fs.stat(normalized)).size;
+      if (!size) throw new Error('FFmpeg output is empty.');
       await fs.chmod(normalized, 0o600);
 
       const sha256 = await this.computeSha256(normalized);
@@ -93,8 +112,20 @@ export class RecordingPipelineWorker {
       });
       if (!result.verified) throw new Error('Storage upload integrity verification failed; retaining local spool file.');
 
+      if (this.publish) {
+        try {
+          if (!result.generation) throw new Error('Missing storage generation.');
+          await this.publish(job, { generation: result.generation, size, sha256 });
+        } catch {
+          throw new Error('Recording catalog publishing failed; retaining local spool file.');
+        }
+      }
+
       await fs.unlink(source);
-      return { ...updated, status: 'uploaded', sha256, storageObjectPath: objectPath, error: undefined };
+      return {
+        ...updated, status: 'uploaded', sha256, storageObjectPath: objectPath,
+        storageGeneration: result.generation, error: undefined,
+      };
     } catch (err) {
       return {
         ...updated,

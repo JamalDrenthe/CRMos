@@ -8,6 +8,12 @@ on:
       - firestore.rules
       - firestore.indexes.json
       - scripts/test-firestore-rules.mjs
+  pull_request:
+    paths:
+      - .github/workflows/deploy-firestore.yml
+      - firestore.rules
+      - firestore.indexes.json
+      - scripts/test-firestore-rules.mjs
   workflow_dispatch:
 
 permissions:
@@ -19,7 +25,6 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +40,8 @@ jobs:
       - run: npm run test:firestore-rules
 
   deploy:
+    # Automatic pushes and PRs validate against the emulator only.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

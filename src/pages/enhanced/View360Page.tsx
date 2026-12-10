@@ -1,4 +1,4 @@
-import { useState, useMemo, useDeferredValue } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -106,6 +106,17 @@ const DEFAULT_VISIBLE_COLUMNS: Record<ColumnKey, boolean> = {
   created_at: false,
 };
 
+const DEFAULT_MOBILE_COLUMNS: Record<ColumnKey, boolean> = {
+  ...DEFAULT_VISIBLE_COLUMNS,
+  title: false,
+  email: false,
+  source: false,
+  tags: false,
+  score: false,
+  ltv: false,
+  interactions: false,
+};
+
 function getContactFullName(c: Contact): string {
   const full = `${c.first_name || ''} ${c.last_name || ''}`.trim();
   return full || c.email || 'Onbekend';
@@ -119,10 +130,298 @@ function escapeCsvCell(value: unknown): string {
   return str;
 }
 
+const EMPTY_METRICS = { score: 0, ltv: 0, interactions: 0 };
+const collator = new Intl.Collator('nl');
+const desktopMedia = '(min-width: 768px)';
+
+type IndexedContact = ReturnType<typeof indexContact>;
+
+function indexContact(contact: Contact) {
+  const vvcTag = getVvcTag(contact);
+  const company = contact.company || contact.company_name || '';
+  const phone = contact.phone || contact.mobile || '';
+  const fullName = getContactFullName(contact);
+  return {
+    contact, fullName, company, phone, vvcTag,
+    cleanPhone: cleanPhoneNumber(phone),
+    queryFields: {
+      company: company.toLowerCase(),
+      title: (contact.title || '').toLowerCase(),
+      email: (contact.email || '').toLowerCase(),
+      source: (contact.source || '').toLowerCase(),
+      tags: [vvcTag, ...(contact.company_tags || []), ...(contact.tags || [])].filter(Boolean).join(' ').toLowerCase(),
+    },
+    createdAt: new Date(contact.created_at || 0).getTime(),
+  };
+}
+
+function subscribeDesktop(notify: () => void) {
+  const media = window.matchMedia(desktopMedia);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+}
+
+function getDesktopSnapshot() {
+  return typeof window !== 'undefined' && window.matchMedia(desktopMedia).matches;
+}
+
+function getDesktopServerSnapshot() {
+  return false;
+}
+
+type RowActions = {
+  onToggle: (id: string) => void;
+  onOpen: (id: string) => void;
+};
+
+const ContactCard = memo(function ContactCard({ row, selected, onToggle, onOpen }: RowActions & {
+  row: IndexedContact;
+  selected: boolean;
+}) {
+  const { contact, fullName, cleanPhone, company } = row;
+  return (
+    <li className={`min-w-0 p-3 ${selected ? 'bg-primary/5' : ''}`}>
+      <div className="flex min-w-0 items-start gap-2">
+        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            aria-label={`Selecteer ${fullName}`}
+            checked={selected}
+            onChange={() => onToggle(contact.id)}
+            className="h-5 w-5 accent-primary"
+          />
+        </label>
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => onOpen(contact.id)}
+            className="min-h-11 max-w-full break-words text-left font-semibold hover:text-primary hover:underline"
+          >
+            {fullName}
+          </button>
+          {(company || contact.title) && (
+            <p className="break-words text-sm text-muted-foreground">
+              {[company, contact.title].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <div className="mt-1 flex min-w-0 flex-wrap gap-1.5">
+            {contact.status && <Badge variant="outline" className="max-w-full break-all">{contact.status}</Badge>}
+            {contact.team_name && <Badge variant="secondary" className="max-w-full break-all">{contact.team_name}</Badge>}
+          </div>
+        </div>
+      </div>
+      <div className="ml-12 mt-1 flex flex-wrap items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onOpen(contact.id)}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
+        >
+          <Eye className="h-4 w-4" aria-hidden="true" /> Profiel
+        </button>
+        {cleanPhone && (
+          <a
+            href={`tel:${cleanPhone}`}
+            aria-label={`Bel ${fullName} via je telefoonkiezer`}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-emerald-600 hover:bg-muted"
+          >
+            <Phone className="h-4 w-4" aria-hidden="true" />
+          </a>
+        )}
+        {contact.email && (
+          <a
+            href={`mailto:${contact.email}`}
+            aria-label={`Mail ${fullName}`}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-blue-600 hover:bg-muted"
+          >
+            <Mail className="h-4 w-4" aria-hidden="true" />
+          </a>
+        )}
+      </div>
+    </li>
+  );
+});
+
+const ContactSpreadsheetRow = memo(function ContactSpreadsheetRow({
+  row, metrics, isSelected, visibleCols, cellPad, onToggle, onOpen,
+}: RowActions & {
+  row: IndexedContact;
+  metrics: typeof EMPTY_METRICS;
+  isSelected: boolean;
+  visibleCols: Record<ColumnKey, boolean>;
+  cellPad: string;
+}) {
+  const { contact, fullName, cleanPhone, vvcTag } = row;
+  const rowBg = isSelected ? 'bg-primary/5' : 'bg-card even:bg-muted/20 hover:bg-accent/50';
+  return (
+    <tr className={`divide-x divide-border/50 transition-colors ${rowBg}`}>
+      <td className={`sticky left-0 z-10 text-center ${rowBg} px-2.5 py-1.5`}>
+        <input
+          type="checkbox"
+          aria-label={`Selecteer ${fullName}`}
+          checked={isSelected}
+          onChange={() => onToggle(contact.id)}
+          className="h-5 w-5 rounded border-border accent-primary cursor-pointer md:h-3.5 md:w-3.5"
+        />
+      </td>
+      <td className={`sticky left-10 z-10 ${rowBg} ${cellPad} font-medium`}>
+        <button
+          type="button"
+          onClick={() => onOpen(contact.id)}
+          className="group flex min-h-9 max-w-[145px] items-center gap-2 text-left md:min-h-0 md:max-w-[220px]"
+        >
+          <Avatar className="h-6 w-6 shrink-0">
+            <AvatarImage src={contact.avatar} />
+            <AvatarFallback className="text-[10px] font-semibold">
+              {contact.first_name?.[0] || ''}{contact.last_name?.[0] || ''}
+            </AvatarFallback>
+          </Avatar>
+          <span className="truncate text-foreground group-hover:text-primary group-hover:underline font-semibold">
+            {fullName}
+          </span>
+        </button>
+      </td>
+      {visibleCols.company && (
+        <td className={`${cellPad} max-w-[180px] truncate text-foreground`}>
+          {contact.company || contact.company_name || '-'}
+        </td>
+      )}
+      {visibleCols.title && (
+        <td className={`${cellPad} max-w-[150px] truncate text-muted-foreground`}>
+          {contact.title || '-'}
+        </td>
+      )}
+      {visibleCols.status && (
+        <td className={cellPad}>
+          <Badge variant="outline" className="text-[10px] capitalize font-medium">
+            {contact.status || 'lead'}
+          </Badge>
+        </td>
+      )}
+      {visibleCols.phone && (
+        <td className={`${cellPad} font-mono text-[11px] whitespace-nowrap`}>
+          {cleanPhone ? (
+            <a
+              href={`tel:${cleanPhone}`}
+              className="text-foreground hover:text-primary hover:underline"
+            >
+              {contact.phone || contact.mobile}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          )}
+        </td>
+      )}
+      {visibleCols.email && (
+        <td className={`${cellPad} max-w-[210px] truncate`}>
+          {contact.email ? (
+            <a
+              href={`mailto:${contact.email}`}
+              className="text-muted-foreground hover:text-primary hover:underline"
+            >
+              {contact.email}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">-</span>
+          )}
+        </td>
+      )}
+      {visibleCols.team && (
+        <td className={`${cellPad} max-w-[150px] truncate text-muted-foreground`}>
+          {contact.team_name || '-'}
+        </td>
+      )}
+      {visibleCols.source && (
+        <td className={`${cellPad} max-w-[140px] truncate text-muted-foreground`}>
+          {contact.source || '-'}
+        </td>
+      )}
+      {visibleCols.tags && (
+        <td className={`${cellPad} max-w-[200px]`}>
+          <div className="flex items-center gap-1 overflow-hidden">
+            {vvcTag && (
+              <Badge
+                variant="outline"
+                className="text-[10px] font-mono px-1.5 py-0 border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0"
+              >
+                {vvcTag}
+              </Badge>
+            )}
+            {(contact.tags || []).slice(0, 2).map((tag) => (
+              <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0 truncate max-w-[90px]">
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        </td>
+      )}
+      {visibleCols.score && (
+        <td className={`${cellPad} text-right font-mono font-semibold`}>
+          {metrics.score}
+        </td>
+      )}
+      {visibleCols.ltv && (
+        <td className={`${cellPad} text-right font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap`}>
+          €{metrics.ltv.toLocaleString('nl-NL')}
+        </td>
+      )}
+      {visibleCols.interactions && (
+        <td className={`${cellPad} text-right font-mono text-muted-foreground`}>
+          {metrics.interactions}
+        </td>
+      )}
+      {visibleCols.created_at && (
+        <td className={`${cellPad} whitespace-nowrap text-muted-foreground font-mono text-[11px]`}>
+          {contact.created_at
+            ? new Date(contact.created_at).toLocaleDateString('nl-NL')
+            : '-'}
+        </td>
+      )}
+      <td className={`${cellPad} text-right whitespace-nowrap`}>
+        <div className="inline-flex items-center gap-1">
+          {cleanPhone && (
+            <a
+              href={`tel:${cleanPhone}`}
+              title="Bellen"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-emerald-500/10 text-emerald-600"
+            >
+              <Phone className="h-3.5 w-3.5" />
+            </a>
+          )}
+          {contact.email && (
+            <a
+              href={`mailto:${contact.email}`}
+              title="E-mailen"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-blue-500/10 text-blue-600"
+            >
+              <Mail className="h-3.5 w-3.5" />
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpen(contact.id)}
+            title="Open 360° profiel"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
+          >
+            <Eye className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+});
+
 export function View360Page() {
-  const { contacts, deals, activities, syncStatus, isFirestoreSynced } = useCRMStore();
-  const { user, adminCompanyFilter } = useAuthStore();
-  const { callLists, addCallList, addContactsToCallList } = useContactCenterStore();
+  const contacts = useCRMStore((state) => state.contacts);
+  const deals = useCRMStore((state) => state.deals);
+  const activities = useCRMStore((state) => state.activities);
+  const syncStatus = useCRMStore((state) => state.syncStatus);
+  const isFirestoreSynced = useCRMStore((state) => state.isFirestoreSynced);
+  const user = useAuthStore((state) => state.user);
+  const adminCompanyFilter = useAuthStore((state) => state.adminCompanyFilter);
+  const callLists = useContactCenterStore((state) => state.callLists);
+  const addCallList = useContactCenterStore((state) => state.addCallList);
+  const addContactsToCallList = useContactCenterStore((state) => state.addContactsToCallList);
+  const desktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot, getDesktopServerSnapshot);
 
   const accessibleContacts = useMemo(
     () => filterRecordsForUser(user, contacts, adminCompanyFilter),
@@ -134,10 +433,22 @@ export function View360Page() {
     [user, callLists, adminCompanyFilter]
   );
 
+  // Derive expensive formatting and filter keys once, not when selecting a row.
+  const rowData = useMemo(() => new Map(accessibleContacts.map((contact) => [contact.id, indexContact(contact)])), [accessibleContacts]);
+
   // Filters & search
   const [searchQuery, setSearchQuery] = useState('');
-  const deferredQuery = useDeferredValue(searchQuery);
-  const [showFilterRow, setShowFilterRow] = useState(true);
+  const [settledQuery, setSettledQuery] = useState('');
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSettledQuery(searchQuery.trim()), 150);
+    return () => window.clearTimeout(timeout);
+  }, [searchQuery]);
+  const deferredQuery = useDeferredValue(searchQuery.trim() ? settledQuery : '');
+  const isSearchPending = searchQuery.trim() !== deferredQuery;
+  const [desktopFiltersVisible, setDesktopFiltersVisible] = useState(true);
+  const [mobileFiltersVisible, setMobileFiltersVisible] = useState(false);
+  const showFilterRow = desktop ? desktopFiltersVisible : mobileFiltersVisible;
+  const setShowFilterRow = desktop ? setDesktopFiltersVisible : setMobileFiltersVisible;
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [teamFilter, setTeamFilter] = useState<string>('all');
   const [phoneFilter, setPhoneFilter] = useState<'all' | 'has_phone' | 'no_phone'>('all');
@@ -150,10 +461,19 @@ export function View360Page() {
   // Sorting, columns, density, pagination
   const [sortField, setSortField] = useState<SortField>('name');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [visibleCols, setVisibleCols] = useState<Record<ColumnKey, boolean>>(DEFAULT_VISIBLE_COLUMNS);
+  const [desktopColumns, setDesktopColumns] = useState(DEFAULT_VISIBLE_COLUMNS);
+  const [mobileColumns, setMobileColumns] = useState(DEFAULT_MOBILE_COLUMNS);
+  const visibleCols = desktop ? desktopColumns : mobileColumns;
+  const setVisibleCols = desktop ? setDesktopColumns : setMobileColumns;
   const [denseMode, setDenseMode] = useState(true);
-  const [pageSize, setPageSize] = useState(50);
+  const [showMobileTable, setShowMobileTable] = useState(true);
+  const [desktopPageSize, setDesktopPageSize] = useState(50);
+  const [mobilePageSize, setMobilePageSize] = useState(20);
+  const pageSize = desktop ? desktopPageSize : mobilePageSize;
+  const showSpreadsheet = desktop || showMobileTable;
   const [currentPage, setCurrentPage] = useState(1);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
 
   // Selection & modals
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -260,64 +580,55 @@ export function View360Page() {
     const filtered = base.filter((c) => {
       if (statusFilter !== 'all' && (c.status || '') !== statusFilter) return false;
       if (teamFilter !== 'all' && (c.team_name || '') !== teamFilter) return false;
-      const phone = cleanPhoneNumber(c.phone || c.mobile);
-      if (phoneFilter === 'has_phone' && !phone) return false;
-      if (phoneFilter === 'no_phone' && phone) return false;
-      if (compQ && !(c.company || c.company_name || '').toLowerCase().includes(compQ)) return false;
-      if (titleQ && !(c.title || '').toLowerCase().includes(titleQ)) return false;
-      if (emailQ && !(c.email || '').toLowerCase().includes(emailQ)) return false;
-      if (sourceQ && !(c.source || '').toLowerCase().includes(sourceQ)) return false;
-      if (tagQ) {
-        const allTags = [
-          getVvcTag(c) || '',
-          ...(c.company_tags || []),
-          ...(c.tags || []),
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!allTags.includes(tagQ)) return false;
-      }
+      const { cleanPhone, queryFields } = rowData.get(c.id)!;
+      if (phoneFilter === 'has_phone' && !cleanPhone) return false;
+      if (phoneFilter === 'no_phone' && cleanPhone) return false;
+      if (compQ && !queryFields.company.includes(compQ)) return false;
+      if (titleQ && !queryFields.title.includes(titleQ)) return false;
+      if (emailQ && !queryFields.email.includes(emailQ)) return false;
+      if (sourceQ && !queryFields.source.includes(sourceQ)) return false;
+      if (tagQ && !queryFields.tags.includes(tagQ)) return false;
       return true;
     });
 
     const sorted = [...filtered].sort((a, b) => {
-      const mA = contactMetricsMap.get(a.id) || { score: 0, ltv: 0, interactions: 0 };
-      const mB = contactMetricsMap.get(b.id) || { score: 0, ltv: 0, interactions: 0 };
+      const aRow = rowData.get(a.id)!;
+      const bRow = rowData.get(b.id)!;
       let cmp = 0;
 
       switch (sortField) {
         case 'name':
-          cmp = getContactFullName(a).localeCompare(getContactFullName(b), 'nl');
+          cmp = collator.compare(aRow.fullName, bRow.fullName);
           break;
         case 'company':
-          cmp = (a.company || a.company_name || '').localeCompare(b.company || b.company_name || '', 'nl');
+          cmp = collator.compare(aRow.company, bRow.company);
           break;
         case 'title':
-          cmp = (a.title || '').localeCompare(b.title || '', 'nl');
+          cmp = collator.compare(a.title || '', b.title || '');
           break;
         case 'status':
-          cmp = (a.status || '').localeCompare(b.status || '', 'nl');
+          cmp = collator.compare(a.status || '', b.status || '');
           break;
         case 'phone':
-          cmp = (a.phone || a.mobile || '').localeCompare(b.phone || b.mobile || '', 'nl');
+          cmp = collator.compare(aRow.phone, bRow.phone);
           break;
         case 'email':
-          cmp = (a.email || '').localeCompare(b.email || '', 'nl');
+          cmp = collator.compare(a.email || '', b.email || '');
           break;
         case 'team':
-          cmp = (a.team_name || '').localeCompare(b.team_name || '', 'nl');
+          cmp = collator.compare(a.team_name || '', b.team_name || '');
           break;
         case 'score':
-          cmp = mA.score - mB.score;
+          cmp = (contactMetricsMap.get(a.id) ?? EMPTY_METRICS).score - (contactMetricsMap.get(b.id) ?? EMPTY_METRICS).score;
           break;
         case 'ltv':
-          cmp = mA.ltv - mB.ltv;
+          cmp = (contactMetricsMap.get(a.id) ?? EMPTY_METRICS).ltv - (contactMetricsMap.get(b.id) ?? EMPTY_METRICS).ltv;
           break;
         case 'interactions':
-          cmp = mA.interactions - mB.interactions;
+          cmp = (contactMetricsMap.get(a.id) ?? EMPTY_METRICS).interactions - (contactMetricsMap.get(b.id) ?? EMPTY_METRICS).interactions;
           break;
         case 'created_at':
-          cmp = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+          cmp = aRow.createdAt - bRow.createdAt;
           break;
       }
 
@@ -339,6 +650,7 @@ export function View360Page() {
     sortField,
     sortDir,
     contactMetricsMap,
+    rowData,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSortedContacts.length / pageSize));
@@ -349,9 +661,17 @@ export function View360Page() {
     return filteredAndSortedContacts.slice(start, start + pageSize);
   }, [filteredAndSortedContacts, safePage, pageSize]);
 
+  const goToPage = (page: number) => {
+    setCurrentPage(page);
+    if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
+    if (!desktop) resultsRef.current?.scrollIntoView({ block: 'start' });
+  };
+
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const allVisibleSelected =
     pageContacts.length > 0 && pageContacts.every((c) => selectedSet.has(c.id));
+  const allFilteredSelected = selectedSet.size >= filteredAndSortedContacts.length
+    && filteredAndSortedContacts.every((contact) => selectedSet.has(contact.id));
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -371,13 +691,14 @@ export function View360Page() {
     );
   };
 
-  const toggleRowSelection = (id: string) => {
+  const toggleRowSelection = useCallback((id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  };
+  }, []);
 
   const toggleSelectAllPage = () => {
+    if (isSearchPending) return;
     if (allVisibleSelected) {
       const pageIds = new Set(pageContacts.map((c) => c.id));
       setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
@@ -386,7 +707,14 @@ export function View360Page() {
     }
   };
 
+  const selectFilteredContacts = () => {
+    if (isSearchPending) return;
+    // Explicit bulk action uses the entire result, not just the rendered page.
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...filteredAndSortedContacts.map((contact) => contact.id)])));
+  };
+
   const handleExportCsv = () => {
+    if (isSearchPending) return;
     const exportList =
       selectedIds.length > 0
         ? filteredAndSortedContacts.filter((c) => selectedSet.has(c.id))
@@ -490,16 +818,27 @@ export function View360Page() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Alle contacten in een snelle spreadsheet-weergave met kolomfilters, sortering en directe acties.
+            Zoek, sorteer en selecteer contacten. Open de tabel voor alle kolomfilters.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
+          <Button
+            size="sm"
+            variant={showMobileTable ? 'secondary' : 'outline'}
+            onClick={() => setShowMobileTable((visible) => !visible)}
+            aria-pressed={showMobileTable}
+            className="min-h-11 rounded-xl text-sm md:hidden"
+          >
+            {showMobileTable ? 'Toon kaarten' : 'Toon tabel'}
+          </Button>
+
           <Button
             size="sm"
             variant={showFilterRow ? 'secondary' : 'outline'}
             onClick={() => setShowFilterRow((v) => !v)}
-            className="h-8 rounded-xl text-xs gap-1.5"
+            aria-pressed={showFilterRow}
+            className={`min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8 ${showMobileTable ? '' : 'hidden md:inline-flex'}`}
           >
             <Filter className="h-3.5 w-3.5" />
             Filters
@@ -509,7 +848,8 @@ export function View360Page() {
             size="sm"
             variant="outline"
             onClick={() => setDenseMode((v) => !v)}
-            className="h-8 rounded-xl text-xs gap-1.5"
+            aria-pressed={denseMode}
+            className={`min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8 ${showMobileTable ? '' : 'hidden md:inline-flex'}`}
             title="Wissel tussen compacte Excel-rijen en ruime rijen"
           >
             <Rows3 className="h-3.5 w-3.5" />
@@ -518,7 +858,7 @@ export function View360Page() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" className="h-8 rounded-xl text-xs gap-1.5">
+              <Button size="sm" variant="outline" className={`min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8 ${showMobileTable ? '' : 'hidden md:inline-flex'}`}>
                 <Columns3 className="h-3.5 w-3.5" />
                 Kolommen
               </Button>
@@ -545,7 +885,8 @@ export function View360Page() {
             size="sm"
             variant="outline"
             onClick={handleExportCsv}
-            className="h-8 rounded-xl text-xs gap-1.5"
+            disabled={isSearchPending}
+            className="min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8"
           >
             <Download className="h-3.5 w-3.5" />
             Excel / CSV
@@ -555,8 +896,8 @@ export function View360Page() {
 
       {/* Toolbar: Search + Quick Dropdown Filters + Bulk Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-2.5 rounded-2xl border border-border/70 bg-card shadow-xs min-w-0">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <div className="grid min-w-0 flex-1 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+          <div className="relative col-span-2 min-w-0 sm:min-w-[180px] sm:max-w-sm sm:flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={searchQuery}
@@ -564,8 +905,9 @@ export function View360Page() {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Snel zoeken in alle kolommen..."
-              className="pl-8 h-8 rounded-xl text-xs"
+              aria-label="Zoek in alle contacten"
+              placeholder="Zoek een contact…"
+              className="h-11 rounded-xl pl-8 text-base sm:text-sm md:h-8 md:text-xs"
             />
           </div>
 
@@ -576,7 +918,7 @@ export function View360Page() {
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-8 rounded-xl border border-input bg-background px-2.5 text-xs font-medium"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2.5 text-sm font-medium sm:w-auto md:h-8 md:text-xs"
           >
             <option value="all">Alle statussen</option>
             {statusOptions.map((st) => (
@@ -593,7 +935,7 @@ export function View360Page() {
               setTeamFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="h-8 rounded-xl border border-input bg-background px-2.5 text-xs font-medium"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2.5 text-sm font-medium sm:w-auto md:h-8 md:text-xs"
           >
             <option value="all">Alle teams</option>
             {teamOptions.map((tm) => (
@@ -610,7 +952,7 @@ export function View360Page() {
               setPhoneFilter(e.target.value as 'all' | 'has_phone' | 'no_phone');
               setCurrentPage(1);
             }}
-            className="h-8 rounded-xl border border-input bg-background px-2.5 text-xs font-medium"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-2.5 text-sm font-medium sm:w-auto md:h-8 md:text-xs"
           >
             <option value="all">Alle nummers</option>
             <option value="has_phone">Met telefoon</option>
@@ -622,13 +964,19 @@ export function View360Page() {
               size="sm"
               variant="ghost"
               onClick={resetAllFilters}
-              className="h-8 rounded-xl text-xs text-muted-foreground hover:text-foreground gap-1 px-2"
+              className="min-h-11 rounded-xl text-xs text-muted-foreground hover:text-foreground gap-1 px-2 md:min-h-8"
             >
               <X className="h-3.5 w-3.5" />
               Wis filters
             </Button>
           )}
         </div>
+
+        {filteredAndSortedContacts.length > pageContacts.length && allVisibleSelected && !allFilteredSelected && !isSearchPending && (
+          <Button size="sm" variant="outline" className="min-h-11 md:min-h-8" onClick={selectFilteredContacts}>
+            Selecteer alle {filteredAndSortedContacts.length} resultaten
+          </Button>
+        )}
 
         {/* Bulk Action Bar when contacts are selected */}
         {selectedIds.length > 0 && (
@@ -643,7 +991,7 @@ export function View360Page() {
                 setNewCallListName('');
                 setIsCallListDialogOpen(true);
               }}
-              className="h-8 rounded-xl text-xs gap-1.5"
+              className="min-h-11 rounded-xl text-xs gap-1.5 md:min-h-8"
             >
               <ListChecks className="h-3.5 w-3.5" />
               In bellijst plaatsen
@@ -652,7 +1000,7 @@ export function View360Page() {
               size="sm"
               variant="ghost"
               onClick={() => setSelectedIds([])}
-              className="h-8 rounded-xl text-xs px-2"
+              className="min-h-11 rounded-xl text-xs px-2 md:min-h-8"
             >
               Deselecteren
             </Button>
@@ -661,21 +1009,67 @@ export function View360Page() {
       </div>
 
       {/* Excel-style Spreadsheet Table */}
-      <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden min-w-0">
-        <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
+      <div ref={resultsRef} className="min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xs" aria-busy={isSearchPending}>
+        {isSearchPending && <p role="status" className="px-3 py-2 text-sm text-muted-foreground">Zoeken…</p>}
+        {!showSpreadsheet && (
+          <section aria-label="Contactkaarten">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  disabled={isSearchPending || pageContacts.length === 0}
+                  onChange={toggleSelectAllPage}
+                  className="h-5 w-5 shrink-0 accent-primary"
+                />
+                Selecteer pagina
+              </label>
+              <Button size="sm" variant="ghost" className="min-h-11" onClick={() => toggleSort('name')} aria-label="Sorteer op naam">
+                Naam {renderSortIcon('name')}
+              </Button>
+            </div>
+            {isInitialLoading || pageContacts.length === 0 ? (
+              <p role="status" className="px-3 py-8 text-center text-sm text-muted-foreground">
+                {isInitialLoading ? 'Contacten laden…' : 'Geen contacten gevonden met de huidige filters.'}
+              </p>
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {pageContacts.map((contact) => (
+                  <ContactCard
+                    key={contact.id}
+                    row={rowData.get(contact.id)!}
+                    selected={selectedSet.has(contact.id)}
+                    onToggle={toggleRowSelection}
+                    onOpen={setSelectedContactId}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {showSpreadsheet && (
+        <div
+          role="region"
+          aria-label="Schuifbare contacttabel"
+          ref={tableScrollRef}
+          tabIndex={0}
+          className="max-h-[60dvh] min-w-0 max-w-full overflow-auto overscroll-x-contain md:max-h-[68vh]"
+        >
           <table className="w-full border-collapse text-left">
             <thead className="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm border-b border-border">
               <tr className="divide-x divide-border/70">
-                <th className="sticky left-0 z-30 bg-muted/95 w-10 px-2.5 py-2 text-center">
+                <th className="sticky left-0 z-30 min-w-10 w-10 bg-muted/95 px-2.5 py-2 text-center">
                   <input
                     type="checkbox"
                     aria-label="Selecteer alle zichtbare contacten"
+                    disabled={isSearchPending || pageContacts.length === 0}
                     checked={allVisibleSelected}
                     onChange={toggleSelectAllPage}
-                    className="h-3.5 w-3.5 rounded border-border accent-primary cursor-pointer"
+                    className="h-5 w-5 rounded border-border accent-primary cursor-pointer md:h-3.5 md:w-3.5"
                   />
                 </th>
-                <th className="sticky left-10 z-30 bg-muted/95 min-w-[200px] px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <th className="sticky left-10 z-30 bg-muted/95 min-w-[145px] md:min-w-[200px] px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   <button
                     type="button"
                     onClick={() => toggleSort('name')}
@@ -983,181 +1377,23 @@ export function View360Page() {
                   </td>
                 </tr>
               ) : (
-                pageContacts.map((contact) => {
-                  const fullName = getContactFullName(contact);
-                  const metrics = contactMetricsMap.get(contact.id) || {
-                    score: 0,
-                    ltv: 0,
-                    interactions: 0,
-                  };
-                  const vvcTag = getVvcTag(contact);
-                  const cleanPhone = cleanPhoneNumber(contact.phone || contact.mobile);
-                  const isSelected = selectedSet.has(contact.id);
-                  const rowBg = isSelected
-                    ? 'bg-primary/5'
-                    : 'bg-card even:bg-muted/20 hover:bg-accent/50';
-
-                  return (
-                    <tr key={contact.id} className={`divide-x divide-border/50 transition-colors ${rowBg}`}>
-                      <td className={`sticky left-0 z-10 text-center ${rowBg} px-2.5 py-1.5`}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Selecteer ${fullName}`}
-                          checked={isSelected}
-                          onChange={() => toggleRowSelection(contact.id)}
-                          className="h-3.5 w-3.5 rounded border-border accent-primary cursor-pointer"
-                        />
-                      </td>
-                      <td className={`sticky left-10 z-10 ${rowBg} ${cellPad} font-medium`}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedContactId(contact.id)}
-                          className="flex items-center gap-2 text-left max-w-[220px] group"
-                        >
-                          <Avatar className="h-6 w-6 shrink-0">
-                            <AvatarImage src={contact.avatar} />
-                            <AvatarFallback className="text-[10px] font-semibold">
-                              {contact.first_name?.[0] || ''}{contact.last_name?.[0] || ''}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="truncate text-foreground group-hover:text-primary group-hover:underline font-semibold">
-                            {fullName}
-                          </span>
-                        </button>
-                      </td>
-                      {visibleCols.company && (
-                        <td className={`${cellPad} max-w-[180px] truncate text-foreground`}>
-                          {contact.company || contact.company_name || '-'}
-                        </td>
-                      )}
-                      {visibleCols.title && (
-                        <td className={`${cellPad} max-w-[150px] truncate text-muted-foreground`}>
-                          {contact.title || '-'}
-                        </td>
-                      )}
-                      {visibleCols.status && (
-                        <td className={cellPad}>
-                          <Badge variant="outline" className="text-[10px] capitalize font-medium">
-                            {contact.status || 'lead'}
-                          </Badge>
-                        </td>
-                      )}
-                      {visibleCols.phone && (
-                        <td className={`${cellPad} font-mono text-[11px] whitespace-nowrap`}>
-                          {cleanPhone ? (
-                            <a
-                              href={`tel:${cleanPhone}`}
-                              className="text-foreground hover:text-primary hover:underline"
-                            >
-                              {contact.phone || contact.mobile}
-                            </a>
-                          ) : (
-                            <span className="text-muted-foreground">-</span>
-                          )}
-                        </td>
-                      )}
-                      {visibleCols.email && (
-                        <td className={`${cellPad} max-w-[210px] truncate`}>
-                          {contact.email ? (
-                            <a
-                              href={`mailto:${contact.email}`}
-                              className="text-muted-foreground hover:text-primary hover:underline"
-                            >
-                              {contact.email}
-                            </a>
-                          ) : (
-                            <span className="text-muted-foreground">-</span>
-                          )}
-                        </td>
-                      )}
-                      {visibleCols.team && (
-                        <td className={`${cellPad} max-w-[150px] truncate text-muted-foreground`}>
-                          {contact.team_name || '-'}
-                        </td>
-                      )}
-                      {visibleCols.source && (
-                        <td className={`${cellPad} max-w-[140px] truncate text-muted-foreground`}>
-                          {contact.source || '-'}
-                        </td>
-                      )}
-                      {visibleCols.tags && (
-                        <td className={`${cellPad} max-w-[200px]`}>
-                          <div className="flex items-center gap-1 overflow-hidden">
-                            {vvcTag && (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] font-mono px-1.5 py-0 border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0"
-                              >
-                                {vvcTag}
-                              </Badge>
-                            )}
-                            {(contact.tags || []).slice(0, 2).map((tag) => (
-                              <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0 truncate max-w-[90px]">
-                                {tag}
-                              </Badge>
-                            ))}
-                          </div>
-                        </td>
-                      )}
-                      {visibleCols.score && (
-                        <td className={`${cellPad} text-right font-mono font-semibold`}>
-                          {metrics.score}
-                        </td>
-                      )}
-                      {visibleCols.ltv && (
-                        <td className={`${cellPad} text-right font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap`}>
-                          €{metrics.ltv.toLocaleString('nl-NL')}
-                        </td>
-                      )}
-                      {visibleCols.interactions && (
-                        <td className={`${cellPad} text-right font-mono text-muted-foreground`}>
-                          {metrics.interactions}
-                        </td>
-                      )}
-                      {visibleCols.created_at && (
-                        <td className={`${cellPad} whitespace-nowrap text-muted-foreground font-mono text-[11px]`}>
-                          {contact.created_at
-                            ? new Date(contact.created_at).toLocaleDateString('nl-NL')
-                            : '-'}
-                        </td>
-                      )}
-                      <td className={`${cellPad} text-right whitespace-nowrap`}>
-                        <div className="inline-flex items-center gap-1">
-                          {cleanPhone && (
-                            <a
-                              href={`tel:${cleanPhone}`}
-                              title="Bellen"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-emerald-500/10 text-emerald-600"
-                            >
-                              <Phone className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                          {contact.email && (
-                            <a
-                              href={`mailto:${contact.email}`}
-                              title="E-mailen"
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-blue-500/10 text-blue-600"
-                            >
-                              <Mail className="h-3.5 w-3.5" />
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setSelectedContactId(contact.id)}
-                            title="Open 360° profiel"
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent text-muted-foreground hover:text-foreground"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                pageContacts.map((contact) => (
+                  <ContactSpreadsheetRow
+                    key={contact.id}
+                    row={rowData.get(contact.id)!}
+                    metrics={contactMetricsMap.get(contact.id) ?? EMPTY_METRICS}
+                    isSelected={selectedSet.has(contact.id)}
+                    visibleCols={visibleCols}
+                    cellPad={cellPad}
+                    onToggle={toggleRowSelection}
+                    onOpen={setSelectedContactId}
+                  />
+                ))
               )}
             </tbody>
           </table>
         </div>
+        )}
 
         {/* Footer Pagination Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-t border-border/70 bg-muted/30 text-xs">
@@ -1171,34 +1407,45 @@ export function View360Page() {
               aria-label="Rijen per pagina"
               value={pageSize}
               onChange={(e) => {
-                setPageSize(Number(e.target.value));
+                (desktop ? setDesktopPageSize : setMobilePageSize)(Number(e.target.value));
                 setCurrentPage(1);
               }}
-              className="h-7 rounded-lg border border-input bg-background px-2 text-xs"
+              className="h-10 rounded-lg border border-input bg-background px-2 text-sm md:h-7 md:text-xs"
             >
-              <option value={25}>25 / pag</option>
-              <option value={50}>50 / pag</option>
-              <option value={100}>100 / pag</option>
-              <option value={250}>250 / pag</option>
+              {desktop ? (
+                <>
+                  <option value={25}>25 / pag</option>
+                  <option value={50}>50 / pag</option>
+                  <option value={100}>100 / pag</option>
+                  <option value={250}>250 / pag</option>
+                </>
+              ) : (
+                <>
+                  <option value={20}>20 / pag</option>
+                  <option value={40}>40 / pag</option>
+                </>
+              )}
             </select>
           </div>
 
           <div className="flex items-center gap-1 self-end sm:self-auto">
             <Button
+              aria-label="Eerste pagina"
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage <= 1}
-              onClick={() => setCurrentPage(1)}
+              onClick={() => goToPage(1)}
             >
               <ChevronsLeft className="h-3.5 w-3.5" />
             </Button>
             <Button
+              aria-label="Vorige pagina"
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              onClick={() => goToPage(safePage - 1)}
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
@@ -1206,20 +1453,22 @@ export function View360Page() {
               {safePage} / {totalPages}
             </span>
             <Button
+              aria-label="Volgende pagina"
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => goToPage(safePage + 1)}
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </Button>
             <Button
+              aria-label="Laatste pagina"
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-11 w-11 rounded-lg md:h-7 md:w-7"
               disabled={safePage >= totalPages}
-              onClick={() => setCurrentPage(totalPages)}
+              onClick={() => goToPage(totalPages)}
             >
               <ChevronsRight className="h-3.5 w-3.5" />
             </Button>

@@ -239,10 +239,14 @@ service cloud.firestore {
       allow write: if isPrivileged();
     }
 
-    // Enterprise Telephony: Gespreksopname-metadata (strict tenant-isolated, server-side writes)
+    // Recording metadata is readable only through the authenticated playback API.
+    // Even privileged browser accounts must pass the API's tenant/agent check.
     match /telephony_recordings/{recordingId} {
-      allow read: if canReadTenant();
-      allow write: if isPrivileged();
+      allow read, write: if false;
+    }
+
+    match /telephony_recording_catalog/{orgId}/{document=**} {
+      allow read, write: if false;
     }
 
     // Enterprise Telephony: Security & budget audit trail (append-only via privileged backend)

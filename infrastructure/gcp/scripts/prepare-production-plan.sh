@@ -5,7 +5,8 @@ umask 077
 PROJECT_ID=crmos-telephony-prod
 PROJECT_NUMBER=576471770172
 BUCKET=crmos-telephony-tfstate-prod
-REV=b1d73740fe53d2880f376b14f80683df53743657
+# Pin the reviewed infrastructure after both the snapshot and VM startup merges.
+REV=e22adeda930576950cdc86ca6a33c6aa545e83a1
 
 usage() {
   printf '%s\n' 'Usage: prepare-production-plan.sh [--check-local | --inspect | --bootstrap-state-and-plan]' \
@@ -21,8 +22,14 @@ case "$mode" in
   *) usage >&2; exit 2 ;;
 esac
 if [[ "$mode" != --inspect ]]; then
-  command -v terraform >/dev/null
   command -v git >/dev/null
+  command -v python3 >/dev/null
+  # Cloud Shell can expose an installer shim named terraform that exits zero.
+  # Require machine-readable version output from the CLI used by CI.
+  if ! terraform version -json 2>/dev/null | python3 -c 'import json,sys; v=json.load(sys.stdin); sys.exit(0 if v.get("terraform_version") == "1.9.8" else 1)' 2>/dev/null; then
+    echo "Terraform CLI 1.9.8 was not detected. Install it and put the real binary first in PATH. No cloud changes were made." >&2
+    exit 1
+  fi
   for tf_override in ${!TF_CLI_ARGS*} ${!TF_VAR_*}; do
     echo "Unexpected Terraform override: $tf_override. Unset it before retrying." >&2
     exit 1
@@ -102,6 +109,7 @@ terraform validate
 echo "=== Terraform plan only ==="
 echo "Revision: $REV"
 if terraform plan -input=false -no-color -out="$WORKDIR/production.tfplan" -var="project_id=$PROJECT_ID" -var="billing_account_id=$account" -var="monthly_budget_eur=100" > "$WORKDIR/plan.log" 2>&1; then
+  [[ -s "$WORKDIR/production.tfplan" ]] || { echo "Terraform did not write a plan file." >&2; exit 1; }
   terraform show -json "$WORKDIR/production.tfplan" | python3 -c 'import json,sys,collections; p=json.load(sys.stdin); counts=collections.Counter(); print("Planned resource changes:"); changes=[r for r in p.get("resource_changes",[]) if r.get("mode")=="managed" and r["change"]["actions"]!=["no-op"]]; [(counts.update(r["change"]["actions"]), print(r["address"], ": "+",".join(r["change"]["actions"]))) for r in changes]; print("Totals:",dict(counts)); print("REVIEW REQUIRED: destructive changes present." if counts["delete"] else "No planned deletions.")'
   grep "^Plan:" "$WORKDIR/plan.log" || true
   echo "PLAN_READY: $WORKDIR/production.tfplan"
