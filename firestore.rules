@@ -200,6 +200,14 @@ service cloud.firestore {
       allow delete: if canReadTenant();
     }
 
+    // Contact Center: Bellijsten
+    match /crm_call_lists/{callListId} {
+      allow read: if canReadTenant();
+      allow create: if canCreateTenant();
+      allow update: if canUpdateTenant();
+      allow delete: if canReadTenant();
+    }
+
     // Contact Center: Oproepen
     match /crm_calls/{callId} {
       allow read: if canReadTenant();

@@ -117,7 +117,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <header className="flex h-16 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 transition-all">
+    <header className="flex h-14 sm:h-16 shrink-0 min-w-0 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 transition-all">
       {/* Left side - Mobile Hamburger + Search */}
       <div className="flex flex-1 items-center gap-2 sm:gap-4">
         {/* Mobile Sidebar Hamburger Toggle */}
@@ -172,7 +172,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
                       >
                         <Avatar className="h-7 w-7">
                           <AvatarImage src={contact.avatar} />
-                          <AvatarFallback className="text-[10px]">{contact.first_name[0]}</AvatarFallback>
+                          <AvatarFallback className="text-[10px]">{contact.first_name?.[0] || '?'}</AvatarFallback>
                         </Avatar>
                         <div>
                           <p className="font-semibold text-foreground">{contact.first_name} {contact.last_name}</p>

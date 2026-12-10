@@ -138,7 +138,7 @@ export function CallDialog({ isOpen, onClose, contact }: CallDialogProps) {
             <Avatar className="h-12 w-12 border-2 border-primary/20">
               <AvatarImage src={contact.avatar} />
               <AvatarFallback className="font-bold">
-                {contact.first_name[0]}{contact.last_name[0]}
+                {contact.first_name?.[0] || ''}{contact.last_name?.[0] || ''}
               </AvatarFallback>
             </Avatar>
             <div>

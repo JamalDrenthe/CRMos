@@ -323,7 +323,24 @@ export async function logoutFirebase(): Promise<void> {
  */
 class VerificationRequired extends Error {}
 
+const inFlightUserSyncs = new Map<string, Promise<{ user: User; org: Organization }>>();
+
 export async function syncFirebaseUserWithFirestore(
+  fbUser: FirebaseUser
+): Promise<{ user: User; org: Organization }> {
+  const existingSync = inFlightUserSyncs.get(fbUser.uid);
+  if (existingSync) {
+    return existingSync;
+  }
+
+  const syncPromise = performSyncFirebaseUserWithFirestore(fbUser).finally(() => {
+    inFlightUserSyncs.delete(fbUser.uid);
+  });
+  inFlightUserSyncs.set(fbUser.uid, syncPromise);
+  return syncPromise;
+}
+
+async function performSyncFirebaseUserWithFirestore(
   fbUser: FirebaseUser
 ): Promise<{ user: User; org: Organization }> {
   const userRef = doc(db, 'users', fbUser.uid);
@@ -465,26 +482,33 @@ export async function syncFirebaseUserWithFirestore(
     created_at: (existingUserData.created_at as string) || new Date().toISOString(),
   };
 
-  // 1. Schrijf gebruikersprofiel (users/{uid}) - respecteer firestore.rules voor create vs update
-  if (userDocExists && !isSuperAdmin) {
-    // Bij update van een bestaand niet-admin profiel mogen privilege-velden
-    // (role, is_super_admin, org_id, allowed_companies, company_name) niet worden gewijzigd.
-    await setDoc(
-      userRef,
-      {
-        email: appUser.email,
-        name: appUser.name,
-        ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
-        company_tags: effectiveCompanyTags,
-        vvc_tag: userVvcTag,
-        timezone: appUser.timezone,
-        last_login_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-      },
-      { merge: true }
-    );
-  } else {
-    await setDoc(
+  const backgroundTasks: Promise<unknown>[] = [];
+
+  // 1. Schrijf gebruikersprofiel (users/{uid}) - respecteer firestore.rules voor create vs update.
+  // Bij een bestaand profiel waarvan org_id en rol al kloppen, mag de timestamp-update in de achtergrond.
+  const needsBlockingUserWrite =
+    !userDocExists ||
+    existingUserData.org_id !== appUser.org_id ||
+    (isSuperAdmin && existingUserData.is_super_admin !== true);
+
+  const writeUserProfile = () => {
+    if (userDocExists && !isSuperAdmin) {
+      return setDoc(
+        userRef,
+        {
+          email: appUser.email,
+          name: appUser.name,
+          ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
+          company_tags: effectiveCompanyTags,
+          vvc_tag: userVvcTag,
+          timezone: appUser.timezone,
+          last_login_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+    return setDoc(
       userRef,
       {
         ...appUser,
@@ -493,8 +517,17 @@ export async function syncFirebaseUserWithFirestore(
       },
       { merge: true }
     );
-  }
+  };
 
+  if (needsBlockingUserWrite) {
+    await writeUserProfile();
+  } else {
+    backgroundTasks.push(
+      writeUserProfile().catch((err) => {
+        console.warn('Kon gebruikersprofiel niet op achtergrond bijwerken:', err);
+      })
+    );
+  }
 
   try {
     const orgSnap = await getDoc(orgRef);
@@ -513,64 +546,74 @@ export async function syncFirebaseUserWithFirestore(
 
   const crmContactId = `contact_usr_${fbUser.uid}`;
 
-  // 2. Sla de aanmelding ook direct op als Contact in het CRM (crm_contacts) met unieke VVC tag en bedrijfstag
-  try {
-    const crmContactRef = doc(db, 'crm_contacts', crmContactId);
-    const crmContactPayload = {
-      id: crmContactId,
-      first_name: firstName,
-      last_name: lastName,
-      email: appUser.email,
-      company: effectiveCompanyName,
-      company_name: effectiveCompanyName,
-      title: userRole,
-      status: isCoreEcosystem ? 'partner' : 'customer',
-      source: 'CRMos Account Aanmelding',
-      score: 90,
-      vvc_tag: userVvcTag,
-      company_tags: effectiveCompanyTags,
-      tags: Array.from(new Set([userVvcTag, ...effectiveCompanyTags, 'Aanmelding', 'CRMos Profiel'])),
-      org_id: org.id,
-      allowed_companies: appUser.allowed_companies,
-      custom_fields: {
-        user_id: fbUser.uid,
-        registration_type: 'account',
-        vvc_tag: userVvcTag,
-      },
-      created_at: appUser.created_at,
-      updated_at: new Date().toISOString(),
-      _firestore_timestamp: serverTimestamp(),
-    };
-    await setDoc(crmContactRef, crmContactPayload, { merge: true });
-  } catch (error) {
-    console.warn('Kon CRM profielcontact niet bijwerken in Firestore:', error);
-  }
-
-  // 3. Synchroniseer account-aanmelding direct naar vvc_sync_codes & crm_vvc_registry
-  try {
-    const vvcPayload = {
-      vvc_tag: userVvcTag,
-      registration_type: 'account',
-      entity_id: crmContactId,
+  // 2. Sla de aanmelding ook op als Contact in het CRM (niet-blokkerend bij login)
+  const crmContactRef = doc(db, 'crm_contacts', crmContactId);
+  const crmContactPayload = {
+    id: crmContactId,
+    first_name: firstName,
+    last_name: lastName,
+    email: appUser.email,
+    company: effectiveCompanyName,
+    company_name: effectiveCompanyName,
+    title: userRole,
+    status: isCoreEcosystem ? 'partner' : 'customer',
+    source: 'CRMos Account Aanmelding',
+    score: 90,
+    vvc_tag: userVvcTag,
+    company_tags: effectiveCompanyTags,
+    tags: Array.from(new Set([userVvcTag, ...effectiveCompanyTags, 'Aanmelding', 'CRMos Profiel'])),
+    org_id: org.id,
+    allowed_companies: appUser.allowed_companies,
+    custom_fields: {
       user_id: fbUser.uid,
-      first_name: firstName,
-      last_name: lastName,
-      full_name: fullName,
-      email: appUser.email,
-      company: effectiveCompanyName,
-      role: userRole,
-      status: isCoreEcosystem ? 'partner' : 'customer',
-      source: 'CRMos Account Aanmelding',
-      org_id: org.id,
-      created_at: appUser.created_at,
-      updated_at: new Date().toISOString(),
-      _firestore_timestamp: serverTimestamp(),
-    };
+      registration_type: 'account',
+      vvc_tag: userVvcTag,
+    },
+    created_at: appUser.created_at,
+    updated_at: new Date().toISOString(),
+    _firestore_timestamp: serverTimestamp(),
+  };
+  backgroundTasks.push(
+    setDoc(crmContactRef, crmContactPayload, { merge: true }).catch((error) => {
+      console.warn('Kon CRM profielcontact niet bijwerken in Firestore:', error);
+    })
+  );
 
-    await setDoc(doc(db, 'vvc_sync_codes', userVvcTag), { vvc_tag: userVvcTag, org_id: org.id, entity_id: crmContactId, registration_type: 'account' });
-    await setDoc(doc(db, 'crm_vvc_registry', userVvcTag), vvcPayload, { merge: true });
-  } catch (error) {
-    console.warn('Kon VVC registratie niet bijwerken in Firestore:', error);
+  // 3. Synchroniseer account-aanmelding naar vvc_sync_codes & crm_vvc_registry (niet-blokkerend bij login)
+  const vvcPayload = {
+    vvc_tag: userVvcTag,
+    registration_type: 'account',
+    entity_id: crmContactId,
+    user_id: fbUser.uid,
+    first_name: firstName,
+    last_name: lastName,
+    full_name: fullName,
+    email: appUser.email,
+    company: effectiveCompanyName,
+    role: userRole,
+    status: isCoreEcosystem ? 'partner' : 'customer',
+    source: 'CRMos Account Aanmelding',
+    org_id: org.id,
+    created_at: appUser.created_at,
+    updated_at: new Date().toISOString(),
+    _firestore_timestamp: serverTimestamp(),
+  };
+  backgroundTasks.push(
+    setDoc(doc(db, 'vvc_sync_codes', userVvcTag), {
+      vvc_tag: userVvcTag,
+      org_id: org.id,
+      entity_id: crmContactId,
+      registration_type: 'account',
+    }).catch((error) => {
+      console.warn('Kon VVC sync code niet bijwerken in Firestore:', error);
+    }),
+    setDoc(doc(db, 'crm_vvc_registry', userVvcTag), vvcPayload, { merge: true }).catch((error) => {
+      console.warn('Kon VVC registratie niet bijwerken in Firestore:', error);
+    })
+  );
+
+  if (backgroundTasks.length > 0) {
+    void Promise.allSettled(backgroundTasks);
   }
 
   return { user: appUser, org };

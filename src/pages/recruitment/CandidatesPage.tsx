@@ -232,7 +232,7 @@ export function CandidatesPage() {
           <Avatar className="h-10 w-10">
             <AvatarImage src={row.original.avatar} />
             <AvatarFallback>
-              {row.original.first_name[0]}{row.original.last_name[0]}
+              {row.original.first_name?.[0] || ''}{row.original.last_name?.[0] || ''}
             </AvatarFallback>
           </Avatar>
           <div>
@@ -732,7 +732,7 @@ export function CandidatesPage() {
                           <Avatar className="h-9 w-9">
                             <AvatarImage src={candidate.avatar} />
                             <AvatarFallback>
-                              {candidate.first_name[0]}{candidate.last_name[0]}
+                              {candidate.first_name?.[0] || ''}{candidate.last_name?.[0] || ''}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">

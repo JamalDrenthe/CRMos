@@ -465,6 +465,32 @@ export interface Campaign {
   updated_at: string;
 }
 
+export type CallListItemStatus = 'pending' | 'called' | 'callback' | 'no_answer' | 'completed';
+
+export interface CallListItem {
+  contact_id: string;
+  status: CallListItemStatus;
+  notes?: string;
+  added_at: string;
+  last_called_at?: string;
+}
+
+export interface CallList {
+  id: string;
+  org_id?: string;
+  company_name?: string;
+  allowed_companies?: string[];
+  is_crmos_core?: boolean;
+  name: string;
+  description?: string;
+  status: 'active' | 'paused' | 'completed';
+  contact_ids: string[];
+  items: CallListItem[];
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface PitchFlow {
   id: string;
   name: string;

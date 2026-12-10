@@ -517,7 +517,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
             </div>
 
             {/* Quick Interactive Actions */}
-            <div className="mt-5 grid grid-cols-4 gap-2">
+            <div className="mt-4 sm:mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
               <Button
                 size="sm"
                 variant="secondary"
@@ -561,22 +561,22 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
           </div>
 
           {/* Tabs */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-            <TabsList className="mx-5 mt-3 grid grid-cols-5 h-9 rounded-xl bg-muted/60 p-1">
-              <TabsTrigger value="overview" className="text-xs rounded-lg py-1">Overzicht</TabsTrigger>
-              <TabsTrigger value="timeline" className="text-xs rounded-lg py-1">Tijdlijn</TabsTrigger>
-              <TabsTrigger value="deals" className="text-xs rounded-lg py-1">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden min-w-0">
+            <TabsList className="mx-4 sm:mx-5 mt-3 flex flex-wrap sm:grid sm:grid-cols-5 h-auto sm:h-9 gap-1 rounded-xl bg-muted/60 p-1">
+              <TabsTrigger value="overview" className="text-xs rounded-lg py-1 px-2.5">Overzicht</TabsTrigger>
+              <TabsTrigger value="timeline" className="text-xs rounded-lg py-1 px-2.5">Tijdlijn</TabsTrigger>
+              <TabsTrigger value="deals" className="text-xs rounded-lg py-1 px-2.5">
                 Deals {contactDeals.length > 0 && `(${contactDeals.length})`}
               </TabsTrigger>
-              <TabsTrigger value="activity" className="text-xs rounded-lg py-1">
+              <TabsTrigger value="activity" className="text-xs rounded-lg py-1 px-2.5">
                 Activiteit {contactActivities.length > 0 && `(${contactActivities.length})`}
               </TabsTrigger>
-              <TabsTrigger value="calls" className="text-xs rounded-lg py-1">
+              <TabsTrigger value="calls" className="text-xs rounded-lg py-1 px-2.5">
                 Oproepen {contactCalls.length > 0 && `(${contactCalls.length})`}
               </TabsTrigger>
             </TabsList>
 
-            <ScrollArea className="flex-1 px-5 py-4">
+            <ScrollArea className="flex-1 px-4 sm:px-5 py-4 [&>div]:!block">
               {/* TAB 1: OVERVIEW */}
               <TabsContent value="overview" className="mt-0 space-y-4">
                 {/* 1. VOLLEDIGE TAGS & ZELF TAGS TOEVOEGEN CARD (Top priority so tags are always visible and editable everywhere) */}

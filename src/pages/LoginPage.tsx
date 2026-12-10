@@ -36,6 +36,9 @@ export function LoginPage() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     setError('');
+    if (destination === '/dashboard') {
+      void import('@/pages/Dashboard');
+    }
     try {
       await loginWithGoogleAction();
       navigate(destination, { replace: true });
@@ -58,6 +61,9 @@ export function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
     setError('');
+    if (destination === '/dashboard') {
+      void import('@/pages/Dashboard');
+    }
 
     try {
       await loginWithEmailAction(email, password);

@@ -19,7 +19,7 @@ import {
   type OpenMapConfig,
   DEFAULT_OPEN_MAP_CONFIG,
   OPEN_FREE_MAP_STYLES,
-  CARTO_VOYAGER_STYLE,
+  OSM_STANDARD_STYLE,
   calculateRouteOSRM,
   queryOverpassNearby,
   reverseGeocode,
@@ -122,8 +122,10 @@ export function RayonMap({
       initialCenter = [activePins[0].longitude, activePins[0].latitude];
     }
 
-    const targetStyle = openMapConfig.styleUrl === 'carto-voyager'
-      ? CARTO_VOYAGER_STYLE
+    const isRasterFallback =
+      openMapConfig.styleUrl === 'carto-voyager' || openMapConfig.styleUrl === 'osm-standard';
+    const targetStyle = isRasterFallback
+      ? OSM_STANDARD_STYLE
       : (openMapConfig.styleUrl || 'https://tiles.openfreemap.org/styles/liberty');
 
     const map = new maplibregl.Map({
@@ -148,26 +150,26 @@ export function RayonMap({
 
     // Auto-fallback watchdog if vector tiles take too long on slow mobile network or WebGL fails
     const fallbackTimer = setTimeout(() => {
-      if (!mapLoadedRef.current && targetStyle !== CARTO_VOYAGER_STYLE) {
-        console.warn('Map vector tiles took too long to load; switching to robust Carto Voyager raster style');
+      if (!mapLoadedRef.current && targetStyle !== OSM_STANDARD_STYLE) {
+        console.warn('Map vector tiles took too long to load; switching to OpenStreetMap raster style');
         try {
-          map.setStyle(CARTO_VOYAGER_STYLE as any);
-          setOpenMapConfig((prev) => ({ ...prev, styleUrl: 'carto-voyager' }));
+          map.setStyle(OSM_STANDARD_STYLE as any);
+          setOpenMapConfig((prev) => ({ ...prev, styleUrl: 'osm-standard' }));
         } catch (err) {
           console.error('Watchdog setStyle error:', err);
         }
       }
-    }, 3500);
+    }, 6000);
 
     map.on('error', (e) => {
       console.warn('MapLibre error event:', e);
       const errMsg = e.error?.message?.toLowerCase() || '';
-      if (!mapLoadedRef.current && targetStyle !== CARTO_VOYAGER_STYLE && (errMsg.includes('webgl') || errMsg.includes('style') || errMsg.includes('worker') || errMsg.includes('failed to fetch') || errMsg.includes('abort'))) {
-        console.warn('Auto-fallback to robust Carto Voyager style');
+      if (!mapLoadedRef.current && targetStyle !== OSM_STANDARD_STYLE && (errMsg.includes('webgl') || errMsg.includes('style') || errMsg.includes('worker') || errMsg.includes('failed to fetch') || errMsg.includes('abort'))) {
+        console.warn('Auto-fallback to OpenStreetMap raster style');
         clearTimeout(fallbackTimer);
         try {
-          map.setStyle(CARTO_VOYAGER_STYLE as any);
-          setOpenMapConfig((prev) => ({ ...prev, styleUrl: 'carto-voyager' }));
+          map.setStyle(OSM_STANDARD_STYLE as any);
+          setOpenMapConfig((prev) => ({ ...prev, styleUrl: 'osm-standard' }));
         } catch (err) {
           console.error('Fallback setStyle error:', err);
         }
@@ -370,8 +372,8 @@ export function RayonMap({
   const handleChangeStyle = (styleUrl: string) => {
     setOpenMapConfig((prev) => ({ ...prev, styleUrl }));
     if (mapRef.current) {
-      if (styleUrl === 'carto-voyager') {
-        mapRef.current.setStyle(CARTO_VOYAGER_STYLE as any);
+      if (styleUrl === 'carto-voyager' || styleUrl === 'osm-standard') {
+        mapRef.current.setStyle(OSM_STANDARD_STYLE as any);
       } else {
         mapRef.current.setStyle(styleUrl);
       }
@@ -458,22 +460,27 @@ export function RayonMap({
       </div>
 
       {/* Style Switcher Pill (Top-Right) */}
-      <div className="absolute top-3 right-12 z-10 flex items-center gap-1 p-1 rounded-xl bg-background/95 backdrop-blur-md border border-border/70 shadow-sm text-xs max-w-[210px] sm:max-w-none overflow-x-auto scrollbar-none">
+      <div className="absolute top-3 left-14 right-12 sm:left-auto sm:right-12 z-10 flex items-center gap-1 p-1 rounded-xl bg-background/95 backdrop-blur-md border border-border/70 shadow-sm text-xs overflow-x-auto scrollbar-none">
         <Layers className="h-3.5 w-3.5 text-muted-foreground ml-1 mr-0.5 shrink-0" />
-        {OPEN_FREE_MAP_STYLES.map((st) => (
-          <button
-            key={st.id}
-            type="button"
-            onClick={() => handleChangeStyle(st.url)}
-            className={`px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-medium transition-all shrink-0 ${
-              openMapConfig.styleUrl === st.url
-                ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {st.id === 'liberty' ? 'Liberty' : st.id === 'positron' ? 'Positron' : st.id === 'bright' ? 'Bright' : 'Universeel'}
-          </button>
-        ))}
+        {OPEN_FREE_MAP_STYLES.map((st) => {
+          const isActive =
+            openMapConfig.styleUrl === st.url ||
+            (st.id === 'osm' && openMapConfig.styleUrl === 'carto-voyager');
+          return (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => handleChangeStyle(st.url)}
+              className={`px-2 py-0.5 rounded-lg text-[10px] sm:text-[11px] font-medium transition-all shrink-0 ${
+                isActive
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {st.id === 'liberty' ? 'Liberty' : st.id === 'positron' ? 'Licht' : st.id === 'bright' ? 'Helder' : 'OSM'}
+            </button>
+          );
+        })}
       </div>
 
       {/* Salesdock-Style Building Pop-up Drawer */}

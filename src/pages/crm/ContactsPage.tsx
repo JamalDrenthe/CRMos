@@ -11,6 +11,7 @@ import { CallDialog } from '@/components/telephony/CallDialog';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useEnhancedStore } from '@/stores/enhancedStore';
+import { useContactCenterStore } from '@/stores/contactCenterStore';
 import { filterRecordsForUser, isCoreEcosystemCompany, isSuperAdminUser } from '@/lib/companyAccess';
 import {
   smartSearchContacts,
@@ -40,6 +41,7 @@ import {
   Crown,
   Clock,
   X,
+  ListChecks,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -51,6 +53,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -81,8 +84,13 @@ export function ContactsPage() {
   } = useCRMStore();
   const { user, organization, adminCompanyFilter } = useAuthStore();
   const { addAuditLog } = useEnhancedStore();
+  const { callLists, addCallList, addContactsToCallList } = useContactCenterStore();
 
   const isSuperAdmin = isSuperAdminUser(user);
+  const accessibleCallLists = useMemo(
+    () => filterRecordsForUser(user, callLists, adminCompanyFilter),
+    [user, callLists, adminCompanyFilter]
+  );
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);
@@ -102,6 +110,10 @@ export function ContactsPage() {
     }
   }, [searchParams]);
   const [dialerContact, setDialerContact] = useState<Contact | null>(null);
+  const [callListTargetContact, setCallListTargetContact] = useState<Contact | null>(null);
+  const [selectedCallListId, setSelectedCallListId] = useState<string>('');
+  const [newCallListName, setNewCallListName] = useState<string>('');
+  const [isSavingToCallList, setIsSavingToCallList] = useState<boolean>(false);
   const [quickTagContactId, setQuickTagContactId] = useState<string | null>(null);
   const [quickTagValue, setQuickTagValue] = useState('');
 
@@ -151,8 +163,8 @@ export function ContactsPage() {
       const found = accessibleContacts.find(
         (c) =>
           c.id === spec.id ||
-          c.first_name.toLowerCase() === spec.first_name.toLowerCase() ||
-          `${c.first_name} ${c.last_name}`.toLowerCase().startsWith(spec.first_name.toLowerCase())
+          (c.first_name || '').toLowerCase() === spec.first_name.toLowerCase() ||
+          `${c.first_name || ''} ${c.last_name || ''}`.trim().toLowerCase().startsWith(spec.first_name.toLowerCase())
       );
       const teamCount = accessibleContacts.filter(
         (c) =>
@@ -634,6 +646,16 @@ export function ContactsPage() {
               <DropdownMenuContent align="end" className="w-52 rounded-xl">
                 <DropdownMenuItem onClick={() => setSelectedContactId(row.original.id)}>
                   Volledig Profiel &amp; Tags Openen
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setCallListTargetContact(row.original);
+                    setSelectedCallListId(accessibleCallLists[0]?.id || '');
+                    setNewCallListName('');
+                  }}
+                >
+                  <ListChecks className="mr-2 h-4 w-4 text-primary" />
+                  Toevoegen aan bellijst
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
@@ -1285,6 +1307,112 @@ export function ContactsPage() {
           contact={dialerContact}
         />
       )}
+
+      {/* Add Contact to Call List Dialog */}
+      <Dialog
+        open={!!callListTargetContact}
+        onOpenChange={(open) => {
+          if (!open) setCallListTargetContact(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ListChecks className="h-5 w-5 text-primary" />
+              <span>Toevoegen aan bellijst</span>
+            </DialogTitle>
+          </DialogHeader>
+          {callListTargetContact && (
+            <div className="space-y-4">
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Plaats{' '}
+                <strong className="text-foreground">
+                  {`${callListTargetContact.first_name || ''} ${callListTargetContact.last_name || ''}`.trim() ||
+                    callListTargetContact.email}
+                </strong>{' '}
+                in een bestaande bellijst of maak direct een nieuwe bellijst aan.
+              </p>
+
+              {accessibleCallLists.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="target-call-list">Bestaande bellijst</Label>
+                  <select
+                    id="target-call-list"
+                    value={selectedCallListId}
+                    onChange={(e) => setSelectedCallListId(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">-- Kies een bellijst --</option>
+                    {accessibleCallLists.map((list) => (
+                      <option key={list.id} value={list.id}>
+                        {list.name} ({list.contact_ids?.length || 0} contacten)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label htmlFor="quick-new-call-list">Of maak een nieuwe bellijst aan</Label>
+                <Input
+                  id="quick-new-call-list"
+                  value={newCallListName}
+                  onChange={(e) => setNewCallListName(e.target.value)}
+                  placeholder="bijv. Opvolgen deze week"
+                  className="rounded-xl"
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCallListTargetContact(null)}
+                  className="rounded-xl"
+                >
+                  Annuleren
+                </Button>
+                <Button
+                  type="button"
+                  disabled={
+                    isSavingToCallList || (!newCallListName.trim() && !selectedCallListId)
+                  }
+                  onClick={async () => {
+                    if (!callListTargetContact || isSavingToCallList) return;
+                    setIsSavingToCallList(true);
+                    try {
+                      if (newCallListName.trim()) {
+                        const created = await addCallList({
+                          name: newCallListName,
+                          contactIds: [callListTargetContact.id],
+                        });
+                        if (created) {
+                          toast.success(`Toegevoegd aan nieuwe bellijst "${created.name}"`);
+                          setCallListTargetContact(null);
+                        }
+                      } else if (selectedCallListId) {
+                        const ok = await addContactsToCallList(selectedCallListId, [
+                          callListTargetContact.id,
+                        ]);
+                        const targetList = accessibleCallLists.find((l) => l.id === selectedCallListId);
+                        if (ok) {
+                          toast.success(`Toegevoegd aan bellijst "${targetList?.name || 'Bellijst'}"`);
+                          setCallListTargetContact(null);
+                        }
+                      }
+                    } finally {
+                      setIsSavingToCallList(false);
+                    }
+                  }}
+                  className="rounded-xl"
+                >
+                  {isSavingToCallList ? 'Opslaan...' : 'Toevoegen'}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

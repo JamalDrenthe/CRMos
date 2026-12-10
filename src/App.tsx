@@ -24,6 +24,7 @@ const JobsPage = lazy(() => import('@/pages/recruitment/JobsPage').then((m) => (
 const QuotesPage = lazy(() => import('@/pages/sales/QuotesPage').then((m) => ({ default: m.QuotesPage })));
 const ProductsPage = lazy(() => import('@/pages/sales/ProductsPage').then((m) => ({ default: m.ProductsPage })));
 const AgentWorkspace = lazy(() => import('@/pages/contact-center/AgentWorkspace').then((m) => ({ default: m.AgentWorkspace })));
+const CallListsPage = lazy(() => import('@/pages/contact-center/CallListsPage').then((m) => ({ default: m.CallListsPage })));
 const CampaignsPage = lazy(() => import('@/pages/contact-center/CampaignsPage').then((m) => ({ default: m.CampaignsPage })));
 const PitchFlowsPage = lazy(() => import('@/pages/contact-center/PitchFlowsPage').then((m) => ({ default: m.PitchFlowsPage })));
 const View360Page = lazy(() => import('@/pages/enhanced/View360Page').then((m) => ({ default: m.View360Page })));
@@ -92,20 +93,20 @@ function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-[100dvh] w-full max-w-full overflow-hidden bg-background">
       <Sidebar 
         isCollapsed={sidebarCollapsed} 
         onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
         isMobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
         <Header 
           onOpenSearch={() => setSearchOpen(true)}
           onToggleMobileMenu={() => setMobileSidebarOpen(true)}
         />
         <main className={cn(
-          "flex-1 overflow-auto p-3.5 sm:p-5 md:p-6 pb-20 md:pb-6 transition-all duration-300",
+          "flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-6 pb-24 md:pb-6 transition-all duration-300",
         )}>
           <RouteErrorBoundary key={location.pathname}>{children}</RouteErrorBoundary>
         </main>
@@ -528,6 +529,14 @@ function App() {
             element={
               <ProtectedRoute>
                 <AgentWorkspace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/contact-center/call-lists"
+            element={
+              <ProtectedRoute>
+                <CallListsPage />
               </ProtectedRoute>
             }
           />

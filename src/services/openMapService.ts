@@ -9,30 +9,30 @@ export interface OpenMapStylePreset {
   category: 'standard' | 'minimal' | 'bright';
 }
 
-export const CARTO_VOYAGER_STYLE = {
+export const OSM_STANDARD_STYLE = {
   version: 8,
   sources: {
-    'carto-voyager': {
+    'osm-standard': {
       type: 'raster',
-      tiles: [
-        'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-        'https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-        'https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-      ],
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
       tileSize: 256,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
     },
   },
   layers: [
     {
-      id: 'carto-voyager-layer',
+      id: 'osm-standard-layer',
       type: 'raster',
-      source: 'carto-voyager',
+      source: 'osm-standard',
       minzoom: 0,
-      maxzoom: 20,
+      maxzoom: 19,
     },
   ],
 };
+
+// Backwards-compatible alias voor opgeslagen configs; gebruikt nu keyless OSM tiles i.p.v. CARTO
+export const CARTO_VOYAGER_STYLE = OSM_STANDARD_STYLE;
 
 export const OPEN_FREE_MAP_STYLES: OpenMapStylePreset[] = [
   {
@@ -57,10 +57,10 @@ export const OPEN_FREE_MAP_STYLES: OpenMapStylePreset[] = [
     category: 'bright',
   },
   {
-    id: 'voyager',
-    name: 'Klassiek',
-    url: 'carto-voyager',
-    description: 'Een eenvoudige stratenkaart.',
+    id: 'osm',
+    name: 'OpenStreetMap',
+    url: 'osm-standard',
+    description: 'Betrouwbare stratenkaart zonder API-sleutel.',
     category: 'standard',
   },
 ];

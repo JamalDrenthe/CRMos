@@ -28,6 +28,7 @@ import type {
   Workflow,
   AuditLog,
   ApiKeyRecord,
+  CallList,
 } from '@/types';
 
 // Collection Names
@@ -39,6 +40,7 @@ export const COLLECTIONS = {
   CANDIDATES: 'crm_candidates',
   JOBS: 'crm_jobs',
   CAMPAIGNS: 'crm_campaigns',
+  CALL_LISTS: 'crm_call_lists',
   CALLS: 'crm_calls',
   QUOTES: 'crm_quotes',
   PRODUCTS: 'crm_products',
@@ -522,6 +524,42 @@ export function subscribeToCampaigns(
     const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Campaign));
     callback(items);
   }, (err) => console.warn('Real-time campaigns subscription fout:', err));
+}
+
+// ====================================================
+// CALL LISTS (CONTACT CENTER)
+// ====================================================
+
+export async function saveCallListToFirestore(callList: CallList, orgId: string): Promise<void> {
+  if (!isFirebaseConfigured()) return;
+  const docRef = doc(db, COLLECTIONS.CALL_LISTS, callList.id);
+  await setDoc(docRef, {
+    ...callList,
+    org_id: orgId,
+    updated_at: new Date().toISOString(),
+    _firestore_timestamp: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function deleteCallListFromFirestore(id: string): Promise<void> {
+  if (!isFirebaseConfigured()) return;
+  await deleteDoc(doc(db, COLLECTIONS.CALL_LISTS, id));
+}
+
+export function subscribeToCallLists(
+  orgId: string,
+  callback: (callLists: CallList[]) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured()) return () => {};
+  const isMasterView = orgId === 'all' || orgId === '*';
+  const q = isMasterView
+    ? query(collection(db, COLLECTIONS.CALL_LISTS))
+    : query(collection(db, COLLECTIONS.CALL_LISTS), where('org_id', '==', orgId));
+
+  return onSnapshot(q, (snap) => {
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as CallList));
+    callback(items);
+  }, (err) => console.warn('Real-time call lists subscription fout:', err));
 }
 
 // ====================================================

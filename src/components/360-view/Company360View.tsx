@@ -159,41 +159,41 @@ export function Company360View({ companyId, isOpen, onClose, onSelectContact }: 
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-4 gap-2 pt-2">
-            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center">
-              <p className="text-[10px] text-muted-foreground">Pijplijnwaarde</p>
-              <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center min-w-0">
+              <p className="text-[10px] text-muted-foreground truncate">Pijplijnwaarde</p>
+              <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
                 €{totalDealValue.toLocaleString('nl-NL')}
               </p>
             </div>
-            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center">
-              <p className="text-[10px] text-muted-foreground">Deals</p>
+            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center min-w-0">
+              <p className="text-[10px] text-muted-foreground truncate">Deals</p>
               <p className="text-sm font-bold mt-0.5">{linkedDeals.length}</p>
             </div>
-            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center">
-              <p className="text-[10px] text-muted-foreground">Offertes</p>
+            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center min-w-0">
+              <p className="text-[10px] text-muted-foreground truncate">Offertes</p>
               <p className="text-sm font-bold mt-0.5">{linkedQuotes.length}</p>
             </div>
-            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center">
-              <p className="text-[10px] text-muted-foreground">Contacten</p>
+            <div className="p-2.5 rounded-xl bg-background border shadow-xs text-center min-w-0">
+              <p className="text-[10px] text-muted-foreground truncate">Contacten</p>
               <p className="text-sm font-bold mt-0.5">{linkedContacts.length}</p>
             </div>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="px-6 border-b bg-card">
+        <div className="px-4 sm:px-6 border-b bg-card">
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-            <TabsList className="bg-transparent h-11 p-0 gap-4 border-b-0">
+            <TabsList className="bg-transparent h-auto sm:h-11 py-1.5 sm:py-0 p-0 gap-2 sm:gap-4 border-b-0 flex-wrap sm:flex-nowrap justify-start w-full">
               <TabsTrigger
                 value="overview"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 text-xs font-semibold"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 py-1.5 sm:py-2 text-xs font-semibold"
               >
                 360° Overzicht
               </TabsTrigger>
               <TabsTrigger
                 value="deals"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 text-xs font-semibold gap-1"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 py-1.5 sm:py-2 text-xs font-semibold gap-1"
               >
                 <span>Deals</span>
                 <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-muted">
@@ -202,7 +202,7 @@ export function Company360View({ companyId, isOpen, onClose, onSelectContact }: 
               </TabsTrigger>
               <TabsTrigger
                 value="contacts"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 text-xs font-semibold gap-1"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 py-1.5 sm:py-2 text-xs font-semibold gap-1"
               >
                 <span>Contacten</span>
                 <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-muted">
@@ -211,7 +211,7 @@ export function Company360View({ companyId, isOpen, onClose, onSelectContact }: 
               </TabsTrigger>
               <TabsTrigger
                 value="specs"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 text-xs font-semibold gap-1"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 py-1.5 sm:py-2 text-xs font-semibold gap-1"
               >
                 <span>Pandspecificaties</span>
               </TabsTrigger>
@@ -220,7 +220,7 @@ export function Company360View({ companyId, isOpen, onClose, onSelectContact }: 
         </div>
 
         {/* Tab Content Area */}
-        <ScrollArea className="flex-1 p-6">
+        <ScrollArea className="flex-1 p-4 sm:p-6 [&>div]:!block">
           {activeTab === 'overview' && (
             <div className="space-y-4">
               {/* Contact- & Bedrijfsgegevens Card */}
@@ -449,7 +449,7 @@ export function Company360View({ companyId, isOpen, onClose, onSelectContact }: 
                   >
                     <div className="flex items-center gap-3">
                       <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                        {c.first_name[0]}{c.last_name[0]}
+                        {c.first_name?.[0] || ''}{c.last_name?.[0] || ''}
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5">

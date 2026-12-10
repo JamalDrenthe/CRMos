@@ -39,6 +39,7 @@ import {
   Blocks,
   X,
   LogOut,
+  ListChecks,
 } from 'lucide-react';
 import { useTranslation } from '@/stores/languageStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -97,6 +98,7 @@ const mainNavItems: NavItem[] = [
     icon: Phone,
     children: [
       { title: 'Agent Workspace', href: '/contact-center/workspace', icon: Phone },
+      { title: 'Call Lists', href: '/contact-center/call-lists', icon: ListChecks },
       { title: 'Campaigns', href: '/contact-center/campaigns', icon: Target },
       { title: 'Pitch Flows', href: '/contact-center/pitch-flows', icon: MessageSquare },
     ],

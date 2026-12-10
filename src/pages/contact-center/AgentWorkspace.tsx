@@ -566,7 +566,7 @@ export function AgentWorkspace() {
                     </div>
                     <Avatar className="h-8 w-8">
                       <AvatarImage src={entry.avatar} />
-                      <AvatarFallback>{entry.user_name[0]}</AvatarFallback>
+                      <AvatarFallback>{entry.user_name?.[0] || '?'}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1">
                       <p className="text-sm font-medium">{entry.user_name}</p>

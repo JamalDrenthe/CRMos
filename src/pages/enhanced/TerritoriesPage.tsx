@@ -374,14 +374,14 @@ export function TerritoriesPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+    <div className="space-y-4 sm:space-y-6 min-w-0 max-w-full">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-3xl font-bold tracking-tight">Werkgebieden</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Werkgebieden</h1>
 
           </div>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Verdeel de adressen over je team en houd bij waar iedereen is geweest.
           </p>
         </div>
@@ -542,11 +542,11 @@ export function TerritoriesPage() {
       </div>
 
       {viewMode === 'map' ? (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4 min-w-0">
           {/* Werkgebied selection pills & D2D quick metrics */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 bg-muted/20 border rounded-2xl">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-3 bg-muted/20 border rounded-2xl min-w-0">
             {/* Territory Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none min-w-0">
               <Button
                 variant={selectedTerritoryIdForMapTab === 'all' ? 'default' : 'outline'}
                 size="sm"
@@ -573,9 +573,9 @@ export function TerritoriesPage() {
             </div>
 
             {/* D2D Status Legend / Counters */}
-            <div className="flex items-center gap-1.5 overflow-x-auto text-xs shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs min-w-0">
               <Badge variant="outline" className="border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-medium">
-                🏢 B2B Pand: {d2dMetrics.commercial}
+                B2B Pand: {d2dMetrics.commercial}
               </Badge>
               <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
                 Deal: {d2dMetrics.deal_closed}
@@ -603,7 +603,7 @@ export function TerritoriesPage() {
                   ? null
                   : territories.find((t) => t.id === selectedTerritoryIdForMapTab) || null
               }
-              className="h-[620px] w-full"
+              className="h-[430px] sm:h-[560px] lg:h-[620px] w-full"
             />
           </div>
         </div>

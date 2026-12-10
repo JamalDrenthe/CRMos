@@ -1,13 +1,16 @@
 import { confirmWrite } from '@/lib/persistAction';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Call, Campaign } from '@/types';
+import type { Call, Campaign, CallList, CallListItemStatus } from '@/types';
 import {
   saveCallToFirestore,
   subscribeToCalls,
   saveCampaignToFirestore,
   deleteCampaignFromFirestore,
   subscribeToCampaigns,
+  saveCallListToFirestore,
+  deleteCallListFromFirestore,
+  subscribeToCallLists,
 } from '@/services/firestoreService';
 import { useAuthStore } from '@/stores/authStore';
 import { isFirebaseConfigured } from '@/lib/firebase';
@@ -23,6 +26,7 @@ const generateId = () => Math.random().toString(36).substring(2, 15);
 interface ContactCenterState {
   calls: Call[];
   campaigns: Campaign[];
+  callLists: CallList[];
   activeCall: Call | null;
   selectedCampaign: Campaign | null;
   isMuted: boolean;
@@ -39,6 +43,7 @@ interface ContactCenterState {
   // Actions
   setCalls: (calls: Call[]) => void;
   setCampaigns: (campaigns: Campaign[]) => void;
+  setCallLists: (callLists: CallList[]) => void;
   clearLocalStore: () => void;
   syncWithFirestore: (orgId: string) => () => void;
 
@@ -53,6 +58,18 @@ interface ContactCenterState {
   pauseCampaign: (id: string) => void;
   completeCampaign: (id: string) => void;
   selectCampaign: (campaign: Campaign | null) => void;
+
+  addCallList: (data: { name: string; description?: string; contactIds?: string[] }) => Promise<CallList | null>;
+  updateCallList: (id: string, updates: Partial<CallList>) => Promise<boolean>;
+  deleteCallList: (id: string) => Promise<boolean>;
+  addContactsToCallList: (listId: string, contactIds: string[]) => Promise<boolean>;
+  removeContactFromCallList: (listId: string, contactId: string) => Promise<boolean>;
+  updateCallListItemStatus: (
+    listId: string,
+    contactId: string,
+    status: CallListItemStatus,
+    notes?: string
+  ) => Promise<boolean>;
 
   setActiveCall: (call: Call | null) => void;
   toggleMute: () => void;
@@ -71,6 +88,7 @@ export const useContactCenterStore = create<ContactCenterState>()(
     (set, get) => ({
       calls: [],
       campaigns: [],
+      callLists: [],
       activeCall: null,
       selectedCampaign: null,
       isMuted: false,
@@ -84,10 +102,12 @@ export const useContactCenterStore = create<ContactCenterState>()(
 
       setCalls: (calls) => set({ calls }),
       setCampaigns: (campaigns) => set({ campaigns }),
+      setCallLists: (callLists) => set({ callLists }),
       clearLocalStore: () =>
         set({
           calls: [],
           campaigns: [],
+          callLists: [],
           activeCall: null,
           selectedCampaign: null,
           todayStats: { callsMade: 0, callsCompleted: 0, avgDuration: 0, conversionRate: 0 },
@@ -106,6 +126,11 @@ export const useContactCenterStore = create<ContactCenterState>()(
           set({ campaigns: firestoreCampaigns || [] });
         });
         unsubs.push(unsubCampaigns);
+
+        const unsubCallLists = subscribeToCallLists(orgId, (firestoreCallLists) => {
+          set({ callLists: firestoreCallLists || [] });
+        });
+        unsubs.push(unsubCallLists);
 
         return () => {
           unsubs.forEach((u) => u());
@@ -234,6 +259,145 @@ export const useContactCenterStore = create<ContactCenterState>()(
       },
 
       selectCampaign: (campaign) => set({ selectedCampaign: campaign }),
+
+      addCallList: async ({ name, description, contactIds = [] }) => {
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(undefined, authState.user, authState.organization);
+        const now = new Date().toISOString();
+        const uniqueIds = Array.from(new Set(contactIds.filter(Boolean)));
+        const newList: CallList = {
+          id: `cl_${generateId()}`,
+          org_id: orgId,
+          company_name: authState.user?.company_name || authState.organization?.name || 'CRMos',
+          name: name.trim(),
+          ...(description?.trim() ? { description: description.trim() } : {}),
+          status: 'active',
+          contact_ids: uniqueIds,
+          items: uniqueIds.map((contact_id) => ({
+            contact_id,
+            status: 'pending' as const,
+            added_at: now,
+          })),
+          created_by: authState.user?.id,
+          created_at: now,
+          updated_at: now,
+        };
+        if (!await confirmWrite(saveCallListToFirestore(newList, orgId))) return null;
+        set((state) => ({ callLists: [newList, ...state.callLists.filter((l) => l.id !== newList.id)] }));
+        return newList;
+      },
+
+      updateCallList: async (id, updates) => {
+        const existing = get().callLists.find((l) => l.id === id);
+        if (!existing) return false;
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(existing.org_id, authState.user, authState.organization);
+        const updated: CallList = {
+          ...existing,
+          ...updates,
+          updated_at: new Date().toISOString(),
+        };
+        if (!await confirmWrite(saveCallListToFirestore(updated, orgId))) return false;
+        set((state) => ({
+          callLists: state.callLists.map((l) => (l.id === id ? updated : l)),
+        }));
+        return true;
+      },
+
+      deleteCallList: async (id) => {
+        if (!await confirmWrite(deleteCallListFromFirestore(id))) return false;
+        set((state) => ({ callLists: state.callLists.filter((l) => l.id !== id) }));
+        return true;
+      },
+
+      addContactsToCallList: async (listId, contactIds) => {
+        const existing = get().callLists.find((l) => l.id === listId);
+        if (!existing) return false;
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(existing.org_id, authState.user, authState.organization);
+        const now = new Date().toISOString();
+        const existingIds = new Set(existing.contact_ids || []);
+        const newIds = contactIds.filter((cid) => cid && !existingIds.has(cid));
+        if (newIds.length === 0) return true;
+        const updated: CallList = {
+          ...existing,
+          contact_ids: [...(existing.contact_ids || []), ...newIds],
+          items: [
+            ...(existing.items || []),
+            ...newIds.map((contact_id) => ({
+              contact_id,
+              status: 'pending' as const,
+              added_at: now,
+            })),
+          ],
+          updated_at: now,
+        };
+        if (!await confirmWrite(saveCallListToFirestore(updated, orgId))) return false;
+        set((state) => ({
+          callLists: state.callLists.map((l) => (l.id === listId ? updated : l)),
+        }));
+        return true;
+      },
+
+      removeContactFromCallList: async (listId, contactId) => {
+        const existing = get().callLists.find((l) => l.id === listId);
+        if (!existing) return false;
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(existing.org_id, authState.user, authState.organization);
+        const updated: CallList = {
+          ...existing,
+          contact_ids: (existing.contact_ids || []).filter((id) => id !== contactId),
+          items: (existing.items || []).filter((item) => item.contact_id !== contactId),
+          updated_at: new Date().toISOString(),
+        };
+        if (!await confirmWrite(saveCallListToFirestore(updated, orgId))) return false;
+        set((state) => ({
+          callLists: state.callLists.map((l) => (l.id === listId ? updated : l)),
+        }));
+        return true;
+      },
+
+      updateCallListItemStatus: async (listId, contactId, status, notes) => {
+        const existing = get().callLists.find((l) => l.id === listId);
+        if (!existing) return false;
+        const authState = useAuthStore.getState();
+        const orgId = getWriteOrgId(existing.org_id, authState.user, authState.organization);
+        const now = new Date().toISOString();
+        const hasItem = (existing.items || []).some((item) => item.contact_id === contactId);
+        const nextItems = hasItem
+          ? (existing.items || []).map((item) =>
+              item.contact_id === contactId
+                ? {
+                    ...item,
+                    status,
+                    ...(notes !== undefined ? { notes } : {}),
+                    last_called_at: status === 'called' || status === 'completed' || status === 'no_answer' || status === 'callback'
+                      ? now
+                      : item.last_called_at,
+                  }
+                : item
+            )
+          : [
+              ...(existing.items || []),
+              {
+                contact_id: contactId,
+                status,
+                ...(notes !== undefined ? { notes } : {}),
+                added_at: now,
+                last_called_at: now,
+              },
+            ];
+        const updated: CallList = {
+          ...existing,
+          items: nextItems,
+          updated_at: now,
+        };
+        if (!await confirmWrite(saveCallListToFirestore(updated, orgId))) return false;
+        set((state) => ({
+          callLists: state.callLists.map((l) => (l.id === listId ? updated : l)),
+        }));
+        return true;
+      },
 
       setActiveCall: (call) => set({ activeCall: call }),
 

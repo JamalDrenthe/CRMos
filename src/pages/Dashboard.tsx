@@ -107,7 +107,7 @@ function PipelineOverview({ deals }: { deals: Deal[] }) {
   const totalValue = deals.reduce((sum, d) => sum + d.value, 0);
 
   return (
-    <Card className="lg:col-span-2 rounded-2xl border-border/60">
+    <Card className="lg:col-span-2 rounded-2xl border-border/60 min-w-0 overflow-hidden">
       <CardHeader className="pb-3 sm:pb-4">
         <CardTitle className="text-base sm:text-lg">Pipeline Overview</CardTitle>
         <CardDescription className="text-xs">{defaultPipeline?.name}</CardDescription>
@@ -241,11 +241,11 @@ function RecentActivity({
   };
 
   return (
-    <Card className="rounded-2xl border-border/60 shadow-xs flex flex-col">
-      <CardHeader className="pb-3 border-b border-border/40">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base font-semibold">
+    <Card className="rounded-2xl border-border/60 shadow-xs flex flex-col min-w-0 overflow-hidden">
+      <CardHeader className="pb-3 border-b border-border/40 min-w-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <CardTitle className="text-base font-semibold truncate">
               {isSuperAdmin ? 'Live Ecosysteem Activiteiten' : 'Recente Activiteiten'}
             </CardTitle>
             <span className="relative flex h-2 w-2">
@@ -314,8 +314,8 @@ function RecentActivity({
         </div>
       </CardHeader>
 
-      <CardContent className="pt-3 flex-1">
-        <ScrollArea className="h-[320px] pr-2">
+      <CardContent className="pt-3 flex-1 min-w-0">
+        <ScrollArea className="h-[320px] w-full max-w-full pr-2 [&>div]:!block">
           {filteredActivities.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-center text-muted-foreground p-4">
               <Bot className="h-8 w-8 text-muted-foreground/40 mb-2" />
@@ -327,7 +327,7 @@ function RecentActivity({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 min-w-0">
               {filteredActivities.slice(0, 20).map((activity) => {
                 const isAgent =
                   activity.performed_by?.toLowerCase().includes('agent') ||
@@ -337,7 +337,7 @@ function RecentActivity({
                 return (
                   <div
                     key={activity.id}
-                    className="group relative flex items-start gap-2.5 p-2 rounded-xl border border-border/50 bg-card/60 hover:bg-accent/40 hover:border-border transition-all duration-150"
+                    className="group relative flex items-start gap-2.5 p-2 rounded-xl border border-border/50 bg-card/60 hover:bg-accent/40 hover:border-border transition-all duration-150 min-w-0"
                   >
                     <div className="mt-0.5 rounded-lg bg-muted/80 p-1.5 flex-shrink-0 group-hover:scale-105 transition-transform">
                       {getActivityIcon(activity)}
@@ -348,31 +348,31 @@ function RecentActivity({
                         <p className="text-xs font-semibold truncate leading-tight">
                           {activity.title}
                         </p>
-                        <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
                           {getTimeAgo(activity)}
                         </span>
                       </div>
 
                       {activity.description && (
-                        <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
+                        <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug break-words">
                           {activity.description}
                         </p>
                       )}
 
                       <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                         {activity.company_name && (
-                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-primary/20 text-primary">
+                          <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-primary/20 text-primary max-w-full truncate">
                             {activity.company_name}
                           </Badge>
                         )}
                         {activity.performed_by && activity.performed_by !== activity.company_name && (
-                          <span className="text-[10px] text-muted-foreground/80 flex items-center gap-0.5">
-                            {isAgent && <Bot className="h-2.5 w-2.5 text-purple-400" />}
+                          <span className="text-[10px] text-muted-foreground/80 flex items-center gap-0.5 truncate">
+                            {isAgent && <Bot className="h-2.5 w-2.5 text-purple-400 shrink-0" />}
                             {activity.performed_by}
                           </span>
                         )}
                         <span className="text-[10px] text-muted-foreground/60">•</span>
-                        <span className="text-[10px] text-muted-foreground font-medium">
+                        <span className="text-[10px] text-muted-foreground font-medium truncate">
                           {getRelatedName(activity)}
                         </span>
                       </div>
@@ -395,19 +395,19 @@ function TopDeals({ deals }: { deals: Deal[] }) {
     .slice(0, 5);
 
   return (
-    <Card>
+    <Card className="rounded-2xl border-border/60 shadow-xs min-w-0 overflow-hidden">
       <CardHeader>
         <CardTitle>Top Deals</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="min-w-0">
         <div className="space-y-4">
           {topDeals.map((deal) => (
-            <div key={deal.id} className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">{deal.name}</p>
-                <p className="text-xs text-muted-foreground">{deal.company_name}</p>
+            <div key={deal.id} className="flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium truncate">{deal.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{deal.company_name}</p>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <p className="text-sm font-medium">€{deal.value.toLocaleString()}</p>
                 <Badge variant="outline" className="text-xs">{deal.stage}</Badge>
               </div>
@@ -424,34 +424,34 @@ function LeaderboardWidget() {
   const topPerformers = leaderboard.slice(0, 5);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
+    <Card className="rounded-2xl border-border/60 shadow-xs min-w-0 overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0">
           <CardTitle>Leaderboard</CardTitle>
           <CardDescription>Top performers this month</CardDescription>
         </div>
-        <Trophy className="h-5 w-5 text-yellow-500" />
+        <Trophy className="h-5 w-5 text-yellow-500 shrink-0" />
       </CardHeader>
-      <CardContent>
+      <CardContent className="min-w-0">
         <div className="space-y-3">
           {topPerformers.map((entry, index) => (
-            <div key={entry.user_id} className="flex items-center gap-3">
+            <div key={entry.user_id} className="flex items-center gap-3 min-w-0">
               <div className={`
-                flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold
+                flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold
                 ${index === 0 ? 'bg-yellow-500 text-white' : 
                   index === 1 ? 'bg-gray-400 text-white' : 
                   index === 2 ? 'bg-amber-600 text-white' : 'bg-muted'}
               `}>
                 {entry.rank}
               </div>
-              <Avatar className="h-8 w-8">
+              <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={entry.avatar} />
                 <AvatarFallback>{entry.user_name.charAt(0)}</AvatarFallback>
               </Avatar>
-              <div className="flex-1">
-                <p className="text-sm font-medium">{entry.user_name}</p>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{entry.user_name}</p>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <p className="text-sm font-bold">{entry.points.toLocaleString()}</p>
                 <p className="text-xs text-muted-foreground">pts</p>
               </div>
@@ -905,9 +905,9 @@ export function Dashboard() {
   const activeDeals = accessibleDeals.filter((d) => d.stage !== 'closed-won' && d.stage !== 'closed-lost').length;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 min-w-0 max-w-full">
       {/* Header & Multi-Tenant Company Badge */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 min-w-0">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight truncate">
             Welkom terug, {user?.name?.split(' ')[0] || 'Gebruiker'}!
@@ -918,21 +918,21 @@ export function Dashboard() {
         </div>
 
         {/* Company Isolation Status Pill */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {isCore ? (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-[11px] sm:text-xs text-emerald-600 dark:text-emerald-400 font-medium shadow-xs">
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-[11px] sm:text-xs text-emerald-600 dark:text-emerald-400 font-medium shadow-xs max-w-full min-w-0">
               <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span className="truncate">Core ({user?.company_name || 'CRMos'})</span>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 text-[11px] sm:text-xs text-indigo-500 font-medium shadow-xs">
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 text-[11px] sm:text-xs text-indigo-500 font-medium shadow-xs max-w-full min-w-0">
               <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span className="truncate">Workspace: {user?.company_name || 'Eigen Bedrijf'}</span>
             </div>
           )}
 
           {isSuperAdmin && adminCompanyFilter && adminCompanyFilter !== 'all' && (
-            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-[11px]">
+            <Badge variant="outline" className="border-amber-500/40 text-amber-500 text-[11px] max-w-full truncate">
               Filter: {adminCompanyFilter === 'crmos_core' ? 'CRMos Core' : adminCompanyFilter}
             </Badge>
           )}
@@ -941,7 +941,7 @@ export function Dashboard() {
 
       {/* Admin Access Requests Panel (Exclusief voor Jamal) */}
       {isSuperAdmin && pendingRequests.length > 0 && (
-        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5 shadow-xs">
+        <Card className="rounded-2xl border-amber-500/30 bg-amber-500/5 shadow-xs min-w-0 overflow-hidden">
           <CardHeader className="pb-2.5 sm:pb-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -963,7 +963,7 @@ export function Dashboard() {
             {pendingRequests.map((req) => (
               <div
                 key={req.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/80 p-3"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/80 p-3 min-w-0"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1008,7 +1008,7 @@ export function Dashboard() {
       )}
 
       {/* Main Stats (Mobile-first 2 columns, desktop 4 columns) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
         <StatCard
           title="Pipeline Value"
           value={`€${totalPipelineValue.toLocaleString()}`}
@@ -1040,16 +1040,16 @@ export function Dashboard() {
       </div>
 
       {/* Tabs for different views (horizontally scrollable on small screens) */}
-      <Tabs defaultValue="sales" className="space-y-4">
-        <TabsList className="w-full sm:w-auto overflow-x-auto flex-nowrap justify-start h-auto p-1">
+      <Tabs defaultValue="sales" className="space-y-4 min-w-0 max-w-full">
+        <TabsList className="w-full max-w-full sm:w-auto overflow-x-auto flex-nowrap justify-start h-auto p-1 scrollbar-none">
           <TabsTrigger value="sales" className="shrink-0 text-xs sm:text-sm">Sales &amp; Deals</TabsTrigger>
           <TabsTrigger value="field-sales" className="shrink-0 text-xs sm:text-sm">Field Sales (D2D)</TabsTrigger>
           <TabsTrigger value="recruitment" className="shrink-0 text-xs sm:text-sm">Recruitment</TabsTrigger>
           <TabsTrigger value="contact-center" className="shrink-0 text-xs sm:text-sm">Contact Center</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="sales" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-3">
+        <TabsContent value="sales" className="space-y-4 min-w-0">
+          <div className="grid gap-4 lg:grid-cols-3 min-w-0">
             <PipelineOverview deals={accessibleDeals} />
             <RecentActivity
               activities={accessibleActivities}
@@ -1058,10 +1058,10 @@ export function Dashboard() {
               isSuperAdmin={isSuperAdmin}
             />
           </div>
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-3 min-w-0">
             <TopDeals deals={accessibleDeals} />
             <LeaderboardWidget />
-            <Card className="rounded-2xl border-border/60 shadow-xs">
+            <Card className="rounded-2xl border-border/60 shadow-xs min-w-0 overflow-hidden">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
