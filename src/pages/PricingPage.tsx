@@ -1,15 +1,17 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useTranslation } from '@/stores/languageStore';
+import { crmosPlanPrices, crmosTelephonyPrices, formatCrmosPrice } from '@/lib/crmosPricing';
 import { Check, X, ChevronRight } from 'lucide-react';
 
 export function PricingPage() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const priceLabel = (amount: number) => formatCrmosPrice(amount, language);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
 
   const plans = [
@@ -17,8 +19,7 @@ export function PricingPage() {
       id: 'starter',
       name: t('Starter'),
       description: t('For solopreneurs and small sales teams that need clean deal & relationship management.'),
-      priceMonthly: 49,
-      priceAnnual: 39,
+      prices: crmosPlanPrices.starter,
       badge: null,
       popular: false,
       features: [
@@ -44,8 +45,7 @@ export function PricingPage() {
       id: 'pro',
       name: t('Professional'),
       description: t('For ambitious commercial and recruitment teams scaling operations.'),
-      priceMonthly: 119,
-      priceAnnual: 95,
+      prices: crmosPlanPrices.pro,
       badge: t('Most Popular'),
       popular: true,
       features: [
@@ -71,9 +71,8 @@ export function PricingPage() {
       id: 'enterprise',
       name: t('Enterprise'),
       description: t('For large organizations, call centers and multi-branch agencies needing full control.'),
-      priceMonthly: 249,
-      priceAnnual: 199,
-      badge: 'Alles Inbegrepen',
+      prices: crmosPlanPrices.enterprise,
+      badge: t('Enterprise features'),
       popular: false,
       features: [
         t('Unlimited team members & seats'),
@@ -136,8 +135,8 @@ export function PricingPage() {
       a: 'Ja, je kunt op elk moment upgraden, downgraden of je abonnement stopzetten. Bij een jaarlijks abonnement blijft je toegang actief tot het einde van de facturatieperiode.',
     },
     {
-      q: t('Are there any setup fees or hidden costs?'),
-      a: 'Nee. Er zijn geen setup-kosten of verborgen vergoedingen. De getoonde prijzen zijn exact wat je betaalt.',
+      q: t('Does telephony have a setup fee?'),
+      a: `${t('Managed telephony is a separate add-on with a one-time setup fee of')} ${priceLabel(crmosTelephonyPrices.setup)}. ${t('Twilio bills its own charges separately.')}`,
     },
     {
       q: t('How does the 14-day free trial work?'),
@@ -167,6 +166,7 @@ export function PricingPage() {
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
               {t('Apply with your business email. Activate your account after approval.')}
+              <span className="block mt-2 text-sm">{t('All prices exclude VAT.')}</span>
             </p>
 
             {/* Apple-style Pill Billing Toggle */}
@@ -174,6 +174,7 @@ export function PricingPage() {
               <div className="inline-flex items-center rounded-full border border-border/60 bg-muted/40 p-1 backdrop-blur-md">
                 <button
                   type="button"
+                  aria-pressed={billingCycle === 'monthly'}
                   onClick={() => setBillingCycle('monthly')}
                   className={`rounded-full px-5 py-1.5 text-xs sm:text-sm font-medium transition-all ${
                     billingCycle === 'monthly'
@@ -185,6 +186,7 @@ export function PricingPage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={billingCycle === 'annual'}
                   onClick={() => setBillingCycle('annual')}
                   className={`inline-flex items-center gap-1.5 rounded-full px-5 py-1.5 text-xs sm:text-sm font-medium transition-all ${
                     billingCycle === 'annual'
@@ -208,7 +210,7 @@ export function PricingPage() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-20">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch">
             {plans.map((plan) => {
-              const price = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
+              const price = plan.prices[billingCycle];
 
               return (
                 <Card
@@ -234,11 +236,11 @@ export function PricingPage() {
                       <CardDescription className="text-xs sm:text-sm mt-1 min-h-[40px] text-muted-foreground">
                         {plan.description}
                       </CardDescription>
-                      <div className="mt-6 flex items-baseline gap-1">
-                        <span className="text-4xl sm:text-5xl font-extrabold tracking-tight">€{price}</span>
+                      <div className="mt-6 flex flex-wrap items-baseline gap-1">
+                        <span className="text-4xl sm:text-5xl font-extrabold tracking-tight">{priceLabel(price)}</span>
                         <span className="text-sm font-medium text-muted-foreground">/{t('month')}</span>
                         {billingCycle === 'annual' && (
-                          <span className="ml-2 text-[11px] text-muted-foreground">(jaarlijks gefactureerd)</span>
+                          <span className="ml-2 text-[11px] text-muted-foreground">({t('billed annually')})</span>
                         )}
                       </div>
                     </CardHeader>
@@ -291,6 +293,55 @@ export function PricingPage() {
           </div>
         </section>
 
+        <section aria-labelledby="telephony-pricing-title" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+          <div className="rounded-3xl border border-primary/30 bg-card p-6 sm:p-8">
+            <div className="max-w-3xl space-y-3">
+              <p className="text-sm font-semibold text-primary">{t('Separate add-on · In preparation')}</p>
+              <h2 id="telephony-pricing-title" className="text-2xl sm:text-3xl font-bold tracking-tight">
+                {t('Managed CRMos telephony')}
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t('We set up a separate Twilio account in your company’s name and connect it to CRMos. The add-on is not yet available to activate.')}
+              </p>
+            </div>
+
+            <dl className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                { label: t('Connection and setup'), amount: crmosTelephonyPrices.setup, unit: t('one time per company') },
+                { label: t('Platform and management'), amount: crmosTelephonyPrices.monthly, unit: t('per company per month') },
+                { label: t('Each additional calling agent'), amount: crmosTelephonyPrices.extraAgentMonthly, unit: t('per agent per month') },
+              ].map(({ label, amount, unit }) => (
+                <div key={label} className="rounded-2xl border border-border p-4">
+                  <dt className="text-sm font-medium">{label}</dt>
+                  <dd className="mt-2 text-xl font-bold">{priceLabel(amount)}</dd>
+                  <dd className="text-sm text-muted-foreground">{unit}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-sm text-muted-foreground">
+              {crmosTelephonyPrices.includedAgents} {t('calling agents are included in the monthly management fee.')}
+            </p>
+
+            <div className="mt-8 border-t border-border pt-6">
+              <h3 className="text-lg font-semibold">{t('Choose one CRMos calling option')}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{t('This option is charged in addition to the monthly telephony management fee.')}</p>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl bg-muted/50 p-4">
+                  <dt className="text-sm font-medium">{t('Pay per minute')}</dt>
+                  <dd className="mt-1 text-xl font-bold">{priceLabel(crmosTelephonyPrices.perMinute)} <span className="text-sm font-medium">{t('per minute')}</span></dd>
+                </div>
+                <div className="rounded-2xl bg-muted/50 p-4">
+                  <dt className="text-sm font-medium">{t('Unlimited CRMos minutes')}</dt>
+                  <dd className="mt-1 text-xl font-bold">{priceLabel(crmosTelephonyPrices.unlimitedMonthly)} <span className="text-sm font-medium">{t('per company per month')}</span></dd>
+                </div>
+              </dl>
+              <p className="mt-4 max-w-3xl text-sm leading-relaxed text-muted-foreground">
+                {t('For regular Dutch landline and mobile numbers only. Premium and international numbers are excluded. Unlimited means no CRMos per-minute charge. Twilio numbers and usage are billed separately by Twilio, including on the unlimited option. A CRMos subscription is separate. All prices exclude VAT.')}
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* ===================================================================== */}
         {/* DETAILED FEATURE COMPARISON TABLE */}
         {/* ===================================================================== */}
@@ -310,14 +361,16 @@ export function PricingPage() {
                 <thead>
                   <tr className="border-b border-border/50 bg-muted/40">
                     <th className="py-4 px-6 text-sm font-semibold text-foreground">{t('Features')}</th>
-                    <th className="py-4 px-6 text-sm font-semibold text-center text-foreground">Starter (€39/mnd)</th>
-                    <th className="py-4 px-6 text-sm font-semibold text-center text-foreground bg-primary/5">Professional (€95/mnd)</th>
-                    <th className="py-4 px-6 text-sm font-semibold text-center text-foreground">Enterprise (€199/mnd)</th>
+                    {plans.map((plan) => (
+                      <th key={plan.id} className={`py-4 px-6 text-sm font-semibold text-center text-foreground ${plan.popular ? 'bg-primary/5' : ''}`}>
+                        {plan.name} ({priceLabel(plan.prices[billingCycle])}/{t('month')})
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30 text-xs sm:text-sm">
                   {comparisonFeatures.map((category, catIdx) => (
-                    <>
+                    <Fragment key={category.category}>
                       <tr key={`cat-${catIdx}`} className="bg-muted/20">
                         <td colSpan={4} className="py-3 px-6 font-semibold text-xs tracking-wider uppercase text-muted-foreground">
                           {category.category}
@@ -349,7 +402,7 @@ export function PricingPage() {
                           </td>
                         </tr>
                       ))}
-                    </>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
