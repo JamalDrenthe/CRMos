@@ -254,37 +254,78 @@ test('Twilio Usage Reconciliation matches strictly on verified sip_call_id and f
   assert.equal(summary.unavailableCount, 1);
 });
 
-test('RecordingPipelineWorker retains local file on upload failure and deletes only after verified upload', async () => {
-  const tmpFile = path.join(os.tmpdir(), `crmos-rec-${Date.now()}.wav`);
-  await fs.writeFile(tmpFile, Buffer.from('RIFF....WAVEfmt '));
+function makeSyntheticWav(): Buffer {
+  const size = 1600;
+  const wav = Buffer.alloc(44 + size);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + size, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(size, 40);
+  return wav;
+}
 
-  const failingWorker = new RecordingPipelineWorker({
-    async uploadPrivateRecording() {
-      return { verified: false };
+test('RecordingPipelineWorker transcodes WAV locally, retains source on upload failure, and deletes only after verification', async (t) => {
+  const spool = await fs.mkdtemp(path.join(os.tmpdir(), 'crmos-test-spool-'));
+  t.after(() => fs.rm(spool, { recursive: true, force: true }));
+  const wavPath = path.join(spool, 'recording.wav');
+  await fs.writeFile(wavPath, makeSyntheticWav());
+
+  let uploadedPath = '';
+  let verified = false;
+  const worker: RecordingPipelineWorker = new RecordingPipelineWorker({
+    async uploadPrivateRecording(localPath, objectPath, sha256, metadata) {
+      uploadedPath = localPath;
+      assert.equal(objectPath, 'private/recordings/org_test/call_1/rec_1.m4a');
+      assert.equal((await fs.readFile(localPath)).toString('ascii', 4, 8), 'ftyp');
+      assert.equal(await worker.computeSha256(localPath), sha256);
+      assert.equal(sha256, metadata.sha256);
+      assert.notEqual(await worker.computeSha256(wavPath), sha256);
+      return { verified };
     },
-  });
-  const failed = await failingWorker.processJob({
-    recordingId: 'rec_1',
-    organizationId: 'org_test',
-    callId: 'call_1',
-    localFilePath: tmpFile,
-    attempts: 0,
-    maxAttempts: 3,
-    status: 'queued',
+  }, spool);
+  const failed = await worker.processJob({
+    recordingId: 'rec_1', organizationId: 'org_test', callId: 'call_1',
+    localFilePath: wavPath, attempts: 0, maxAttempts: 3, status: 'queued',
   });
   assert.equal(failed.status, 'queued');
-  // File must still exist on disk
-  await fs.access(tmpFile);
+  assert.match(failed.error ?? '', /integrity verification failed/i);
+  await fs.access(wavPath);
+  await assert.rejects(() => fs.access(uploadedPath));
 
-  const okWorker = new RecordingPipelineWorker({
-    async uploadPrivateRecording() {
-      return { verified: true };
-    },
+  verified = true;
+  const result = await worker.processJob(failed);
+  assert.equal(result.status, 'uploaded');
+  assert.ok(result.sha256);
+  await assert.rejects(() => fs.access(wavPath));
+  await assert.rejects(() => fs.access(uploadedPath));
+});
+
+test('RecordingPipelineWorker retains corrupt WAV without attempting upload', async (t) => {
+  const spool = await fs.mkdtemp(path.join(os.tmpdir(), 'crmos-test-spool-'));
+  t.after(() => fs.rm(spool, { recursive: true, force: true }));
+  const wavPath = path.join(spool, 'broken.wav');
+  const corrupt = Buffer.from('not a WAV recording');
+  await fs.writeFile(wavPath, corrupt);
+  let uploads = 0;
+  const worker = new RecordingPipelineWorker({
+    async uploadPrivateRecording() { uploads += 1; return { verified: true }; },
+  }, spool);
+  const result = await worker.processJob({
+    recordingId: 'rec_1', organizationId: 'org_test', callId: 'call_1',
+    localFilePath: wavPath, attempts: 0, maxAttempts: 1, status: 'queued',
   });
-  const succeeded = await okWorker.processJob(failed);
-  assert.equal(succeeded.status, 'uploaded');
-  assert.ok(succeeded.sha256);
-  await assert.rejects(() => fs.access(tmpFile));
+  assert.equal(result.status, 'failed');
+  assert.match(result.error ?? '', /FFmpeg could not transcode/);
+  assert.equal(uploads, 0);
+  assert.deepEqual(await fs.readFile(wavPath), corrupt);
 });
 
 test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, number masking, admin drain, and idempotency', async () => {

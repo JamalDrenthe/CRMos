@@ -23,17 +23,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install FFmpeg for local recording tests
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
       - name: Install dependencies & run telephony unit tests
         working-directory: telephony/service
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run typecheck
           npm test
       - name: Build Docker container image (verification)
         run: docker build -t crmos-telephony-api:ci telephony/service
 
   publish-artifact-registry:
-    if: github.ref == 'refs/heads/main' && vars.GCP_TELEPHONY_PROJECT_ID != '' && vars.GCP_WIF_PROVIDER != ''
+    # Main runs validate only; release operators must request this production job explicitly.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.GCP_TELEPHONY_PROJECT_ID != '' && vars.GCP_WIF_PROVIDER != ''
     needs: test-and-build
     runs-on: ubuntu-latest
     environment: production

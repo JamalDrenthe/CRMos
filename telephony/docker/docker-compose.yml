@@ -35,6 +35,8 @@ services:
       dockerfile: Dockerfile
     image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
     container_name: crmos-telephony-api
+    environment:
+      NODE_ENV: production
     network_mode: host
     restart: unless-stopped
     read_only: true
@@ -63,6 +65,8 @@ services:
   recording-worker:
     image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
     container_name: crmos-recording-worker
+    environment:
+      NODE_ENV: production
     command: ["node", "dist/recordings/recordingWorker.js"]
     restart: unless-stopped
     read_only: true
