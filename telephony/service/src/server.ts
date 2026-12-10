@@ -19,6 +19,36 @@ export interface StructuredLog {
   [key: string]: unknown;
 }
 
+export interface AuthenticatedPrincipal {
+  uid: string;
+  organizationId: string;
+  role: 'agent' | 'team_leader' | 'manager' | 'org_admin' | 'platform_admin';
+  entitlements: string[];
+}
+
+export type AuthTokenVerifier = (bearerToken: string) => Promise<AuthenticatedPrincipal | null>;
+
+export interface ResolvedContactRecord {
+  contactRefId: string;
+  organizationId: string;
+  phoneE164: string;
+  complianceApproved: boolean;
+}
+
+export type ServerContactResolver = (
+  organizationId: string,
+  contactRefId: string
+) => Promise<ResolvedContactRecord | null>;
+
+export interface TelephonyServerOptions {
+  verifyToken?: AuthTokenVerifier;
+  resolveContact?: ServerContactResolver;
+  enforceNumberMasking?: boolean;
+  costEngine?: TelephonyCostProtectionEngine;
+  providerRegistry?: SipProviderRegistry;
+  ariClient?: AsteriskAriClient;
+}
+
 export function logJson(
   severity: StructuredLog['severity'],
   event: string,
@@ -34,49 +64,45 @@ export function logJson(
   process.stdout.write(`${JSON.stringify(entry)}\n`);
 }
 
-let isDraining = false;
-const idempotencyCache = new Map<string, { statusCode: number; payload: unknown }>();
-const costEngine = new TelephonyCostProtectionEngine();
-const providerRegistry = new SipProviderRegistry();
+function createDefaultTrunkConfig(): SipTrunkConfig {
+  return {
+    providerId: 'twilio-nl-primary',
+    providerType: 'twilio_elastic_sip',
+    tenantModel: 'crmos_managed',
+    organizationId: 'default_org',
+    displayName: 'Twilio Elastic SIP Trunk (EU)',
+    enabled: process.env.TELEPHONY_ENABLED === 'true',
+    terminationUri: process.env.TWILIO_TERMINATION_URI || 'crmos-nl.pstn.twilio.com',
+    authMode: process.env.TWILIO_SIP_USERNAME ? 'ip_acl_and_credentials' : 'ip_acl',
+    sipUsername: process.env.TWILIO_SIP_USERNAME || undefined,
+    tlsEnabled: true,
+    srtpEnabled: true,
+    edgeLocation: (process.env.TWILIO_EDGE_LOCATION as SipTrunkConfig['edgeLocation']) || 'frankfurt',
+    allowedCallerIds: (process.env.TWILIO_DEFAULT_CALLER_ID || '+31201234567')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    defaultCallerId: process.env.TWILIO_DEFAULT_CALLER_ID || '+31201234567',
+    allowedCountries: (process.env.TELEPHONY_ALLOWED_COUNTRIES || 'NL')
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean),
+    blockedPrefixes: [],
+    maxConcurrentCalls: 10,
+    rateVersion: 'twilio-nl-ref-2026-v1',
+    healthCheckIntervalSeconds: 30,
+    sipTimeoutMs: 10000,
+    priority: 1,
+  };
+}
 
-// Register default Twilio Elastic SIP Trunk provider from env (safe disabled defaults)
-const defaultTrunkConfig: SipTrunkConfig = {
-  providerId: 'twilio-nl-primary',
-  providerType: 'twilio_elastic_sip',
-  tenantModel: 'crmos_managed',
-  organizationId: 'default_org',
-  displayName: 'Twilio Elastic SIP Trunk (EU)',
-  enabled: process.env.TELEPHONY_ENABLED === 'true',
-  terminationUri: process.env.TWILIO_TERMINATION_URI || 'crmos-nl.pstn.twilio.com',
-  authMode: process.env.TWILIO_SIP_USERNAME ? 'ip_acl_and_credentials' : 'ip_acl',
-  sipUsername: process.env.TWILIO_SIP_USERNAME || undefined,
-  tlsEnabled: true,
-  srtpEnabled: true,
-  edgeLocation: (process.env.TWILIO_EDGE_LOCATION as SipTrunkConfig['edgeLocation']) || 'frankfurt',
-  allowedCallerIds: (process.env.TWILIO_DEFAULT_CALLER_ID || '+31201234567')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
-  defaultCallerId: process.env.TWILIO_DEFAULT_CALLER_ID || '+31201234567',
-  allowedCountries: (process.env.TELEPHONY_ALLOWED_COUNTRIES || 'NL')
-    .split(',')
-    .map((s) => s.trim().toUpperCase())
-    .filter(Boolean),
-  blockedPrefixes: [],
-  maxConcurrentCalls: 10,
-  rateVersion: 'twilio-nl-ref-2026-v1',
-  healthCheckIntervalSeconds: 30,
-  sipTimeoutMs: 10000,
-  priority: 1,
-};
-providerRegistry.register(createSipProvider(defaultTrunkConfig, 'twilio-elastic-trunk'));
+/**
+ * Default fail-closed token verifier.
+ * Production runtime MUST supply a verified Firebase Auth ID token verifier.
+ */
+const failClosedVerifier: AuthTokenVerifier = async () => null;
 
-const ariClient = new AsteriskAriClient({
-  baseUrl: process.env.ASTERISK_ARI_URL || 'http://127.0.0.1:8088/ari',
-  username: process.env.ASTERISK_ARI_USERNAME || 'crmos_ari',
-  password: process.env.ASTERISK_ARI_PASSWORD || '',
-  appName: process.env.ASTERISK_ARI_APP || 'crmos-contact-center',
-});
+const failClosedContactResolver: ServerContactResolver = async () => null;
 
 function sendJson(res: http.ServerResponse, statusCode: number, payload: unknown): void {
   res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -96,7 +122,44 @@ async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, u
   return JSON.parse(Buffer.concat(chunks).toString('utf-8')) as Record<string, unknown>;
 }
 
-export function createTelephonyServer(): http.Server {
+async function authenticateRequest(
+  req: http.IncomingMessage,
+  verifyToken: AuthTokenVerifier
+): Promise<AuthenticatedPrincipal | null> {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice('Bearer '.length).trim();
+  if (!token) return null;
+  try {
+    return await verifyToken(token);
+  } catch {
+    return null;
+  }
+}
+
+export function createTelephonyServer(options: TelephonyServerOptions = {}): http.Server {
+  let isDraining = false;
+  const idempotencyCache = new Map<string, { statusCode: number; payload: unknown }>();
+  const defaultTrunkConfig = createDefaultTrunkConfig();
+  const costEngine = options.costEngine || new TelephonyCostProtectionEngine();
+  const providerRegistry = options.providerRegistry || new SipProviderRegistry();
+  if (!options.providerRegistry) {
+    providerRegistry.register(createSipProvider(defaultTrunkConfig, 'twilio-elastic-trunk'));
+  }
+
+  const ariClient =
+    options.ariClient ||
+    new AsteriskAriClient({
+      baseUrl: process.env.ASTERISK_ARI_URL || 'http://127.0.0.1:8088/ari',
+      username: process.env.ASTERISK_ARI_USERNAME || 'crmos_ari',
+      password: process.env.ASTERISK_ARI_PASSWORD || '',
+      appName: process.env.ASTERISK_ARI_APP || 'crmos-contact-center',
+    });
+
+  const verifyToken = options.verifyToken || failClosedVerifier;
+  const resolveContact = options.resolveContact || failClosedContactResolver;
+  const enforceNumberMasking = options.enforceNumberMasking ?? true;
+
   return http.createServer(async (req, res) => {
     const method = req.method || 'GET';
     const url = new URL(req.url || '/', 'http://localhost');
@@ -123,81 +186,166 @@ export function createTelephonyServer(): http.Server {
       });
     }
 
-    if (method === 'POST' && url.pathname === '/api/v1/telephony/admin/drain') {
-      isDraining = true;
-      logJson('WARNING', 'telephony_drain_enabled');
-      return sendJson(res, 200, { draining: true });
-    }
-
-    if (method === 'POST' && url.pathname === '/api/v1/telephony/calls/authorize') {
-      if (isDraining) {
-        return sendJson(res, 503, { allowed: false, reason: 'Telephony service is draining for maintenance.' });
+    // All /api/v1/telephony/* endpoints require verified Bearer authentication (fail-closed)
+    if (url.pathname.startsWith('/api/v1/telephony/')) {
+      const principal = await authenticateRequest(req, verifyToken);
+      if (!principal) {
+        logJson('WARNING', 'telephony_auth_failed', { path: url.pathname, method });
+        return sendJson(res, 401, { error: 'Unauthorized: valid bearer token required.' });
       }
-      try {
-        const body = await readJsonBody(req);
-        const idempotencyKey =
-          (req.headers['idempotency-key'] as string) ||
-          (body.idempotencyKey as string) ||
-          crypto.randomUUID();
-        const cached = idempotencyCache.get(idempotencyKey);
-        if (cached) {
-          return sendJson(res, cached.statusCode, cached.payload);
+
+      if (method === 'POST' && url.pathname === '/api/v1/telephony/admin/drain') {
+        if (principal.role !== 'platform_admin' && principal.role !== 'org_admin') {
+          logJson('WARNING', 'telephony_admin_forbidden', { uid: principal.uid, role: principal.role });
+          return sendJson(res, 403, { error: 'Forbidden: admin role required to drain service.' });
         }
+        isDraining = true;
+        logJson('WARNING', 'telephony_drain_enabled', { uid: principal.uid });
+        return sendJson(res, 200, { draining: true });
+      }
 
-        const organizationId = String(body.organizationId || '');
-        const agentId = String(body.agentId || '');
-        const destination = String(body.resolvedDestinationE164 || '');
-        const callerId = String(body.callerId || defaultTrunkConfig.defaultCallerId);
-
-        if (!organizationId || !agentId || !destination) {
-          return sendJson(res, 400, { allowed: false, reason: 'Missing required call authorization fields.' });
+      if (method === 'POST' && url.pathname === '/api/v1/telephony/calls/authorize') {
+        if (isDraining) {
+          return sendJson(res, 503, { allowed: false, reason: 'Telephony service is draining for maintenance.' });
         }
+        try {
+          const body = await readJsonBody(req);
+          const requestedOrgId = String(body.organizationId || principal.organizationId);
+          // Strict server-side tenant isolation (Admin SDK bypasses Firestore rules)
+          if (principal.role !== 'platform_admin' && requestedOrgId !== principal.organizationId) {
+            logJson('WARNING', 'telephony_cross_tenant_blocked', {
+              uid: principal.uid,
+              principalOrg: principal.organizationId,
+              requestedOrgId,
+            });
+            return sendJson(res, 403, { allowed: false, reason: 'Forbidden: cross-tenant call authorization denied.' });
+          }
 
-        const callReq: OutboundCallRequest = {
-          idempotencyKey,
-          organizationId,
-          campaignId: body.campaignId ? String(body.campaignId) : undefined,
-          agentId,
-          contactRefId: String(body.contactRefId || ''),
-          resolvedDestinationE164: destination,
-          callerId,
-          complianceApproved: Boolean(body.complianceApproved),
-          allowNonEeaOverride: Boolean(body.allowNonEeaOverride),
-          recordingEnabled: process.env.RECORDING_ENABLED === 'true',
-        };
+          // Server-side entitlement check
+          const requiredEntitlement = body.dialerMode === 'power_dialer' ? 'power_dialer' : 'auto_call';
+          if (
+            principal.role !== 'platform_admin' &&
+            !principal.entitlements.includes(requiredEntitlement) &&
+            !principal.entitlements.includes('manual_call')
+          ) {
+            return sendJson(res, 403, {
+              allowed: false,
+              reason: `Forbidden: missing required entitlement (${requiredEntitlement}).`,
+            });
+          }
 
-        const policy: CostProtectionPolicy = {
-          organizationId,
-          campaignId: callReq.campaignId,
-          maxCostPerMinuteMicroUsd: usdToMicroUsd(
-            Number(process.env.TELEPHONY_MAX_COST_PER_MINUTE_USD || '0.05')
-          ),
-          maxCallDurationSeconds: 1800,
-          maxDailySpendMicroUsd: usdToMicroUsd(50),
-          maxMonthlySpendMicroUsd: usdToMicroUsd(500),
-          maxConcurrentCalls: defaultTrunkConfig.maxConcurrentCalls,
-          allowedDestinationCountries: defaultTrunkConfig.allowedCountries,
-          blockedDestinationPrefixes: [],
-          allowedCallerIds: defaultTrunkConfig.allowedCallerIds,
-          providerRateVersion: defaultTrunkConfig.rateVersion,
-          activeCallLimitAction: 'allow_finish',
-        };
+          const wantsRecording = Boolean(body.recordingEnabled ?? process.env.RECORDING_ENABLED === 'true');
+          if (
+            wantsRecording &&
+            principal.role !== 'platform_admin' &&
+            !principal.entitlements.includes('recording') &&
+            !principal.entitlements.includes('call_recording')
+          ) {
+            return sendJson(res, 403, {
+              allowed: false,
+              reason: 'Forbidden: missing recording entitlement.',
+            });
+          }
 
-        const decision = costEngine.authorizeAndReserve(callReq, policy);
-        logJson(decision.allowed ? 'INFO' : 'WARNING', 'call_authorization_decision', {
-          organizationId,
-          agentId,
-          destinationMasked: maskPhoneNumber(destination),
-          allowed: decision.allowed,
-          reason: decision.reason,
-        });
+          const idempotencyKey =
+            (req.headers['idempotency-key'] as string) ||
+            (body.idempotencyKey as string) ||
+            crypto.randomUUID();
+          const cacheKey = `${requestedOrgId}:${idempotencyKey}`;
+          const cached = idempotencyCache.get(cacheKey);
+          if (cached) {
+            return sendJson(res, cached.statusCode, cached.payload);
+          }
 
-        const statusCode = decision.allowed ? 200 : 403;
-        idempotencyCache.set(idempotencyKey, { statusCode, payload: decision });
-        return sendJson(res, statusCode, decision);
-      } catch (err) {
-        logJson('ERROR', 'call_authorize_error', { error: (err as Error).message });
-        return sendJson(res, 400, { allowed: false, reason: 'Invalid request payload.' });
+          const contactRefId = String(body.contactRefId || '').trim();
+          let resolvedDestinationE164 = '';
+          let complianceApproved = false;
+
+          if (enforceNumberMasking) {
+            // Browser MUST pass an authorized contactRefId; raw destination numbers from browser are rejected
+            if (!contactRefId) {
+              return sendJson(res, 403, {
+                allowed: false,
+                reason: 'Number masking active: authorized contactRefId is required; arbitrary destination dialing is blocked.',
+              });
+            }
+            const contactRecord = await resolveContact(requestedOrgId, contactRefId);
+            if (!contactRecord || contactRecord.organizationId !== requestedOrgId) {
+              return sendJson(res, 403, {
+                allowed: false,
+                reason: 'Contact reference not found or does not belong to your organization.',
+              });
+            }
+            resolvedDestinationE164 = contactRecord.phoneE164;
+            complianceApproved = contactRecord.complianceApproved;
+          } else {
+            resolvedDestinationE164 = String(body.resolvedDestinationE164 || '');
+            complianceApproved = Boolean(body.complianceApproved);
+          }
+
+          const callerId = String(body.callerId || defaultTrunkConfig.defaultCallerId);
+          if (!resolvedDestinationE164) {
+            return sendJson(res, 400, { allowed: false, reason: 'Missing destination phone number.' });
+          }
+
+          const callReq: OutboundCallRequest = {
+            idempotencyKey,
+            organizationId: requestedOrgId,
+            campaignId: body.campaignId ? String(body.campaignId) : undefined,
+            agentId: principal.uid,
+            contactRefId,
+            resolvedDestinationE164,
+            callerId,
+            complianceApproved,
+            allowNonEeaOverride: principal.role === 'platform_admin' && Boolean(body.allowNonEeaOverride),
+            recordingEnabled: wantsRecording,
+          };
+
+          const policy: CostProtectionPolicy = {
+            organizationId: requestedOrgId,
+            campaignId: callReq.campaignId,
+            maxCostPerMinuteMicroUsd: usdToMicroUsd(
+              Number(process.env.TELEPHONY_MAX_COST_PER_MINUTE_USD || '0.05')
+            ),
+            maxCallDurationSeconds: 1800,
+            maxDailySpendMicroUsd: usdToMicroUsd(50),
+            maxMonthlySpendMicroUsd: usdToMicroUsd(500),
+            maxConcurrentCalls: defaultTrunkConfig.maxConcurrentCalls,
+            allowedDestinationCountries: defaultTrunkConfig.allowedCountries,
+            blockedDestinationPrefixes: [],
+            allowedCallerIds: defaultTrunkConfig.allowedCallerIds,
+            providerRateVersion: defaultTrunkConfig.rateVersion,
+            activeCallLimitAction: 'allow_finish',
+          };
+
+          const decision = costEngine.authorizeAndReserve(callReq, policy);
+          const maskedDest = maskPhoneNumber(resolvedDestinationE164);
+
+          logJson(decision.allowed ? 'INFO' : 'WARNING', 'call_authorization_decision', {
+            organizationId: requestedOrgId,
+            agentId: principal.uid,
+            destinationMasked: maskedDest,
+            allowed: decision.allowed,
+            reason: decision.reason,
+          });
+
+          // Never return unmasked customer phone numbers to the browser
+          const safeResponse = {
+            allowed: decision.allowed,
+            reason: decision.reason,
+            destinationMasked: maskedDest,
+            reservationId: decision.reservation?.reservationId,
+            estimatedRateMicroUsdPerMinute: decision.estimatedRateMicroUsdPerMinute,
+            pauseDialer: decision.pauseDialer,
+          };
+
+          const statusCode = decision.allowed ? 200 : 403;
+          idempotencyCache.set(cacheKey, { statusCode, payload: safeResponse });
+          return sendJson(res, statusCode, safeResponse);
+        } catch (err) {
+          logJson('ERROR', 'call_authorize_error', { error: (err as Error).message });
+          return sendJson(res, 400, { allowed: false, reason: 'Invalid request payload.' });
+        }
       }
     }
 

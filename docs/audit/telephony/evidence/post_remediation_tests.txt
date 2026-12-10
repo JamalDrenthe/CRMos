@@ -1,0 +1,189 @@
+=== POST-REMEDIATION INDEPENDENT RETEST EVIDENCE ===
+Timestamp: 2026-12-10T19:02:56Z
+--- 1. Telephony Service Build + Unit & HTTP Integration Tests ---
+src/server.ts(368,5): error TS2304: Cannot find name 'isDraining'.
+--- 2. Firestore Rules Emulator Tests (incl. telephony_* & crm_call_lists) ---
+npm notice run crmos@0.0.0 test:firestore-rules
+npm notice run npx --yes firebase-tools@13.35.1 emulators:exec --only firestore --project demo-crmos "node scripts/test-firestore-rules.mjs"
+npm notice run crmos@0.0.0 npx
+npm notice run 'firebase' emulators:exec --only firestore --project demo-crmos node scripts/test-firestore-rules.mjs
+⚠  emulators: You are not currently authenticated so some features may not work correctly. Please run firebase login to authenticate the CLI.
+(node:62801) MetadataLookupWarning: received unexpected error = request to http://metadata.google.internal./computeMetadata/v1/instance failed, reason: getaddrinfo EAI_AGAIN metadata.google.internal. code = EAI_AGAIN
+(Use `node --trace-warnings ...` to show where the warning was created)
+i  emulators: Starting emulators: firestore
+i  emulators: Detected demo project ID "demo-crmos", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+i  firestore: Firestore Emulator logging to firestore-debug.log
+✔  firestore: Firestore Emulator UI websocket is running on 9150.
+i  Running script: node scripts/test-firestore-rules.mjs
+[2026-12-10T19:03:11.493Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855e8 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L152, false for 'update' @ L150
+[2026-12-10T19:03:11.844Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855ea error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L111:24 for 'create' @ L111, evaluation error at L122:24 for 'update' @ L122, false for 'update' @ L122
+[2026-12-10T19:03:11.918Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855eb error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L152:24 for 'create' @ L152, evaluation error at L150:24 for 'update' @ L150, false for 'create' @ L152
+[2026-12-10T19:03:12.128Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855ed error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L150:24 for 'update' @ L150, false for 'update' @ L150
+[2026-12-10T19:03:12.154Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855ef error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L151:24 for 'delete' @ L151, false for 'delete' @ L151
+[2026-12-10T19:03:12.456Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855f0 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L166:24 for 'update' @ L166, false for 'update' @ L166
+[2026-12-10T19:03:12.494Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855f3 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L167:24 for 'delete' @ L167, false for 'delete' @ L167
+[2026-12-10T19:03:12.757Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855f4 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L259:24 for 'update' @ L259, false for 'update' @ L259
+[2026-12-10T19:03:12.786Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855f7 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L260:24 for 'delete' @ L260, false for 'delete' @ L260
+[2026-12-10T19:03:13.018Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855f8 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L183:24 for 'update' @ L183, false for 'update' @ L183
+[2026-12-10T19:03:13.048Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855fb error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L184:24 for 'delete' @ L184, false for 'delete' @ L184
+[2026-12-10T19:03:13.269Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855fc error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L199:24 for 'update' @ L199, false for 'update' @ L199
+[2026-12-10T19:03:13.293Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a7855ff error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L200:24 for 'delete' @ L200, false for 'delete' @ L200
+[2026-12-10T19:03:13.491Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785600 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L352:24 for 'update' @ L352, false for 'update' @ L352
+[2026-12-10T19:03:13.510Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785603 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L349:29 for 'delete' @ L349, false for 'delete' @ L349
+[2026-12-10T19:03:13.629Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785606 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L375, false for 'update' @ L387
+[2026-12-10T19:03:13.717Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785607 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L111:24 for 'create' @ L111, evaluation error at L122:24 for 'update' @ L122, Service call error. Function: [get], Argument: [path_value {
+  segments {
+    simple: "databases"
+  }
+  segments {
+    simple: "(default)"
+  }
+  segments {
+    simple: "documents"
+  }
+  segments {
+    simple: "crm_access_requests"
+  }
+  segments {
+    simple: "wachtend@bedrijf.nl"
+  }
+}
+]. for 'create' @ L111
+[2026-12-10T19:03:13.889Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a78560a error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L111, evaluation error at L122:24 for 'update' @ L122, false for 'create' @ L111
+[2026-12-10T19:03:13.943Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a78560b error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L111, evaluation error at L122:24 for 'update' @ L122, false for 'create' @ L111
+[2026-12-10T19:03:13.963Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a78560c error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L111:24 for 'create' @ L111, evaluation error at L122:24 for 'update' @ L122, false for 'create' @ L111
+[2026-12-10T19:03:14.042Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a78560d error. Code: 7 Message: 7 PERMISSION_DENIED: 
+false for 'create' @ L111, false for 'update' @ L122
+[2026-12-10T19:03:14.083Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a78560e error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L134:24 for 'create' @ L134, evaluation error at L135:32 for 'update' @ L135, false for 'create' @ L134
+[2026-12-10T19:03:14.162Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785610 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L91:24 for 'create' @ L91, evaluation error at L95:24 for 'update' @ L95, Service call error. Function: [get], Argument: [path_value {
+  segments {
+    simple: "databases"
+  }
+  segments {
+    simple: "(default)"
+  }
+  segments {
+    simple: "documents"
+  }
+  segments {
+    simple: "account_addons"
+  }
+  segments {
+    simple: "agent-1_auto_call"
+  }
+}
+]. for 'create' @ L91
+[2026-12-10T19:03:14.194Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785611 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L95:24 for 'update' @ L95, false for 'update' @ L95
+[2026-12-10T19:03:14.213Z]  @firebase/firestore: Firestore (13.3.0): GrpcConnection RPC 'Write' stream 0x4a785612 error. Code: 7 Message: 7 PERMISSION_DENIED: 
+evaluation error at L91:24 for 'create' @ L91, evaluation error at L95:24 for 'update' @ L95, false for 'create' @ L91
+file:///home/antigravity/JamalDrenthe/CRMos/scripts/test-firestore-rules.mjs:190
+  await assertSucceeds(getDoc(doc(agent1Db, 'crm_call_lists', 'cl_org1')));
+                                  ^
+
+ReferenceError: agent1Db is not defined
+    at file:///home/antigravity/JamalDrenthe/CRMos/scripts/test-firestore-rules.mjs:190:35
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.23.5
+⚠  Script exited unsuccessfully (code 1)
+i  emulators: Shutting down emulators.
+i  firestore: Stopping Firestore Emulator
+i  hub: Stopping emulator hub
+i  logging: Stopping Logging Emulator
+
+Error: Script "node scripts/test-firestore-rules.mjs" exited with code 1
+--- 3. CRMos Frontend Regression Build ---
+npm notice run crmos@0.0.0 npx
+npm notice run 'tsc' -b --noEmit
+npm notice run crmos@0.0.0 prebuild
+npm notice run node scripts/check-ui-icons.mjs
+npm notice run crmos@0.0.0 build
+npm notice run tsc -b && vite build
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 2638 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                    3.50 kB │ gzip:   1.17 kB
+dist/assets/maplibre-gl-worker-DhKPqT7d.js       506.24 kB
+dist/assets/TerritoriesPage-CEya5O3P.css          83.10 kB │ gzip:  10.53 kB
+dist/assets/index-DUqU4-1L.css                   156.89 kB │ gzip:  24.21 kB
+dist/assets/resetStores-D6-aI0_T.js                0.41 kB │ gzip:   0.22 kB
+dist/assets/dateUtils-DW2QiJtn.js                  0.71 kB │ gzip:   0.34 kB
+dist/assets/textarea-pBOdLUVX.js                   0.74 kB │ gzip:   0.45 kB
+dist/assets/label-5kfNDHcp.js                      1.09 kB │ gzip:   0.66 kB
+dist/assets/card-C4yhoQl-.js                       1.19 kB │ gzip:   0.47 kB
+dist/assets/DataIntelligencePage-DiQ7Ue3D.js       2.44 kB │ gzip:   0.96 kB
+dist/assets/DataTable-BnyynyKC.js                  2.76 kB │ gzip:   0.88 kB
+dist/assets/switch-VFb-vZbd.js                     2.88 kB │ gzip:   1.39 kB
+dist/assets/progress-MeqT5Zo2.js                   3.42 kB │ gzip:   1.61 kB
+dist/assets/tabs-BzleNJYF.js                       3.70 kB │ gzip:   1.57 kB
+dist/assets/Navbar-Dt6SiYJv.js                     5.16 kB │ gzip:   1.44 kB
+dist/assets/openMapService-C3_0Pzuf.js             5.55 kB │ gzip:   2.47 kB
+dist/assets/b2bEnrichmentPipeline-DJ1x--0D.js      8.79 kB │ gzip:   4.18 kB
+dist/assets/dialog-B0UefeBM.js                     9.37 kB │ gzip:   3.29 kB
+dist/assets/AuditLogsPage-YzviL8mr.js              9.80 kB │ gzip:   2.48 kB
+dist/assets/Footer-D0LgrwUu.js                    10.04 kB │ gzip:   1.99 kB
+dist/assets/DashboardBuilderPage-D99uh-s4.js      10.97 kB │ gzip:   2.45 kB
+dist/assets/ProductsPage-oVCgb2b6.js              11.02 kB │ gzip:   2.83 kB
+dist/assets/PitchFlowsPage-DM7h2Kh3.js            12.75 kB │ gzip:   2.61 kB
+dist/assets/GamificationPage-5tzTVXxE.js          14.76 kB │ gzip:   2.71 kB
+dist/assets/PricingPage-DMDWE1kl.js               15.64 kB │ gzip:   4.23 kB
+dist/assets/LoginPage-Y2eEqj4M.js                 16.34 kB │ gzip:   4.51 kB
+dist/assets/RegisterPage-D3gdBiSw.js              16.74 kB │ gzip:   4.57 kB
+dist/assets/CampaignsPage-DFkpq-EH.js             20.92 kB │ gzip:   4.05 kB
+dist/assets/ActivitiesPage-D4NSTb9V.js            21.92 kB │ gzip:   4.62 kB
+dist/assets/QuotesPage-CbRPu3m1.js                23.21 kB │ gzip:   4.94 kB
+dist/assets/WorkflowsPage-DW-Sznbz.js             24.70 kB │ gzip:   4.60 kB
+dist/assets/CallListsPage-kJKJlzT-.js             24.87 kB │ gzip:   5.83 kB
+dist/assets/TelephonyAdminPage-CrwfiTxW.js        25.30 kB │ gzip:   5.49 kB
+dist/assets/AgentWorkspace-BlanrDla.js            26.27 kB │ gzip:   5.84 kB
+dist/assets/ComparePage-DIVMpbPB.js               26.63 kB │ gzip:   5.05 kB
+dist/assets/JobsPage-OZHRNQjz.js                  27.85 kB │ gzip:   5.14 kB
+dist/assets/SolutionsPage-DDHql7Sq.js             32.79 kB │ gzip:   7.68 kB
+dist/assets/View360Page-CuH4P2EW.js               37.84 kB │ gzip:   7.77 kB
+dist/assets/CareersPage-BT9NRMDk.js               42.04 kB │ gzip:   8.42 kB
+dist/assets/ContactsPage-DnmOlbpU.js              45.91 kB │ gzip:   9.64 kB
+dist/assets/CandidatesPage-BlZ8GCqJ.js            47.19 kB │ gzip:   9.68 kB
+dist/assets/LandingPage-DsT6zC8r.js               48.76 kB │ gzip:   9.58 kB
+dist/assets/vendor-react-iYAlCA3J.js              50.72 kB │ gzip:  18.03 kB
+dist/assets/CompaniesPage-DRhy5OEH.js             50.90 kB │ gzip:   9.67 kB
+dist/assets/IntegrationsPage-DKiG2p1A.js          52.45 kB │ gzip:  13.37 kB
+dist/assets/Dashboard-Cj_z7Pb0.js                 61.87 kB │ gzip:  12.18 kB
+dist/assets/DealsPage-BEub-Itr.js                 77.61 kB │ gzip:  22.60 kB
+dist/assets/SettingsPage-C5qnvzSz.js              92.91 kB │ gzip:  19.07 kB
+dist/assets/Contact360View-C00z25yg.js            99.03 kB │ gzip:  16.72 kB
+dist/assets/TerritoriesPage-BvDW_9b3.js          107.13 kB │ gzip:  22.81 kB
+dist/assets/vendor-ui-MKQbcBtz.js                178.85 kB │ gzip:  58.34 kB
+dist/assets/index-kWp_bz6C.js                    627.32 kB │ gzip: 182.86 kB
+dist/assets/vendor-firebase-BrIj7Nf2.js          669.34 kB │ gzip: 201.12 kB
+dist/assets/vendor-maps-CoyvpGoe.js            1,048.67 kB │ gzip: 285.97 kB
+
+(!) Some chunks are larger than 800 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 26.32s

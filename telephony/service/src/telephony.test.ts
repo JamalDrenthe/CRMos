@@ -286,3 +286,155 @@ test('RecordingPipelineWorker retains local file on upload failure and deletes o
   assert.ok(succeeded.sha256);
   await assert.rejects(() => fs.access(tmpFile));
 });
+
+test('HTTP Integration: fail-closed auth, cross-tenant block, entitlement gate, number masking, admin drain, and idempotency', async () => {
+  const { createTelephonyServer } = await import('./server.js');
+  const server = createTelephonyServer({
+    enforceNumberMasking: true,
+    verifyToken: async (token) => {
+      if (token === 'agent-org-a') {
+        return {
+          uid: 'uid_agent_a',
+          organizationId: 'org_a',
+          role: 'agent',
+          entitlements: ['auto_call', 'recording'],
+        };
+      }
+      if (token === 'agent-no-entitlement') {
+        return {
+          uid: 'uid_agent_basic',
+          organizationId: 'org_a',
+          role: 'agent',
+          entitlements: [],
+        };
+      }
+      if (token === 'platform-admin') {
+        return {
+          uid: 'uid_admin',
+          organizationId: 'default_org',
+          role: 'platform_admin',
+          entitlements: ['auto_call', 'power_dialer', 'recording'],
+        };
+      }
+      return null;
+    },
+    resolveContact: async (orgId, contactRefId) => {
+      if (orgId === 'org_a' && contactRefId === 'contact_nl_1') {
+        return {
+          contactRefId: 'contact_nl_1',
+          organizationId: 'org_a',
+          phoneE164: '+31612345678',
+          complianceApproved: true,
+        };
+      }
+      return null;
+    },
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const addr = server.address();
+  assert.ok(addr && typeof addr === 'object');
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  try {
+    // 1. Unauthenticated authorize -> 401
+    const unauth = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contactRefId: 'contact_nl_1' }),
+    });
+    assert.equal(unauth.status, 401);
+
+    // 2. Unauthenticated drain -> 401
+    const unauthDrain = await fetch(`${baseUrl}/api/v1/telephony/admin/drain`, { method: 'POST' });
+    assert.equal(unauthDrain.status, 401);
+
+    // 3. Regular agent attempting drain -> 403
+    const agentDrain = await fetch(`${baseUrl}/api/v1/telephony/admin/drain`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-org-a' },
+    });
+    assert.equal(agentDrain.status, 403);
+
+    // 4. Cross-tenant call authorization -> 403
+    const crossTenant = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-org-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organizationId: 'org_b', contactRefId: 'contact_nl_1' }),
+    });
+    assert.equal(crossTenant.status, 403);
+
+    // 5. Missing entitlement -> 403
+    const noEntitlement = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-no-entitlement', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organizationId: 'org_a', contactRefId: 'contact_nl_1' }),
+    });
+    assert.equal(noEntitlement.status, 403);
+
+    // 6. Number masking blocks arbitrary destination without contactRefId -> 403
+    const arbitrary = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-org-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        organizationId: 'org_a',
+        resolvedDestinationE164: '+31699999999',
+        complianceApproved: true,
+      }),
+    });
+    assert.equal(arbitrary.status, 403);
+
+    // 7. Authorized contactRefId succeeds with masked destination in response (never leaks full number)
+    const okRes = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer agent-org-a',
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'idem-test-1',
+      },
+      body: JSON.stringify({
+        organizationId: 'org_a',
+        contactRefId: 'contact_nl_1',
+        callerId: '+31201234567',
+      }),
+    });
+    assert.equal(okRes.status, 200);
+    const okJson = (await okRes.json()) as Record<string, unknown>;
+    assert.equal(okJson.allowed, true);
+    assert.equal(okJson.destinationMasked, '+316****678');
+    assert.equal(JSON.stringify(okJson).includes('+31612345678'), false);
+
+    // 8. Idempotent replay returns exact same reservationId
+    const replayRes = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer agent-org-a',
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'idem-test-1',
+      },
+      body: JSON.stringify({
+        organizationId: 'org_a',
+        contactRefId: 'contact_nl_1',
+        callerId: '+31201234567',
+      }),
+    });
+    const replayJson = (await replayRes.json()) as Record<string, unknown>;
+    assert.equal(replayJson.reservationId, okJson.reservationId);
+
+    // 9. Admin drain succeeds -> 200, subsequent authorize -> 503
+    const adminDrain = await fetch(`${baseUrl}/api/v1/telephony/admin/drain`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer platform-admin' },
+    });
+    assert.equal(adminDrain.status, 200);
+
+    const afterDrain = await fetch(`${baseUrl}/api/v1/telephony/calls/authorize`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-org-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ organizationId: 'org_a', contactRefId: 'contact_nl_1' }),
+    });
+    assert.equal(afterDrain.status, 503);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

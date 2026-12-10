@@ -1,0 +1,28 @@
+=== CRMos Enterprise Telephony Part 3 — Baseline Audit Evidence (Pre-Remediation) ===
+Timestamp: 2026-12-10T19:01:28Z
+Git Branch: main
+Git Commit SHA: 2f653ef5a1ddde45967336a607edf555a21b6982
+Git Status: ## main...origin/main
+?? docs/audit/
+Node: v22.23.5 | npm: 12.2.2
+gcloud: NOT_INSTALLED
+terraform: NOT_INSTALLED
+docker: /usr/bin/docker
+=== Check 1: Frontend sip.js ===
+sip.js: false | twilio: false
+=== Check 2: AgentWorkspace simulated timer ===
+56:  // Simulate active call timer
+72:    window.location.href = `tel:${number}`;
+=== Check 3: Telephony server auth check (Pre-Remediation) ===
+107:        draining: isDraining,
+115:      if (isDraining) return sendJson(res, 503, { ready: false, reason: 'draining' });
+126:    if (method === 'POST' && url.pathname === '/api/v1/telephony/admin/drain') {
+128:      logJson('WARNING', 'telephony_drain_enabled');
+129:      return sendJson(res, 200, { draining: true });
+134:        return sendJson(res, 503, { allowed: false, reason: 'Telephony service is draining for maintenance.' });
+149:        const destination = String(body.resolvedDestinationE164 || '');
+153:          return sendJson(res, 400, { allowed: false, reason: 'Missing required call authorization fields.' });
+162:          resolvedDestinationE164: destination,
+187:        logJson(decision.allowed ? 'INFO' : 'WARNING', 'call_authorization_decision', {
+=== Check 4: Firestore rules test coverage for telephony_* ===
+NO_TESTS_FOUND_FOR_TELEPHONY_OR_CALL_LISTS
