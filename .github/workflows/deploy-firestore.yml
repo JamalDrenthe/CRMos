@@ -40,8 +40,14 @@ jobs:
       - run: npm run test:firestore-rules
 
   deploy:
-    # Automatic pushes and PRs validate against the emulator only.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # Manual runs on main or the single, approved, non-force release transition.
+    # This push exception cannot match after main advances from the pinned SHA.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && github.event.forced == false &&
+          github.event.before == 'bc1a2f57a0c2d9e6590d4a30fd1c1a649489593e' &&
+          startsWith(github.event.head_commit.message, '[CF-Pages-Skip] Release CRMos Firestore rules bc1a2f5')))
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -52,29 +58,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Select deployment credentials
-        id: credentials
-        env:
-          HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CRMOSONE_DEV != '' }}
-        run: echo "has_key=$HAS_KEY" >> "$GITHUB_OUTPUT"
       - name: Authenticate with GitHub identity
-        if: steps.credentials.outputs.has_key != 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: projects/560657459503/locations/global/workloadIdentityPools/crmos-actions/providers/github
           service_account: github-actions-firestore@crmosone-dev.iam.gserviceaccount.com
       - name: Deploy rules and indexes to crmosone-dev
-        env:
-          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_CRMOSONE_DEV }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "$FIREBASE_CREDENTIALS" ]]; then
-            umask 077
-            GOOGLE_APPLICATION_CREDENTIALS=$(mktemp /dev/shm/firebase-XXXXXX)
-            export GOOGLE_APPLICATION_CREDENTIALS
-            trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
-            printf '%s' "$FIREBASE_CREDENTIALS" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          fi
-          unset FIREBASE_CREDENTIALS
-          npx --yes firebase-tools@13.35.1 deploy --only firestore:rules,firestore:indexes --project crmosone-dev --non-interactive
+        run: npx --yes firebase-tools@13.35.1 deploy --only firestore:rules,firestore:indexes --project crmosone-dev --non-interactive
