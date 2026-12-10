@@ -5,10 +5,13 @@ on:
     branches: [main]
     paths:
       - infrastructure/gcp/terraform/**
+      - infrastructure/gcp/scripts/**
       - .github/workflows/telephony-terraform.yml
   pull_request:
     paths:
       - infrastructure/gcp/terraform/**
+      - infrastructure/gcp/scripts/**
+      - .github/workflows/telephony-terraform.yml
   workflow_dispatch:
 
 permissions:
@@ -26,8 +29,10 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8
+      - name: Validate GCP shell script syntax
+        run: for script in ../scripts/*.sh; do bash -n "$script" || exit; done
       - run: terraform fmt -check -diff -recursive
-      - run: terraform init -backend=false
+      - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
 
   plan-production:
