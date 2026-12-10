@@ -83,7 +83,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
     deals: ReturnType<typeof searchDeals>;
   }>({ contacts: [], companies: [], deals: [] });
   const [showSearch, setShowSearch] = useState(false);
-  const [notifications] = useState([
+  const [notifications, setNotifications] = useState([
     { id: '1', title: 'Nieuwe lead toegewezen', message: 'Daan van Vliet - Singel 240', time: '5 min geleden', read: false },
     { id: '2', title: 'Deal status gewijzigd', message: 'Q4 Glasvezel pilot gesloten', time: '1 uur geleden', read: false },
     { id: '3', title: 'Terugbelherinnering', message: 'Rotterdam Logistics nabellen om 14:00', time: '2 uur geleden', read: true },
@@ -349,14 +349,29 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           <PopoverContent className="w-80 p-0 rounded-2xl shadow-xl border-border/60 bg-popover/95 backdrop-blur-xl" align="end">
             <div className="flex items-center justify-between border-b border-border/50 p-3.5">
               <p className="font-semibold text-xs sm:text-sm">{t('Notifications')}</p>
-              <Button variant="ghost" size="sm" className="text-xs h-7">{t('Mark all read')}</Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs h-7"
+                onClick={() => {
+                  setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                  toast.success('Alle meldingen als gelezen gemarkeerd');
+                }}
+              >
+                {t('Mark all read')}
+              </Button>
             </div>
             <ScrollArea className="h-64">
               {notifications.map((n) => (
                 <div
                   key={n.id}
+                  onClick={() =>
+                    setNotifications((prev) =>
+                      prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
+                    )
+                  }
                   className={cn(
-                    'flex items-start gap-3 border-b border-border/30 p-3 last:border-0 text-xs transition-colors',
+                    'flex items-start gap-3 border-b border-border/30 p-3 last:border-0 text-xs transition-colors cursor-pointer hover:bg-muted/40',
                     !n.read && 'bg-primary/5'
                   )}
                 >

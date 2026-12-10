@@ -454,6 +454,12 @@ function App() {
             }
           />
 
+          {/* Section Root Redirects */}
+          <Route path="/crm" element={<Navigate to="/crm/contacts" replace />} />
+          <Route path="/recruitment" element={<Navigate to="/recruitment/candidates" replace />} />
+          <Route path="/sales" element={<Navigate to="/sales/quotes" replace />} />
+          <Route path="/contact-center" element={<Navigate to="/contact-center/workspace" replace />} />
+
           {/* CRM Routes */}
           <Route
             path="/crm/contacts"

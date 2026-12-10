@@ -80,6 +80,8 @@ export function ProductsPage() {
 
   const [products, setProducts] = useState<Product[]>(defaultProducts);
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newProduct, setNewProduct] = useState({
     name: '',
@@ -125,12 +127,16 @@ export function ProductsPage() {
     toast.success('Product verwijderd');
   };
 
-  const filteredProducts = products.filter(
-    (product) =>
-      product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  const categories = Array.from(new Set(products.map((p) => p.category).filter((c): c is string => Boolean(c))));
+
+  const filteredProducts = products.filter((product) => {
+    if (categoryFilter !== 'all' && product.category !== categoryFilter) return false;
+    return (
+      (product.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (product.sku || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (product.category || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
+    );
+  });
 
   const avgPrice =
     products.length > 0
@@ -243,20 +249,49 @@ export function ProductsPage() {
         </Card>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Zoek producten..."
-            className="pl-10"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Zoek producten..."
+              className="pl-10"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <Button
+            variant={showFilters || categoryFilter !== 'all' ? 'secondary' : 'outline'}
+            onClick={() => setShowFilters((prev) => !prev)}
+          >
+            <Filter className="mr-2 h-4 w-4" />
+            Filter{categoryFilter !== 'all' ? `: ${categoryFilter}` : ''}
+          </Button>
         </div>
-        <Button variant="outline">
-          <Filter className="mr-2 h-4 w-4" />
-          Filter
-        </Button>
+
+        {showFilters && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant={categoryFilter === 'all' ? 'default' : 'outline'}
+              onClick={() => setCategoryFilter('all')}
+              className="h-7 rounded-xl text-xs"
+            >
+              Alle categorieën
+            </Button>
+            {categories.map((cat) => (
+              <Button
+                key={cat}
+                size="sm"
+                variant={categoryFilter === cat ? 'default' : 'outline'}
+                onClick={() => setCategoryFilter(cat)}
+                className="h-7 rounded-xl text-xs"
+              >
+                {cat}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
 
       <DataTable columns={columns} data={filteredProducts} />

@@ -130,6 +130,7 @@ function NavItemComponent({
   onNavigate?: () => void;
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const hasChildren = item.children && item.children.length > 0;
   const isActive = location.pathname === item.href || location.pathname.startsWith(item.href + '/');
@@ -141,9 +142,15 @@ function NavItemComponent({
         <CollapsibleTrigger asChild>
           <Button
             variant="ghost"
+            onClick={() => {
+              if (isCollapsed) {
+                navigate(item.href);
+                onNavigate?.();
+              }
+            }}
             className={cn(
               'w-full justify-between',
-              isCollapsed ? 'h-10 w-10 p-0' : 'px-3',
+              isCollapsed ? 'h-10 w-10 p-0 justify-center' : 'px-3',
               isActive && 'bg-accent'
             )}
           >

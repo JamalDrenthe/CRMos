@@ -7,7 +7,7 @@ import { DataTable } from '@/components/common/DataTable';
 import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useAuthStore } from '@/stores/authStore';
 import { isSuperAdminUser } from '@/lib/companyAccess';
-import { format } from 'date-fns';
+import { safeFormatDate, toSafeDate } from '@/lib/dateUtils';
 import {
   Search,
   Download,
@@ -144,26 +144,49 @@ export function AuditLogsPage() {
       cell: ({ row }: { row: { original: typeof auditLogs[0] } }) => (
         <div className="flex items-center gap-2">
           <Calendar className="h-4 w-4 text-muted-foreground" />
-          <span>{format(new Date(row.original.created_at), 'MMM d, yyyy HH:mm')}</span>
+          <span>{safeFormatDate(row.original.created_at, 'MMM d, yyyy HH:mm')}</span>
         </div>
       ),
     },
   ];
 
+  const handleExportAuditLogs = () => {
+    const headers = ['Timestamp', 'User', 'Action', 'Entity', 'IP Address'];
+    const rows = filteredLogs.map((l) =>
+      [
+        safeFormatDate(l.created_at, 'yyyy-MM-dd HH:mm:ss'),
+        l.user_name || '',
+        l.action || '',
+        l.entity_type || '',
+        l.ip_address || 'N/A',
+      ]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(';')
+    );
+    const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `crmos-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Audit Logs</h1>
-          <p className="text-muted-foreground">Track all system activities for compliance</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">Audit Logs</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">Track all system activities for compliance</p>
         </div>
-        <Button variant="outline">
+        <Button variant="outline" onClick={handleExportAuditLogs} className="self-start sm:self-auto">
           <Download className="mr-2 h-4 w-4" />
           Export
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Card>
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">Total Logs</p>
@@ -174,7 +197,10 @@ export function AuditLogsPage() {
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">Today</p>
             <p className="text-2xl font-bold text-green-500">
-              {auditLogs.filter((l) => new Date(l.created_at).toDateString() === new Date().toDateString()).length}
+              {auditLogs.filter((l) => {
+                const d = toSafeDate(l.created_at);
+                return d ? d.toDateString() === new Date().toDateString() : false;
+              }).length}
             </p>
           </CardContent>
         </Card>
@@ -182,7 +208,10 @@ export function AuditLogsPage() {
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">This Week</p>
             <p className="text-2xl font-bold text-blue-500">
-              {auditLogs.filter((l) => new Date(l.created_at) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length}
+              {auditLogs.filter((l) => {
+                const d = toSafeDate(l.created_at);
+                return d ? d.getTime() > Date.now() - 7 * 24 * 60 * 60 * 1000 : false;
+              }).length}
             </p>
           </CardContent>
         </Card>

@@ -8,7 +8,7 @@ import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
 import { filterRecordsForUser } from '@/lib/companyAccess';
 import { isCoreEcosystemCompany, type Activity } from '@/types';
-import { format } from 'date-fns';
+import { safeFormatDate } from '@/lib/dateUtils';
 import {
   Plus,
   Search,
@@ -222,7 +222,7 @@ export function ActivitiesPage() {
           <div className="flex items-center gap-1.5 text-xs">
             <Clock className="h-3.5 w-3.5 text-muted-foreground" />
             <span className={new Date(row.original.due_date) < new Date() && row.original.status === 'pending' ? 'text-red-500 font-medium' : 'text-muted-foreground'}>
-              {format(new Date(row.original.due_date), 'd MMM yyyy')}
+              {safeFormatDate(row.original.due_date, 'd MMM yyyy')}
             </span>
           </div>
         ) : (

@@ -30,7 +30,8 @@ import { useContactCenterStore } from '@/stores/contactCenterStore';
 import { useAuthStore } from '@/stores/authStore';
 import { getVvcTag } from '@/services/vvcTagService';
 import { CallDialog } from '@/components/telephony/CallDialog';
-import { formatDistanceToNow, format } from 'date-fns';
+import { format } from 'date-fns';
+import { safeFormatDate, safeFormatDistanceToNow } from '@/lib/dateUtils';
 import { toast } from 'sonner';
 import {
   Mail,
@@ -1351,7 +1352,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                           <div className="flex items-center justify-between gap-2">
                             <p className="font-semibold text-xs sm:text-sm text-foreground">{event.title}</p>
                             <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                              {formatDistanceToNow(new Date(event.timestamp), { addSuffix: true })}
+                              {safeFormatDistanceToNow(event.timestamp)}
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{event.description}</p>
@@ -1418,7 +1419,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                       </div>
                       {deal.expected_close_date && (
                         <p className="text-[11px] text-muted-foreground">
-                          Verwachte sluitdatum: {format(new Date(deal.expected_close_date), 'd MMM yyyy')}
+                          Verwachte sluitdatum: {safeFormatDate(deal.expected_close_date, 'd MMM yyyy')}
                         </p>
                       )}
                     </CardContent>
@@ -1483,7 +1484,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                           <p className="text-xs text-muted-foreground line-clamp-1">{activity.description}</p>
                           {activity.due_date && (
                             <p className="text-[10px] text-muted-foreground mt-0.5">
-                              Deadline: {format(new Date(activity.due_date), 'd MMM yyyy')}
+                              Deadline: {safeFormatDate(activity.due_date, 'd MMM yyyy')}
                             </p>
                           )}
                         </div>
@@ -1543,7 +1544,7 @@ export function Contact360View({ contactId, isOpen, onClose }: Contact360ViewPro
                               {call.duration
                                 ? `Duur: ${Math.floor(call.duration / 60)}:${String(call.duration % 60).padStart(2, '0')}`
                                 : 'Gemiste oproep'}
-                              {call.started_at && ` • ${formatDistanceToNow(new Date(call.started_at), { addSuffix: true })}`}
+                              {call.started_at && ` • ${safeFormatDistanceToNow(call.started_at)}`}
                             </p>
                           </div>
                         </div>

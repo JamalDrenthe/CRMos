@@ -58,6 +58,9 @@ export function CampaignsPage() {
   const [newCampaignType, setNewCampaignType] = useState<'outbound' | 'inbound'>('outbound');
   const [newTargetContacts, setNewTargetContacts] = useState(500);
 
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'draft' | 'completed'>('all');
+  const [showFilters, setShowFilters] = useState(false);
+
   const isCore = isCoreEcosystemCompany(user?.company_name);
 
   const accessibleCampaigns = useMemo(
@@ -65,11 +68,13 @@ export function CampaignsPage() {
     [user, campaigns, adminCompanyFilter]
   );
 
-  const filteredCampaigns = accessibleCampaigns.filter(
-    (campaign) =>
-      campaign.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      campaign.description?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredCampaigns = accessibleCampaigns.filter((campaign) => {
+    if (statusFilter !== 'all' && campaign.status !== statusFilter) return false;
+    return (
+      (campaign.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (campaign.description || '').toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  });
 
   const handleStartEdit = (campaign: typeof campaigns[0]) => {
     setEditingCampaign(campaign);
@@ -362,20 +367,41 @@ export function CampaignsPage() {
         </Card>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search campaigns..."
-            className="pl-10"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search campaigns..."
+              className="pl-10"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <Button
+            variant={showFilters || statusFilter !== 'all' ? 'secondary' : 'outline'}
+            onClick={() => setShowFilters((prev) => !prev)}
+          >
+            <Filter className="mr-2 h-4 w-4" />
+            Filter{statusFilter !== 'all' ? `: ${statusFilter}` : ''}
+          </Button>
         </div>
-        <Button variant="outline">
-          <Filter className="mr-2 h-4 w-4" />
-          Filter
-        </Button>
+
+        {showFilters && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['all', 'active', 'paused', 'draft', 'completed'] as const).map((st) => (
+              <Button
+                key={st}
+                size="sm"
+                variant={statusFilter === st ? 'default' : 'outline'}
+                onClick={() => setStatusFilter(st)}
+                className="h-7 rounded-xl text-xs capitalize"
+              >
+                {st === 'all' ? 'Alle statussen' : st}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
 
       <DataTable

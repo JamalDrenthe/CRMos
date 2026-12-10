@@ -11,7 +11,7 @@ import { useQuotesStore } from '@/stores/quotesStore';
 import { useAuthStore } from '@/stores/authStore';
 import { filterRecordsForUser, getWriteOrgId } from '@/lib/companyAccess';
 import { formatCurrency } from '@/lib/utils';
-import { format } from 'date-fns';
+import { safeFormatDate } from '@/lib/dateUtils';
 import type { Quote, QuoteItem } from '@/types';
 import {
   Plus,
@@ -219,7 +219,7 @@ export function QuotesPage() {
       header: 'Geldig Tot',
       cell: ({ row }: { row: { original: Quote } }) => (
         <span className="text-xs text-muted-foreground">
-          {row.original.valid_until ? format(new Date(row.original.valid_until), 'd MMM yyyy') : 'Onbeperkt'}
+          {row.original.valid_until ? safeFormatDate(row.original.valid_until, 'd MMM yyyy', 'Onbeperkt') : 'Onbeperkt'}
         </span>
       ),
     },
@@ -543,7 +543,7 @@ export function QuotesPage() {
                   <span className="text-[11px] text-muted-foreground block mb-1">Geldig Tot</span>
                   <p className="font-semibold text-xs flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    {viewingQuote.valid_until ? format(new Date(viewingQuote.valid_until), 'd MMM yyyy') : 'Onbeperkt'}
+                    {viewingQuote.valid_until ? safeFormatDate(viewingQuote.valid_until, 'd MMM yyyy', 'Onbeperkt') : 'Onbeperkt'}
                   </p>
                 </div>
                 <div className="p-3 rounded-xl border border-border/50 bg-card">
