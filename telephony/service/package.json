@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/server.js",
-    "start:worker": "node dist/recordings/recordingWorker.js",
+    "start:worker": "node dist/recordings/startRecordingWorker.js",
     "test": "tsc -p tsconfig.json && node --test dist/telephony.test.js dist/auth/firebaseAuth.test.js dist/ari/*.test.js dist/contacts/*.test.js dist/recordings/*.test.js"
   },
   "dependencies": {

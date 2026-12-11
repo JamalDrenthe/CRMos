@@ -653,3 +653,146 @@ test('HTTP Integration: call originate, status, hangup and Power Dialer session 
   }
 });
 
+test('HTTP Integration: CORS origin enforcement, ephemeral WebRTC SIP session provisioning, and live Stasis call state sync', async () => {
+  const { createTelephonyServer } = await import('./server.js');
+  const prevEnabled = process.env.TELEPHONY_ENABLED;
+  const prevLive = process.env.LIVE_PSTN_ENABLED;
+  const prevTurnUrl = process.env.TURN_SERVER_URL;
+  const prevTurnSecret = process.env.TURN_SERVER_SECRET;
+  process.env.TELEPHONY_ENABLED = 'true';
+  process.env.LIVE_PSTN_ENABLED = 'true';
+  process.env.TURN_SERVER_URL = 'turns:turn.crmos.one:5349';
+  process.env.TURN_SERVER_SECRET = 'test-turn-hmac-secret';
+
+  const provisionedEndpoints: string[] = [];
+  const fakeAri = {
+    ping: async () => ({ ok: true, asteriskVersion: '20.9.0' }),
+    buildEventsWebSocketUrl: () => 'ws://127.0.0.1:8088/ari/events?app=crmos-contact-center',
+    provisionWebRtcAgentEndpoint: async (endpointId: string, secret: string) => {
+      assert.ok(secret.length >= 24);
+      provisionedEndpoints.push(endpointId);
+    },
+    originateChannel: async (params: { channelId: string }) => ({ id: params.channelId }),
+    hangupChannel: async () => {},
+    createMixingBridge: async (id: string) => ({ id }),
+    addChannelToBridge: async () => {},
+    startBridgeRecording: async () => {},
+  } as unknown as import('./ari/ariClient.js').AsteriskAriClient;
+
+  const server = createTelephonyServer({
+    ariClient: fakeAri,
+    verifyToken: async (token) => {
+      if (token === 'agent-a') {
+        return { uid: 'uid_a', organizationId: 'org_a', role: 'agent', entitlements: ['manual_call'] };
+      }
+      if (token === 'unentitled') {
+        return { uid: 'uid_none', organizationId: 'org_a', role: 'agent', entitlements: [] };
+      }
+      return null;
+    },
+    resolveContact: async (orgId, ref) =>
+      orgId === 'org_a' && ref === 'c1'
+        ? { contactRefId: 'c1', organizationId: 'org_a', phoneE164: '+31612345678', complianceApproved: true }
+        : null,
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // 1. Allowed CRMos.one origin passes preflight; unauthorized origin is rejected 403
+    const preflightOk = await fetch(`${baseUrl}/api/v1/telephony/sip/session`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://crmos.one' },
+    });
+    assert.equal(preflightOk.status, 204);
+    assert.equal(preflightOk.headers.get('access-control-allow-origin'), 'https://crmos.one');
+
+    const badOrigin = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(badOrigin.status, 403);
+
+    // 2. Unentitled agent cannot request WebRTC SIP session -> 403
+    const deniedSip = await fetch(`${baseUrl}/api/v1/telephony/sip/session`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer unentitled', Origin: 'https://crmos.one' },
+    });
+    assert.equal(deniedSip.status, 403);
+
+    // 3. Authorized agent gets ephemeral SIP credentials + Coturn HMAC ICE servers
+    const sipRes = await fetch(`${baseUrl}/api/v1/telephony/sip/session`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-a', Origin: 'https://crmos.one' },
+    });
+    assert.equal(sipRes.status, 200);
+    const sipData = (await sipRes.json()) as {
+      ok: boolean;
+      authorizationUsername: string;
+      authorizationPassword: string;
+      sessionTargetUri: string;
+      iceServers: Array<{ urls: string; username?: string; credential?: string }>;
+    };
+    assert.equal(sipData.ok, true);
+    assert.match(sipData.authorizationUsername, /^ag_[a-f0-9]{16}$/);
+    assert.equal(provisionedEndpoints[0], sipData.authorizationUsername);
+    assert.equal(sipData.sessionTargetUri, 'sip:agent-session@sip.crmos.one');
+    assert.equal(sipData.iceServers.length, 2);
+    assert.ok(sipData.iceServers[1]?.credential);
+
+    // 4. Originate call and verify Stasis events update GET /calls/:callId live
+    const orig = await fetch(`${baseUrl}/api/v1/telephony/calls/originate`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contactRefId: 'c1', dialerMode: 'manual_call', recordingEnabled: false }),
+    });
+    assert.equal(orig.status, 201);
+    const { callId, channelId } = (await orig.json()) as { callId: string; channelId: string };
+
+    await server.stasisLoop.handleEvent({
+      type: 'StasisStart',
+      timestamp: 't1',
+      channel: {
+        id: channelId,
+        channelvars: { CRMOS_CALL_ID: callId, CRMOS_ORG_ID: 'org_a', CRMOS_AGENT_ID: 'uid_a' },
+      },
+    });
+    await server.stasisLoop.handleEvent({
+      type: 'ChannelStateChange',
+      timestamp: 't2',
+      channel: { id: channelId, state: 'Ringing' },
+    });
+
+    const ringingStatus = (await (
+      await fetch(`${baseUrl}/api/v1/telephony/calls/${callId}`, {
+        headers: { Authorization: 'Bearer agent-a' },
+      })
+    ).json()) as { status: string };
+    assert.equal(ringingStatus.status, 'ringing');
+
+    await server.stasisLoop.handleEvent({
+      type: 'ChannelDestroyed',
+      timestamp: 't3',
+      cause: 17,
+      channel: { id: channelId },
+    });
+
+    const busyStatus = (await (
+      await fetch(`${baseUrl}/api/v1/telephony/calls/${callId}`, {
+        headers: { Authorization: 'Bearer agent-a' },
+      })
+    ).json()) as { status: string; endedAt?: string };
+    assert.equal(busyStatus.status, 'busy');
+    assert.ok(busyStatus.endedAt);
+  } finally {
+    process.env.TELEPHONY_ENABLED = prevEnabled;
+    process.env.LIVE_PSTN_ENABLED = prevLive;
+    process.env.TURN_SERVER_URL = prevTurnUrl;
+    process.env.TURN_SERVER_SECRET = prevTurnSecret;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+

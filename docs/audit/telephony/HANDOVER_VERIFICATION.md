@@ -1,18 +1,13 @@
-# CRMos telephony delivery evidence
+# CRMos Telephony Delivery Evidence (Updated 11 December 2026)
 
-This is incremental evidence for the existing requirements matrix. Software,
-deployment and live verification are distinct. A green local test or CI run
-does not indicate a successful deployment or a completed phone call.
+Software implementation, cloud deployment, and live PSTN verification are tracked strictly as separate gates. A passing local test or CI build never implies live cloud deployment or a completed phone call.
 
-| Requirement | Software | Local evidence | Production / live |
+| Requirement | Software Status | Local Evidence | Cloud / Live PSTN Status |
 | --- | --- | --- | --- |
-| RECORDING-001: normalize a finalized Asterisk PCM WAV for browser playback | Implemented in `RecordingPipelineWorker` | `cd telephony/service && npm test`; real FFmpeg, synthetic WAV only | Not deployed; real telephony audio unverified |
-| RECORDING-001: upload privately and verify before removing the source | Worker enforces the verification result; real Storage adapter and queue are open | Local uploader fixture checks AAC container and checksum, then confirms retention on failure | No Cloud Storage writes or actual uploads tested |
-| RECORDING-001: enqueue only after Asterisk finalizes the file | Open | No ARI recording event or persistent lease tested here | Not deployed |
-| RECORDING-002: authorized playback | Open | No player or signed-URL verification in this change | Not deployed |
-
-The worker hashes the transcoded data, not the source WAV. An upload adapter
-must write to a private object, verify the expected bytes and use collision-safe
-idempotency. An eventual queue must enforce one processing lease per recording
-and use a trusted, access-restricted spool. A failed transcode or unverified
-upload retains the original recording. Temporary encodes are removed.
+| CORE-AUTH / CORS: Verified Firebase ID token (`crmosone-dev`), strict `https://crmos.one` origin enforcement & `OPTIONS` preflight | `LOCALLY VERIFIED` | `telephony.test.ts` HTTP integration tests (`204` allowed origin, `403` untrusted origin, fail-closed Bearer auth) | `BLOCKED` (awaiting GCE VM runtime deployment) |
+| WEBRTC-001: Ephemeral per-agent WebRTC PJSIP session (`POST /api/v1/telephony/sip/session`) + dynamic in-memory Asterisk Sorcery push + optional Coturn HMAC-SHA1 TURN credentials | `LOCALLY VERIFIED` | `ariClient.ts`, `sorcery.conf`, `sipSoftphone.ts`, `telephony.test.ts` | `BLOCKED` (awaiting GCE VM + `sip.crmos.one` DNS/TLS) |
+| DIALER-001: Trusted ARI Stasis WebSocket event-loop, persistent WebRTC `agent-session` bridging, remote hangup sync & Power Dialer UI (`CallListsPage.tsx`, `AgentWorkspace.tsx`) | `LOCALLY VERIFIED` | `stasisLoop.test.ts`, `telephony.test.ts`, Playwright mobile verification (`390x844`) | `BLOCKED` (awaiting GCE VM + Twilio Elastic SIP Trunk) |
+| DIALER-002: Validated CSV / Excel-export call-list import with E.164 normalization, deduplication & downloadable sample template | `LOCALLY VERIFIED` | `CallListsPage.tsx` + Vite production build + Playwright mobile verification | `DEPLOYED` on `crmos.one` after Cloudflare Pages build |
+| RECORDING-001: Consent-gated durable `RecordingIntake` (`telephony_recording_intents` saved before ARI `record`, `RecordingFinished` -> `telephony_recording_jobs` lease queue -> FFmpeg AAC -> private Storage) | `LOCALLY VERIFIED` | `recordingQueue.test.ts`, `stasisLoop.test.ts`, `firebaseRecordingStorage.test.ts` | `BLOCKED` (awaiting GCE VM, `storage.rules` deploy & cross-project Storage IAM) |
+| RECORDING-002: Private tenant/agent-scoped recording catalog & generation-verified streaming playback (`/contact-center/recordings`) | `LOCALLY VERIFIED` | `recordingPlayback.test.ts`, `RecordingsPage.tsx` | Web UI `DEPLOYED`; live recording playback `BLOCKED` until first authorized live call |
+| INFRA-TLS / ASTERISK: Hardened Caddy upstream TLS (`tls_server_name` + `tls_trusted_ca_certs`, `tls_insecure_skip_verify` removed), atomic ACME cert sync (`sync-tls-certs.sh`), safe dialplan-preserving `entrypoint-render.sh`, official Twilio `/30` signaling CIDRs | `LOCALLY VERIFIED` | Offline template render & commissioning script checks (`test-private-ari-commissioning.sh`, `test-asterisk-bootcheck.sh`) | `BLOCKED` (awaiting Phase 1 `--plan-existing-state` & Phase 3 approved `terraform apply`) |

@@ -13,7 +13,12 @@ import { Contact360View } from '@/components/360-view/Contact360View';
 import { cleanPhoneNumber } from '@/lib/phoneNumber';
 import { smartSearchContacts } from '@/services/crmSearchEngine';
 import { sipSoftphone, type SoftphoneSnapshot } from '@/services/sipSoftphone';
-import { fetchTelephonyHealth, hangupCall, originateCall } from '@/services/telephonyClient';
+import {
+  fetchCallSessionStatus,
+  fetchTelephonyHealth,
+  hangupCall,
+  originateCall,
+} from '@/services/telephonyClient';
 import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
 import {
@@ -62,6 +67,7 @@ export function AgentWorkspace() {
   const [softphone, setSoftphone] = useState<SoftphoneSnapshot>(() => sipSoftphone.getSnapshot());
   const [telephonyLive, setTelephonyLive] = useState(false);
   const [backendCallId, setBackendCallId] = useState<string | null>(null);
+  const [serverCallStatus, setServerCallStatus] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = sipSoftphone.subscribe(setSoftphone);
@@ -70,6 +76,28 @@ export function AgentWorkspace() {
     });
     return unsub;
   }, []);
+
+  // Poll authoritative ARI/server call state while a backend call is active
+  useEffect(() => {
+    if (!backendCallId || !auth?.currentUser) return;
+    let cancelled = false;
+    const poll = async () => {
+      const token = await auth?.currentUser?.getIdToken().catch(() => null);
+      if (!token || cancelled) return;
+      const status = await fetchCallSessionStatus(backendCallId, token);
+      if (!status || cancelled) return;
+      setServerCallStatus(status.status);
+      if (['completed', 'busy', 'no_answer', 'rejected', 'failed'].includes(status.status)) {
+        setBackendCallId(null);
+        setShowDisposition(true);
+      }
+    };
+    const timer = setInterval(poll, 2000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [backendCallId]);
 
   // Simulate active call timer
   useEffect(() => {
@@ -82,6 +110,24 @@ export function AgentWorkspace() {
     return () => clearInterval(interval);
   }, [activeCall]);
 
+  const handleConnectHeadset = useCallback(async () => {
+    if (!auth?.currentUser) {
+      toast.error('Log eerst in om je WebRTC-headset te koppelen.');
+      return;
+    }
+    const idToken = await auth.currentUser.getIdToken();
+    const ok = await sipSoftphone.ensureRegisteredWithBackend(
+      idToken,
+      organization?.id || user?.org_id || 'default_org',
+      user?.name || 'CRMos Agent'
+    );
+    if (ok) {
+      toast.success('WebRTC SIP-headset verbonden met Asterisk WSS');
+    } else {
+      toast.error(sipSoftphone.getSnapshot().lastError || 'WebRTC WSS registratie nog niet beschikbaar.');
+    }
+  }, [organization?.id, user?.name, user?.org_id]);
+
   const handleStartCall = useCallback(async (target?: typeof contacts[0]) => {
     if (!target) { searchInput.current?.focus(); return; }
     const chosenContact = target;
@@ -92,8 +138,12 @@ export function AgentWorkspace() {
     const activeUserName = user?.name || 'Agent';
 
     if (telephonyLive && auth?.currentUser) {
-      await sipSoftphone.ensureAudioReady();
       const idToken = await auth.currentUser.getIdToken();
+      await sipSoftphone.ensureRegisteredWithBackend(
+        idToken,
+        organization?.id || user?.org_id || 'default_org',
+        activeUserName
+      );
       const res = await originateCall(
         {
           organizationId: organization?.id || user?.org_id || 'default_org',
@@ -107,6 +157,7 @@ export function AgentWorkspace() {
         return;
       }
       setBackendCallId(res.callId || null);
+      setServerCallStatus(res.status || 'dialing');
       toast.success(`CRMos WebRTC-oproep gestart naar ${res.destinationMasked || chosenContact.first_name}`);
     } else {
       window.location.href = `tel:${number}`;
@@ -275,6 +326,23 @@ export function AgentWorkspace() {
                     ? 'CRMos Telephony Gereed'
                     : 'Standby (Lokaal)'}
                 </Badge>
+                {serverCallStatus && activeCall && (
+                  <Badge variant="secondary" className="text-[11px] capitalize">
+                    Status: {serverCallStatus.replace('_', ' ')}
+                  </Badge>
+                )}
+                {telephonyLive && softphone.connectionState !== 'registered' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    onClick={handleConnectHeadset}
+                    className="h-7 rounded-full px-2.5 text-[11px]"
+                  >
+                    <Wifi className="mr-1 h-3 w-3" />
+                    Verbind Headset
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"

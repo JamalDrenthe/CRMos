@@ -7,7 +7,7 @@ import {
   SessionState,
   UserAgent,
 } from 'sip.js';
-import { getSipWebSocketUrl } from './telephonyClient';
+import { getSipWebSocketUrl, requestSipSession } from './telephonyClient';
 
 export type SoftphoneConnectionState =
   | 'disconnected'
@@ -28,6 +28,8 @@ export interface SipSoftphoneConfig {
   authorizationPassword: string;
   displayName?: string;
   wsServer?: string;
+  sessionTargetUri?: string;
+  iceServers?: RTCIceServer[];
 }
 
 export interface SoftphoneSnapshot {
@@ -142,6 +144,13 @@ class SipSoftphoneManager {
         server: wsServer,
         connectionTimeout: 10,
       },
+      sessionDescriptionHandlerFactoryOptions: {
+        peerConnectionConfiguration: {
+          iceServers: config.iceServers && config.iceServers.length > 0
+            ? config.iceServers
+            : [{ urls: 'stun:stun.l.google.com:19302' }],
+        },
+      },
       delegate: {
         onInvite: (invitation: Invitation) => {
           this.attachSession(invitation);
@@ -171,6 +180,53 @@ class SipSoftphoneManager {
         lastError: err instanceof Error ? err.message : 'Kon niet verbinden met SIP WebSocket.',
       });
     }
+  }
+
+  /**
+   * Requests ephemeral per-agent WebRTC credentials from telephony.crmos.one,
+   * connects SIP.js over WSS, and opens the persistent Stasis agent audio bridge.
+   */
+  public async ensureRegisteredWithBackend(
+    idToken: string,
+    organizationId?: string,
+    displayName?: string
+  ): Promise<boolean> {
+    const audioOk = await this.ensureAudioReady();
+    if (!audioOk) return false;
+
+    if (this.state.connectionState === 'registered' && this.userAgent) {
+      return true;
+    }
+
+    const session = await requestSipSession(idToken, organizationId);
+    if (
+      !session.ok ||
+      !session.sipUri ||
+      !session.authorizationUsername ||
+      !session.authorizationPassword
+    ) {
+      this.emit({
+        connectionState: 'error',
+        lastError: session.reason || 'Geen geldige WebRTC SIP-sessie ontvangen.',
+      });
+      return false;
+    }
+
+    await this.connect({
+      sipUri: session.sipUri,
+      authorizationUsername: session.authorizationUsername,
+      authorizationPassword: session.authorizationPassword,
+      displayName,
+      wsServer: session.wsServer,
+      sessionTargetUri: session.sessionTargetUri,
+      iceServers: session.iceServers,
+    });
+
+    if (this.state.connectionState === 'registered' && session.sessionTargetUri && !this.activeSession) {
+      await this.dialSipTarget(session.sessionTargetUri).catch(() => {});
+    }
+
+    return this.state.connectionState === 'registered';
   }
 
   public async disconnect(): Promise<void> {
