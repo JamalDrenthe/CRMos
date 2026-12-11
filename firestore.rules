@@ -381,21 +381,70 @@ service cloud.firestore {
     // Toegangsaanvragen: bezoekers kunnen een aanvraag indienen (pending),
     // alleen admins mogen de lijst lezen, goedkeuren of afwijzen.
     match /crm_access_requests/{requestId} {
+      function isValidAccessRequestCreate() {
+        let data = request.resource.data;
+        return data.keys().hasAll(['email', 'name', 'company_name', 'status', 'created_at']) &&
+          data.keys().hasOnly([
+            'id', 'email', 'name', 'company_name', 'status', 'created_at', 'updated_at',
+            '_firestore_timestamp', 'plan_id', 'role_requested', 'motivation', 'reference_code',
+            'job_title', 'phone', 'website', 'industry', 'company_size', 'kvk_number', 'country',
+            'seat_count', 'departments', 'modules', 'current_crm', 'timeline', 'subdomain',
+            'workspace_url', 'data_region', 'integrations', 'needs_migration', 'migration_volume',
+            'migration_method', 'security_requirements', 'onboarding_type', 'preferred_day',
+            'preferred_time', 'referral_source', 'accept_updates', 'language'
+          ]) &&
+          data.status == 'pending' &&
+          data.email is string &&
+          data.email.size() > 3 &&
+          data.email.size() < 255 &&
+          requestId == data.email.lower() &&
+          data.name is string &&
+          data.name.size() > 0 &&
+          data.name.size() < 120 &&
+          data.company_name is string &&
+          data.company_name.size() > 0 &&
+          data.company_name.size() < 120 &&
+          data.created_at is string &&
+          data.created_at.size() > 0 &&
+          data.created_at.size() <= 64 &&
+          (!('id' in data) || data.id == requestId) &&
+          (!('updated_at' in data) || (data.updated_at is string && data.updated_at.size() <= 64)) &&
+          (!('_firestore_timestamp' in data) || data._firestore_timestamp is timestamp) &&
+          (!('plan_id' in data) || (data.plan_id is string && data.plan_id.size() <= 60)) &&
+          (!('role_requested' in data) || (data.role_requested is string && data.role_requested.size() <= 80)) &&
+          (!('motivation' in data) || (data.motivation is string && data.motivation.size() <= 1200)) &&
+          (!('reference_code' in data) || (data.reference_code is string && data.reference_code.size() <= 40)) &&
+          (!('job_title' in data) || (data.job_title is string && data.job_title.size() <= 120)) &&
+          (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+          (!('website' in data) || (data.website is string && data.website.size() <= 255)) &&
+          (!('industry' in data) || (data.industry is string && data.industry.size() <= 120)) &&
+          (!('company_size' in data) || (data.company_size is string && data.company_size.size() <= 80)) &&
+          (!('kvk_number' in data) || (data.kvk_number is string && data.kvk_number.size() <= 60)) &&
+          (!('country' in data) || (data.country is string && data.country.size() <= 80)) &&
+          (!('seat_count' in data) || (data.seat_count is string && data.seat_count.size() <= 60)) &&
+          (!('departments' in data) || (data.departments is list && data.departments.size() <= 12)) &&
+          (!('modules' in data) || (data.modules is list && data.modules.size() <= 12)) &&
+          (!('current_crm' in data) || (data.current_crm is string && data.current_crm.size() <= 100)) &&
+          (!('timeline' in data) || (data.timeline is string && data.timeline.size() <= 100)) &&
+          (!('subdomain' in data) || (data.subdomain is string && data.subdomain.size() <= 40)) &&
+          (!('workspace_url' in data) || (data.workspace_url is string && data.workspace_url.size() <= 120)) &&
+          (!('data_region' in data) || (data.data_region is string && data.data_region.size() <= 100)) &&
+          (!('integrations' in data) || (data.integrations is list && data.integrations.size() <= 16)) &&
+          (!('needs_migration' in data) || data.needs_migration is bool) &&
+          (!('migration_volume' in data) || (data.migration_volume is string && data.migration_volume.size() <= 80)) &&
+          (!('migration_method' in data) || (data.migration_method is string && data.migration_method.size() <= 100)) &&
+          (!('security_requirements' in data) || (data.security_requirements is list && data.security_requirements.size() <= 10)) &&
+          (!('onboarding_type' in data) || (data.onboarding_type is string && data.onboarding_type.size() <= 120)) &&
+          (!('preferred_day' in data) || (data.preferred_day is string && data.preferred_day.size() <= 60)) &&
+          (!('preferred_time' in data) || (data.preferred_time is string && data.preferred_time.size() <= 60)) &&
+          (!('referral_source' in data) || (data.referral_source is string && data.referral_source.size() <= 100)) &&
+          (!('accept_updates' in data) || data.accept_updates is bool) &&
+          (!('language' in data) || data.language in ['nl', 'en']);
+      }
       allow get: if isAdmin() || (isAuthenticated() && request.auth.token.email_verified &&
         requestId == request.auth.token.email.lower());
       allow list: if isAdmin();
-      allow create: if requestId == request.resource.data.email.lower() &&
-        request.resource.data.keys().hasAll(['email', 'name', 'company_name', 'status', 'created_at']) &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.email is string &&
-        request.resource.data.email.size() > 3 &&
-        request.resource.data.email.size() < 255 &&
-        request.resource.data.name is string &&
-        request.resource.data.name.size() > 0 &&
-        request.resource.data.name.size() < 120 &&
-        request.resource.data.company_name is string &&
-        request.resource.data.company_name.size() > 0 &&
-        request.resource.data.company_name.size() < 120;
+      allow create: if isValidAccessRequestCreate();
       allow update, delete: if isAdmin();
     }
   }

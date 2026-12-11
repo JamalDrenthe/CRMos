@@ -45,7 +45,13 @@ import {
   WifiOff,
   RefreshCw,
 } from 'lucide-react';
-import { isFirebaseConfigured, isOnline, onConnectivityChange } from '@/lib/firebase';
+import {
+  type AccessRequest,
+  isFirebaseConfigured,
+  isOnline,
+  onConnectivityChange,
+  subscribeToAccessRequests,
+} from '@/lib/firebase';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { LanguageToggle } from '@/components/common/LanguageToggle';
 import { useTranslation } from '@/stores/languageStore';
@@ -74,6 +80,17 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
   }, []);
 
   const isSuperAdmin = isSuperAdminUser(user);
+  const [pendingAccessRequests, setPendingAccessRequests] = useState<AccessRequest[]>([]);
+
+  useEffect(() => {
+    if (!isSuperAdmin) {
+      setPendingAccessRequests([]);
+      return;
+    }
+    return subscribeToAccessRequests((items) => {
+      setPendingAccessRequests(items.filter((item) => item.status === 'pending'));
+    });
+  }, [isSuperAdmin]);
 
   const userCompanyName = user?.company_name || organization?.name || 'CRMos';
   const isCorePartner = isCoreEcosystemCompany(userCompanyName);
@@ -116,7 +133,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
     }
   };
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length + pendingAccessRequests.length;
 
   return (
     <header className="flex h-14 sm:h-16 shrink-0 min-w-0 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 transition-all">
@@ -379,6 +396,29 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
               </Button>
             </div>
             <ScrollArea className="h-64">
+              {isSuperAdmin &&
+                pendingAccessRequests.map((req) => (
+                  <div
+                    key={`req_${req.id}`}
+                    onClick={() => navigate('/settings?tab=access-requests')}
+                    className="flex items-start gap-3 border-b border-amber-500/20 bg-amber-500/10 p-3 text-xs transition-colors cursor-pointer hover:bg-amber-500/15"
+                  >
+                    <div className="mt-1">
+                      <div className="h-2 w-2 rounded-full bg-amber-500 animate-ping" />
+                    </div>
+                    <div className="flex-1 space-y-0.5 min-w-0">
+                      <p className="font-semibold text-foreground">
+                        Toegangsaanvraag: {req.company_name}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground truncate">
+                        {req.name} ({req.email}){req.seat_count ? ` • ${req.seat_count}` : ''}
+                      </p>
+                      <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                        Klik om dossier te beoordelen →
+                      </p>
+                    </div>
+                  </div>
+                ))}
               {notifications.map((n) => (
                 <div
                   key={n.id}

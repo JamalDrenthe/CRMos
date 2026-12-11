@@ -97,6 +97,68 @@ try {
       created_at: new Date().toISOString(),
     })
   );
+  // Uitgebreide 4-staps B2B toegangsaanvraag mag worden aangemaakt met alle toegestane onboarding-velden
+  await assertSucceeds(
+    setDoc(doc(unauthenticatedDb, 'crm_access_requests', 'sanne@vanderberg-advies.nl'), {
+      id: 'sanne@vanderberg-advies.nl',
+      reference_code: 'CRMOS-2026-4821',
+      email: 'sanne@vanderberg-advies.nl',
+      name: 'Sanne van der Berg',
+      job_title: 'Head of Sales Operations',
+      phone: '+31 6 48291034',
+      company_name: 'Van der Berg Advies BV',
+      website: 'https://www.vanderberg-advies.nl',
+      industry: 'Zakelijke dienstverlening & Consultancy',
+      company_size: '26 - 100 medewerkers',
+      kvk_number: '84920194',
+      country: 'Nederland',
+      seat_count: '21 - 50 gebruikers',
+      departments: ['Sales & New Business', 'Accountmanagement'],
+      modules: ['Contact- & Relatiebeheer', 'Sales Pipeline & Deals'],
+      current_crm: 'HubSpot',
+      timeline: 'Binnen 1 maand',
+      subdomain: 'vanderberg-advies',
+      workspace_url: 'https://vanderberg-advies.crmos.one',
+      data_region: 'EU — Amsterdam (NL) [AVG/GDPR]',
+      integrations: ['Microsoft 365 / Outlook', 'Exact Online', 'VoIP Telefonie'],
+      needs_migration: true,
+      migration_volume: '1.000 - 10.000',
+      migration_method: 'Begeleide migratie door CRMos',
+      security_requirements: ['Verplichte 2FA', 'Verwerkersovereenkomst (DPA)'],
+      onboarding_type: '1-op-1 Demo & Onboarding',
+      preferred_day: 'Dinsdag',
+      preferred_time: 'Ochtend (09:00 - 12:00)',
+      role_requested: 'agent',
+      motivation: '3 salesteams samenbrengen in één geïsoleerde CRMos omgeving.',
+      referral_source: 'LinkedIn',
+      accept_updates: true,
+      language: 'nl',
+      status: 'pending',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      _firestore_timestamp: serverTimestamp(),
+    })
+  );
+  // Vervalste admin-reviewvelden of bestaande aanvraag overschrijven door anonieme bezoeker moet falen
+  await assertFails(
+    setDoc(doc(unauthenticatedDb, 'crm_access_requests', 'forged@bedrijf.nl'), {
+      email: 'forged@bedrijf.nl',
+      name: 'Forged',
+      company_name: 'Bedrijf BV',
+      status: 'pending',
+      reviewed_by: 'info@jamaldrenthe.com',
+      created_at: new Date().toISOString(),
+    })
+  );
+  await assertFails(
+    setDoc(doc(unauthenticatedDb, 'crm_access_requests', 'sanne@vanderberg-advies.nl'), {
+      email: 'sanne@vanderberg-advies.nl',
+      name: 'Overwrite Poging',
+      company_name: 'Andere BV',
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    })
+  );
   await assertFails(getDocs(collection(unauthenticatedDb, 'crm_access_requests')));
 
   // 2. Gebruiker zonder goedgekeurde aanvraag mag GEEN users-profiel aanmaken

@@ -1,4 +1,5 @@
 import { AccountAddons } from '@/components/common/AccountAddons';
+import { AccessRequestsAdminPanel } from '@/components/admin/AccessRequestsAdminPanel';
 import { apiOrigin } from '@/lib/apiOrigin';
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -659,6 +660,15 @@ print(response.json())`;
               <User className="h-3.5 w-3.5" />
               <span>Profiel</span>
             </TabsTrigger>
+            {isSuperAdmin && (
+              <TabsTrigger
+                value="access-requests"
+                className="rounded-full px-4 py-2 text-xs font-semibold data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all gap-1.5"
+              >
+                <UserPlus className="h-3.5 w-3.5 text-amber-500" />
+                <span>Toegangsaanvragen</span>
+              </TabsTrigger>
+            )}
             <TabsTrigger value="addons" className="rounded-full px-4 py-2">Add-ons</TabsTrigger>
 
             <TabsTrigger
@@ -726,8 +736,16 @@ print(response.json())`;
         </div>
 
         {/* ===================================================================== */}
-        {/* TAB 1: PROFILE */}
+        {/* TAB 1: PROFILE & ADMIN ACCESS REQUESTS */}
         {/* ===================================================================== */}
+        {isSuperAdmin && (
+          <TabsContent value="access-requests" className="space-y-5 animate-in fade-in duration-200">
+            <AccessRequestsAdminPanel
+              reviewerEmail={user?.email || 'info@jamaldrenthe.com'}
+              showAllByDefault
+            />
+          </TabsContent>
+        )}
         <TabsContent value="addons">
           {user && <AccountAddons key={user.id} uid={user.id} email={user.email} admin={isSuperAdmin} />}
         </TabsContent>

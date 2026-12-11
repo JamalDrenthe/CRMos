@@ -1,5 +1,5 @@
 // Dashboard page
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -26,12 +26,8 @@ import { useEnhancedStore } from '@/stores/enhancedStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useD2DStore } from '@/stores/d2dStore';
 import { filterRecordsForUser, isSuperAdminUser } from '@/lib/companyAccess';
-import {
-  isFirebaseConfigured,
-  reviewAccessRequest,
-  subscribeToAccessRequests,
-  type AccessRequest,
-} from '@/lib/firebase';
+import { isFirebaseConfigured } from '@/lib/firebase';
+import { AccessRequestsAdminPanel } from '@/components/admin/AccessRequestsAdminPanel';
 import { isCoreEcosystemCompany, type Candidate, type Deal, type Contact, type Activity as ActivityType, type Job, type Call, type D2DAddressPin } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import { nl } from 'date-fns/locale';
@@ -56,9 +52,6 @@ import {
   CheckCircle2,
   Bot,
   FileText,
-  UserPlus,
-  XCircle,
-  Mail,
 } from 'lucide-react';
 
 const numberFormat = new Intl.NumberFormat('nl-NL');
@@ -801,47 +794,6 @@ export function Dashboard() {
     });
   };
 
-  // Access requests state (exclusief voor Jamal / super-admin)
-  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
-  useEffect(() => {
-    if (!isSuperAdmin) {
-      setAccessRequests([]);
-      return;
-    }
-    const unsub = subscribeToAccessRequests((items) => {
-      setAccessRequests(items);
-    });
-    return () => unsub();
-  }, [isSuperAdmin]);
-
-  const pendingRequests = useMemo(
-    () => accessRequests.filter((r) => r.status === 'pending'),
-    [accessRequests]
-  );
-
-  const handleReviewRequest = async (req: AccessRequest, decision: 'approved' | 'rejected') => {
-    try {
-      await reviewAccessRequest(req.id, decision, user?.email || 'info@jamaldrenthe.com');
-      toast.success(
-        decision === 'approved'
-          ? `${req.name} (${req.email}) is goedgekeurd en kan nu zijn/haar account activeren.`
-          : `Aanvraag van ${req.name} is afgewezen.`,
-        decision === 'approved' ? {
-          duration: 20000,
-          action: { label: 'Activatielink e-mailen', onClick: () => {
-            const url = new URL('/register', window.location.origin);
-            url.searchParams.set('mode', 'activate');
-            url.searchParams.set('email', req.email);
-            window.location.href = `mailto:${encodeURIComponent(req.email)}?subject=CRMos%20activeren&body=${encodeURIComponent('Je aanvraag is goedgekeurd. Activeer je account via ' + url.href)}`;
-          } },
-        } : undefined
-      );
-    } catch (err) {
-      console.error('Fout bij beoordelen aanvraag:', err);
-      toast.error('Kon de aanvraagstatus niet bijwerken.');
-    }
-  };
-
   const openDeals = accessibleDeals.filter((deal) => deal.stage !== 'closed-won' && deal.stage !== 'closed-lost');
   const totalPipelineValue = openDeals.reduce((sum, deal) => sum + (Number(deal.value) || 0), 0);
   const wonDeals = accessibleDeals.filter((deal) => deal.stage === 'closed-won');
@@ -906,72 +858,12 @@ export function Dashboard() {
         </div>
       )}
 
-      {/* Admin Access Requests Panel (Exclusief voor Jamal) */}
-      {isSuperAdmin && pendingRequests.length > 0 && (
-        <Card className={`${panelClass} border-amber-500/30 bg-amber-500/5`}>
-          <CardHeader className={panelHeader}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="rounded-xl bg-amber-500/15 p-2 text-amber-600 dark:text-amber-400">
-                  <UserPlus className="h-4 w-4" />
-                </div>
-                <div>
-                  <CardTitle className="text-sm sm:text-base">
-                    Openstaande Toegangsaanvragen ({pendingRequests.length})
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Nieuwe gebruikers kunnen pas een account activeren na jouw goedkeuring.
-                  </CardDescription>
-                </div>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className={`${panelBody} space-y-2.5`}>
-            {pendingRequests.map((req) => (
-              <div
-                key={req.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/80 p-3 min-w-0"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{req.name}</span>
-                    <Badge variant="secondary" className="max-w-full whitespace-normal text-xs [overflow-wrap:anywhere]">
-                      {req.company_name}{req.plan_id && ` · Pakket ${req.plan_id}`}
-                    </Badge>
-                  </div>
-                  <p className="flex min-w-0 items-start gap-1 text-xs text-muted-foreground">
-                    <Mail className="h-3 w-3 shrink-0" />
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{req.email}</span>
-                  </p>
-                  {req.motivation && (
-                    <p className="text-[11px] text-muted-foreground/90 italic line-clamp-2">
-                      “{req.motivation}”
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleReviewRequest(req, 'rejected')}
-                    className="min-h-11 rounded-xl text-xs text-destructive border-destructive/30 hover:bg-destructive/10 flex-1 sm:flex-none"
-                  >
-                    <XCircle className="h-3.5 w-3.5 mr-1" />
-                    Afwijzen
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => handleReviewRequest(req, 'approved')}
-                    className="min-h-11 rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white flex-1 sm:flex-none"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                    Goedkeuren
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      {/* Admin Access Requests Panel (Exclusief voor Jamal / Super Admin) */}
+      {isSuperAdmin && (
+        <AccessRequestsAdminPanel
+          reviewerEmail={user?.email || 'info@jamaldrenthe.com'}
+          hideWhenNoPending
+        />
       )}
 
       <section aria-labelledby="dashboard-metrics">

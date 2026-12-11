@@ -13,6 +13,7 @@ export const DISALLOWED_EMAIL_DOMAINS = new Set([
   'outlook.nl',
   'live.com',
   'live.nl',
+  'msn.com',
   'yahoo.com',
   'yahoo.nl',
   'icloud.com',
@@ -20,6 +21,13 @@ export const DISALLOWED_EMAIL_DOMAINS = new Set([
   'mac.com',
   'proton.me',
   'protonmail.com',
+  'ziggo.nl',
+  'kpnmail.nl',
+  'hetnet.nl',
+  'planet.nl',
+  'xs4all.nl',
+  'telenet.be',
+  'skynet.be',
   'aol.com',
   'zoho.com',
   'mail.com',
@@ -32,11 +40,12 @@ export const DISALLOWED_EMAIL_DOMAINS = new Set([
  * Validates whether an email is a legitimate business email
  */
 export function validateBusinessEmail(email: string): { isValid: boolean; error?: string } {
-  if (!email || !email.includes('@')) {
+  const trimmed = (email || '').trim().toLowerCase();
+  if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
     return { isValid: false, error: 'Vul een geldig e-mailadres in.' };
   }
 
-  const parts = email.trim().toLowerCase().split('@');
+  const parts = trimmed.split('@');
   if (parts.length !== 2 || !parts[1]) {
     return { isValid: false, error: 'Vul een geldig e-mailadres in.' };
   }
