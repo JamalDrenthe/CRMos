@@ -10,11 +10,29 @@ import { TelephonyCostProtectionEngine } from './cost/costProtectionEngine.js';
 import { maskPhoneNumber } from './cost/eeaRateProtection.js';
 import { SipProviderRegistry, createSipProvider } from './providers/sipTrunkProvider.js';
 import { AsteriskAriClient } from './ari/ariClient.js';
+import { PowerDialerEngine, type DialerLead } from './dialer/powerDialer.js';
 
 import {
   applyRecordingHeaders, createRecordingHandlers, isRecordingPath, recordingReply,
   type RecordingPlaybackStore,
 } from './recordings/recordingPlayback.js';
+
+export interface ActiveCallSession {
+  callId: string;
+  organizationId: string;
+  agentId: string;
+  contactRefId: string;
+  destinationMasked: string;
+  callerId: string;
+  channelId: string;
+  reservationId?: string;
+  recordingEnabled: boolean;
+  dialerMode: 'manual_call' | 'preview_dialer' | 'power_dialer' | 'auto_call';
+  status: 'dialing' | 'ringing' | 'answered' | 'completed' | 'failed';
+  startedAt: string;
+  endedAt?: string;
+  leadId?: string;
+}
 
 export interface StructuredLog {
   severity: 'INFO' | 'WARNING' | 'ERROR';
@@ -52,6 +70,7 @@ export interface TelephonyServerOptions {
   costEngine?: TelephonyCostProtectionEngine;
   providerRegistry?: SipProviderRegistry;
   ariClient?: AsteriskAriClient;
+  powerDialer?: PowerDialerEngine;
   recordingPlayback?: RecordingPlaybackStore;
 }
 
@@ -146,12 +165,14 @@ async function authenticateRequest(
 export function createTelephonyServer(options: TelephonyServerOptions = {}) {
   let isDraining = false;
   const idempotencyCache = new Map<string, { fingerprint: string; statusCode: number; payload: unknown }>();
+  const activeCalls = new Map<string, ActiveCallSession>();
   const defaultTrunkConfig = createDefaultTrunkConfig();
   const costEngine = options.costEngine || new TelephonyCostProtectionEngine();
   const providerRegistry = options.providerRegistry || new SipProviderRegistry();
   if (!options.providerRegistry) {
     providerRegistry.register(createSipProvider(defaultTrunkConfig, 'twilio-elastic-trunk'));
   }
+  const powerDialer = options.powerDialer || new PowerDialerEngine(costEngine);
 
   const ariClient =
     options.ariClient ||
@@ -399,6 +420,443 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
           return sendJson(res, 400, { allowed: false, reason: 'Invalid request payload.' });
         }
       }
+
+      if (method === 'POST' && url.pathname === '/api/v1/telephony/calls/originate') {
+        if (isDraining) {
+          return sendJson(res, 503, { ok: false, reason: 'Telephony service is draining for maintenance.' });
+        }
+        try {
+          const body = await readJsonBody(req);
+          const requestedOrgId = String(body.organizationId || principal.organizationId);
+          if (principal.role !== 'platform_admin' && requestedOrgId !== principal.organizationId) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden: cross-tenant call origination denied.' });
+          }
+
+          const mode = (body.dialerMode ?? 'manual_call') as ActiveCallSession['dialerMode'];
+          if (mode !== 'manual_call' && mode !== 'preview_dialer' && mode !== 'power_dialer' && mode !== 'auto_call') {
+            return sendJson(res, 400, { ok: false, reason: 'Unsupported dialer mode.' });
+          }
+          const requiredEntitlements = mode === 'manual_call'
+            ? ['manual_call', 'auto_call']
+            : mode === 'preview_dialer'
+              ? ['preview_dialer', 'auto_call']
+              : ['power_dialer', 'auto_call'];
+          if (
+            principal.role !== 'platform_admin' &&
+            !requiredEntitlements.some((entitlement) => principal.entitlements.includes(entitlement))
+          ) {
+            return sendJson(res, 403, {
+              ok: false,
+              reason: `Forbidden: missing required entitlement (${requiredEntitlements.join(' or ')}).`,
+            });
+          }
+
+          const wantsRecording = Boolean(body.recordingEnabled ?? process.env.RECORDING_ENABLED === 'true');
+          if (
+            wantsRecording &&
+            principal.role !== 'platform_admin' &&
+            !principal.entitlements.includes('recording') &&
+            !principal.entitlements.includes('call_recording')
+          ) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden: missing recording entitlement.' });
+          }
+
+          const contactRefId = String(body.contactRefId || '').trim();
+          if (!contactRefId) {
+            return sendJson(res, 403, { ok: false, reason: 'Authorized contactRefId is required.' });
+          }
+
+          const contactRecord = await resolveContact(requestedOrgId, contactRefId);
+          if (!contactRecord || contactRecord.organizationId !== requestedOrgId) {
+            return sendJson(res, 403, {
+              ok: false,
+              reason: 'Contact reference not found or does not belong to your organization.',
+            });
+          }
+          if (!contactRecord.complianceApproved || !contactRecord.phoneE164) {
+            return sendJson(res, 403, { ok: false, reason: 'Contact is not approved for outbound calling.' });
+          }
+
+          if (process.env.TELEPHONY_ENABLED !== 'true' || process.env.LIVE_PSTN_ENABLED !== 'true') {
+            return sendJson(res, 503, {
+              ok: false,
+              reason: 'Telephony or live PSTN calling is disabled on this server.',
+            });
+          }
+
+          const provider = providerRegistry.selectPrimary(requestedOrgId);
+          if (!provider) {
+            return sendJson(res, 503, { ok: false, reason: 'No enabled SIP trunk provider configured.' });
+          }
+
+          const idempotencyKey =
+            (req.headers['idempotency-key'] as string) ||
+            (body.idempotencyKey as string) ||
+            crypto.randomUUID();
+          const callerId = String(body.callerId || defaultTrunkConfig.defaultCallerId);
+          const policy: CostProtectionPolicy = {
+            organizationId: requestedOrgId,
+            campaignId: body.campaignId ? String(body.campaignId) : undefined,
+            maxCostPerMinuteMicroUsd: usdToMicroUsd(
+              Number(process.env.TELEPHONY_MAX_COST_PER_MINUTE_USD || '0.05')
+            ),
+            maxCallDurationSeconds: 1800,
+            maxDailySpendMicroUsd: usdToMicroUsd(50),
+            maxMonthlySpendMicroUsd: usdToMicroUsd(500),
+            maxConcurrentCalls: defaultTrunkConfig.maxConcurrentCalls,
+            allowedDestinationCountries: defaultTrunkConfig.allowedCountries,
+            blockedDestinationPrefixes: [],
+            allowedCallerIds: defaultTrunkConfig.allowedCallerIds,
+            providerRateVersion: defaultTrunkConfig.rateVersion,
+            activeCallLimitAction: 'allow_finish',
+          };
+
+          const decision = costEngine.authorizeAndReserve(
+            {
+              idempotencyKey,
+              organizationId: requestedOrgId,
+              campaignId: policy.campaignId,
+              agentId: principal.uid,
+              contactRefId,
+              resolvedDestinationE164: contactRecord.phoneE164,
+              callerId,
+              complianceApproved: contactRecord.complianceApproved,
+              allowNonEeaOverride: principal.role === 'platform_admin' && Boolean(body.allowNonEeaOverride),
+              recordingEnabled: wantsRecording,
+            },
+            policy
+          );
+
+          if (!decision.allowed || !decision.reservation) {
+            return sendJson(res, 403, {
+              ok: false,
+              reason: decision.reason,
+              pauseDialer: decision.pauseDialer,
+            });
+          }
+
+          const callId = `call_${crypto.randomUUID()}`;
+          const channelId = `ch_${crypto.randomUUID()}`;
+          const { sipDialString } = provider.getDialTarget(contactRecord.phoneE164, callerId, callId);
+
+          try {
+            await ariClient.originateChannel({
+              endpoint: sipDialString,
+              callerId,
+              channelId,
+              appArgs: `crmos_call,${callId},${requestedOrgId},${principal.uid}`,
+              variables: {
+                CRMOS_CALL_ID: callId,
+                CRMOS_ORG_ID: requestedOrgId,
+                CRMOS_AGENT_ID: principal.uid,
+                CRMOS_RECORDING_ENABLED: wantsRecording ? '1' : '0',
+              },
+            });
+          } catch (ariErr) {
+            costEngine.settleCall(decision.reservation.reservationId, 0);
+            logJson('ERROR', 'ari_originate_failed', {
+              callId,
+              organizationId: requestedOrgId,
+              error: (ariErr as Error).message,
+            });
+            return sendJson(res, 502, {
+              ok: false,
+              reason: 'Failed to originate call via Asterisk ARI.',
+            });
+          }
+
+          const destinationMasked = maskPhoneNumber(contactRecord.phoneE164);
+          const session: ActiveCallSession = {
+            callId,
+            organizationId: requestedOrgId,
+            agentId: principal.uid,
+            contactRefId,
+            destinationMasked,
+            callerId,
+            channelId,
+            reservationId: decision.reservation.reservationId,
+            recordingEnabled: wantsRecording,
+            dialerMode: mode,
+            status: 'dialing',
+            startedAt: new Date().toISOString(),
+          };
+          activeCalls.set(callId, session);
+
+          logJson('INFO', 'call_originated', {
+            callId,
+            channelId,
+            organizationId: requestedOrgId,
+            agentId: principal.uid,
+            destinationMasked,
+          });
+
+          return sendJson(res, 201, {
+            ok: true,
+            callId,
+            channelId,
+            status: session.status,
+            destinationMasked,
+            reservationId: session.reservationId,
+            recordingEnabled: wantsRecording,
+          });
+        } catch (err) {
+          logJson('ERROR', 'call_originate_error', { error: (err as Error).message });
+          return sendJson(res, 400, { ok: false, reason: 'Invalid originate payload.' });
+        }
+      }
+
+      if (method === 'POST' && url.pathname === '/api/v1/telephony/calls/hangup') {
+        try {
+          const body = await readJsonBody(req);
+          const callId = String(body.callId || '').trim();
+          const session = activeCalls.get(callId);
+          if (!session) {
+            return sendJson(res, 404, { ok: false, reason: 'Call session not found.' });
+          }
+          const isAdmin = principal.role === 'platform_admin' || principal.role === 'org_admin';
+          if (principal.role !== 'platform_admin' && session.organizationId !== principal.organizationId) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden: cross-tenant hangup denied.' });
+          }
+          if (!isAdmin && session.agentId !== principal.uid) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden: cannot hang up another agent call.' });
+          }
+
+          if (process.env.TELEPHONY_ENABLED === 'true') {
+            try {
+              await ariClient.hangupChannel(session.channelId);
+            } catch (ariErr) {
+              logJson('WARNING', 'ari_hangup_error', { callId, error: (ariErr as Error).message });
+            }
+          }
+
+          session.status = 'completed';
+          session.endedAt = new Date().toISOString();
+          if (session.reservationId) {
+            const settledMicroUsd = Math.max(0, Number(body.settledCostMicroUsd || 0));
+            costEngine.settleCall(session.reservationId, settledMicroUsd);
+          }
+
+          return sendJson(res, 200, {
+            ok: true,
+            callId: session.callId,
+            status: session.status,
+            endedAt: session.endedAt,
+          });
+        } catch {
+          return sendJson(res, 400, { ok: false, reason: 'Invalid hangup payload.' });
+        }
+      }
+
+      if (method === 'GET' && url.pathname.startsWith('/api/v1/telephony/calls/')) {
+        const callId = url.pathname.slice('/api/v1/telephony/calls/'.length).trim();
+        const session = activeCalls.get(callId);
+        if (!session) {
+          return sendJson(res, 404, { error: 'Call session not found.' });
+        }
+        if (principal.role !== 'platform_admin' && session.organizationId !== principal.organizationId) {
+          return sendJson(res, 403, { error: 'Forbidden.' });
+        }
+        return sendJson(res, 200, {
+          callId: session.callId,
+          organizationId: session.organizationId,
+          agentId: session.agentId,
+          contactRefId: session.contactRefId,
+          destinationMasked: session.destinationMasked,
+          status: session.status,
+          recordingEnabled: session.recordingEnabled,
+          startedAt: session.startedAt,
+          endedAt: session.endedAt,
+        });
+      }
+
+      if (url.pathname.startsWith('/api/v1/telephony/dialer/')) {
+        if (
+          principal.role !== 'platform_admin' &&
+          !principal.entitlements.includes('power_dialer') &&
+          !principal.entitlements.includes('auto_call')
+        ) {
+          return sendJson(res, 403, { ok: false, reason: 'Forbidden: missing power_dialer entitlement.' });
+        }
+
+        if (method === 'POST' && url.pathname === '/api/v1/telephony/dialer/session/start') {
+          const body = await readJsonBody(req).catch((): Record<string, unknown> => ({}));
+          const requestedOrgId = String(body.organizationId || principal.organizationId);
+          if (principal.role !== 'platform_admin' && requestedOrgId !== principal.organizationId) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden.' });
+          }
+          const campaignId = String(body.campaignId || '').trim();
+          if (!campaignId) return sendJson(res, 400, { ok: false, reason: 'campaignId is required.' });
+          const acwSeconds = Math.max(0, Math.min(300, Number(body.acwDurationSeconds ?? 15)));
+          const session = powerDialer.startSession(principal.uid, requestedOrgId, campaignId, acwSeconds);
+          return sendJson(res, 200, { ok: true, session });
+        }
+
+        if (method === 'POST' && url.pathname === '/api/v1/telephony/dialer/session/pause') {
+          const body = await readJsonBody(req).catch((): Record<string, unknown> => ({}));
+          powerDialer.pauseSession(principal.uid, String(body.reason || 'Manual pause'));
+          return sendJson(res, 200, { ok: true, session: powerDialer.getSession(principal.uid) || null });
+        }
+
+        if (method === 'POST' && url.pathname === '/api/v1/telephony/dialer/session/resume') {
+          const resumed = powerDialer.resumeSession(principal.uid);
+          return sendJson(res, resumed ? 200 : 409, {
+            ok: resumed,
+            session: powerDialer.getSession(principal.uid) || null,
+          });
+        }
+
+        if (method === 'POST' && url.pathname === '/api/v1/telephony/dialer/leads/register') {
+          const body = await readJsonBody(req).catch((): Record<string, unknown> => ({}));
+          const requestedOrgId = String(body.organizationId || principal.organizationId);
+          if (principal.role !== 'platform_admin' && requestedOrgId !== principal.organizationId) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden.' });
+          }
+          const campaignId = String(body.campaignId || '').trim();
+          const contactRefs = Array.isArray(body.contactRefIds) ? body.contactRefIds.map(String) : [];
+          if (!campaignId || contactRefs.length === 0) {
+            return sendJson(res, 400, { ok: false, reason: 'campaignId and contactRefIds are required.' });
+          }
+          let registered = 0;
+          for (const contactRefId of contactRefs.slice(0, 200)) {
+            const resolved = await resolveContact(requestedOrgId, contactRefId);
+            if (!resolved || resolved.organizationId !== requestedOrgId) continue;
+            const lead: DialerLead = {
+              leadId: `lead_${campaignId}_${contactRefId}`,
+              contactId: contactRefId,
+              organizationId: requestedOrgId,
+              campaignId,
+              phoneE164: resolved.phoneE164,
+              complianceApproved: resolved.complianceApproved,
+              attempts: 0,
+              maxAttempts: Math.max(1, Math.min(10, Number(body.maxAttempts ?? 3))),
+              status: 'eligible',
+            };
+            powerDialer.registerLead(lead);
+            registered += 1;
+          }
+          return sendJson(res, 200, { ok: true, registered });
+        }
+
+        if (method === 'POST' && url.pathname === '/api/v1/telephony/dialer/next') {
+          if (isDraining) return sendJson(res, 503, { ok: false, reason: 'Service is draining.' });
+          const body = await readJsonBody(req).catch((): Record<string, unknown> => ({}));
+          const session = powerDialer.getSession(principal.uid);
+          if (!session) return sendJson(res, 404, { ok: false, reason: 'Active dialer session not found.' });
+          if (principal.role !== 'platform_admin' && session.organizationId !== principal.organizationId) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden.' });
+          }
+
+          const callerId = String(body.callerId || defaultTrunkConfig.defaultCallerId);
+          const wantsRecording = Boolean(body.recordingEnabled ?? false);
+          if (
+            wantsRecording &&
+            principal.role !== 'platform_admin' &&
+            !principal.entitlements.includes('recording') &&
+            !principal.entitlements.includes('call_recording')
+          ) {
+            return sendJson(res, 403, { ok: false, reason: 'Forbidden: missing recording entitlement.' });
+          }
+
+          const policy: CostProtectionPolicy = {
+            organizationId: session.organizationId,
+            campaignId: session.campaignId,
+            maxCostPerMinuteMicroUsd: usdToMicroUsd(
+              Number(process.env.TELEPHONY_MAX_COST_PER_MINUTE_USD || '0.05')
+            ),
+            maxCallDurationSeconds: 1800,
+            maxDailySpendMicroUsd: usdToMicroUsd(50),
+            maxMonthlySpendMicroUsd: usdToMicroUsd(500),
+            maxConcurrentCalls: defaultTrunkConfig.maxConcurrentCalls,
+            allowedDestinationCountries: defaultTrunkConfig.allowedCountries,
+            blockedDestinationPrefixes: [],
+            allowedCallerIds: defaultTrunkConfig.allowedCallerIds,
+            providerRateVersion: defaultTrunkConfig.rateVersion,
+            activeCallLimitAction: 'allow_finish',
+          };
+
+          const prep = powerDialer.reserveAndPrepareNextCall(principal.uid, callerId, policy, wantsRecording);
+          if (!prep.ok) {
+            return sendJson(res, prep.paused ? 403 : 409, {
+              ok: false,
+              reason: prep.reason,
+              paused: Boolean(prep.paused),
+            });
+          }
+
+          const destinationMasked = maskPhoneNumber(prep.lead.phoneE164);
+          const channelId = `ch_${crypto.randomUUID()}`;
+          if (process.env.TELEPHONY_ENABLED === 'true' && process.env.LIVE_PSTN_ENABLED === 'true') {
+            const provider = providerRegistry.selectPrimary(session.organizationId);
+            if (!provider) {
+              powerDialer.handleHangup(principal.uid, prep.lead.leadId, 'failed', 0);
+              return sendJson(res, 503, { ok: false, reason: 'No enabled SIP trunk provider configured.' });
+            }
+            const { sipDialString } = provider.getDialTarget(prep.lead.phoneE164, callerId, prep.callId);
+            try {
+              await ariClient.originateChannel({
+                endpoint: sipDialString,
+                callerId,
+                channelId,
+                appArgs: `crmos_dialer,${prep.callId},${session.organizationId},${principal.uid}`,
+              });
+            } catch {
+              powerDialer.handleHangup(principal.uid, prep.lead.leadId, 'failed', 0);
+              return sendJson(res, 502, { ok: false, reason: 'ARI origination failed.' });
+            }
+          }
+
+          activeCalls.set(prep.callId, {
+            callId: prep.callId,
+            organizationId: session.organizationId,
+            agentId: principal.uid,
+            contactRefId: prep.lead.contactId,
+            destinationMasked,
+            callerId,
+            channelId,
+            reservationId: prep.reservationId,
+            recordingEnabled: wantsRecording,
+            dialerMode: 'power_dialer',
+            status: 'dialing',
+            startedAt: new Date().toISOString(),
+            leadId: prep.lead.leadId,
+          });
+
+          return sendJson(res, 200, {
+            ok: true,
+            callId: prep.callId,
+            leadId: prep.lead.leadId,
+            contactRefId: prep.lead.contactId,
+            destinationMasked,
+            reservationId: prep.reservationId,
+            liveOriginated: process.env.TELEPHONY_ENABLED === 'true' && process.env.LIVE_PSTN_ENABLED === 'true',
+          });
+        }
+
+        if (method === 'POST' && url.pathname === '/api/v1/telephony/dialer/disposition') {
+          const body = await readJsonBody(req).catch((): Record<string, unknown> => ({}));
+          const callId = String(body.callId || '').trim();
+          const call = activeCalls.get(callId);
+          if (!call || call.agentId !== principal.uid || call.organizationId !== principal.organizationId) {
+            return sendJson(res, 404, { ok: false, reason: 'Active dialer call not found.' });
+          }
+          const outcome = (body.outcome || 'answered') as 'answered' | 'busy' | 'no_answer' | 'failed';
+          const settledMicroUsd = Math.max(0, Number(body.settledCostMicroUsd || 0));
+          const callbackDelayMinutes = body.callbackDelayMinutes ? Number(body.callbackDelayMinutes) : undefined;
+          if (call.leadId) {
+            powerDialer.handleHangup(principal.uid, call.leadId, outcome, settledMicroUsd, callbackDelayMinutes);
+          }
+          if (body.completeAcw !== false) {
+            powerDialer.finishAfterCallWork(principal.uid);
+          }
+          call.status = 'completed';
+          call.endedAt = new Date().toISOString();
+          return sendJson(res, 200, {
+            ok: true,
+            callId,
+            session: powerDialer.getSession(principal.uid) || null,
+          });
+        }
+      }
     }
 
     return sendJson(res, 404, { error: 'Not found' });
@@ -416,6 +874,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const options: TelephonyServerOptions = {};
   if (process.env.NODE_ENV === 'production') {
     options.verifyToken = (await import('./auth/firebaseAuth.js')).createProductionFirebaseTokenVerifier();
+    options.resolveContact = (await import('./contacts/firebaseContactResolver.js')).createProductionContactResolver();
     if (process.env.RECORDING_PLAYBACK_ENABLED === 'true') {
       try {
         options.recordingPlayback =

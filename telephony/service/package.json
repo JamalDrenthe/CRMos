@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/server.js",
     "start:worker": "node dist/recordings/recordingWorker.js",
-    "test": "tsc -p tsconfig.json && node --test dist/telephony.test.js dist/auth/firebaseAuth.test.js dist/recordings/*.test.js"
+    "test": "tsc -p tsconfig.json && node --test dist/telephony.test.js dist/auth/firebaseAuth.test.js dist/ari/*.test.js dist/contacts/*.test.js dist/recordings/*.test.js"
   },
   "dependencies": {
     "firebase-admin": "14.6.0"
