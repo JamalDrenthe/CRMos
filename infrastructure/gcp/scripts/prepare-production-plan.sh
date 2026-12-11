@@ -6,7 +6,7 @@ PROJECT_ID=crmos-telephony-prod
 PROJECT_NUMBER=576471770172
 BUCKET=crmos-telephony-tfstate-prod
 # Pin the reviewed infrastructure after both the snapshot and VM startup merges.
-REV=e22adeda930576950cdc86ca6a33c6aa545e83a1
+REV=46fdc2e65f9a9dbb77662d7b4c6332bffdebbb00
 
 usage() {
   printf '%s\n' 'Usage: prepare-production-plan.sh [--check-local | --inspect | --plan-existing-state | --bootstrap-state-and-plan]' \
