@@ -36,6 +36,8 @@ import {
   Users,
   Pause,
   Play,
+  Upload,
+  Download,
 } from 'lucide-react';
 
 const ITEM_STATUS_LABELS: Record<CallListItemStatus, string> = {
@@ -65,7 +67,7 @@ export function CallListsPage() {
     updateCallListItemStatus,
     addCall,
   } = useContactCenterStore();
-  const { contacts, addActivity } = useCRMStore();
+  const { contacts, addActivity, addContact } = useCRMStore();
   const { user, adminCompanyFilter } = useAuthStore();
 
   const accessibleLists = useMemo(
@@ -94,6 +96,11 @@ export function CallListsPage() {
   const [contactSearch, setContactSearch] = useState('');
   const [pickedContactIds, setPickedContactIds] = useState<string[]>([]);
   const [isAddingContacts, setIsAddingContacts] = useState(false);
+
+  // CSV Import dialog
+  const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
+  const [csvRawText, setCsvRawText] = useState('');
+  const [isImportingCsv, setIsImportingCsv] = useState(false);
 
   useEffect(() => {
     if (accessibleLists.length > 0 && (!selectedListId || !accessibleLists.some((l) => l.id === selectedListId))) {
@@ -200,6 +207,106 @@ export function CallListsPage() {
     }
   };
 
+  const parsedCsvSummary = useMemo(() => {
+    const lines = csvRawText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return { valid: [] as Array<{ firstName: string; lastName: string; phone: string; company?: string; email?: string }>, invalidCount: 0, duplicateCount: 0 };
+
+    const delimiter = lines[0].includes(';') ? ';' : ',';
+    const splitRow = (line: string) =>
+      line.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ''));
+
+    const firstRow = splitRow(lines[0]).map((h) => h.toLowerCase());
+    const hasHeader = firstRow.some((h) => ['voornaam', 'naam', 'first_name', 'telefoon', 'phone'].includes(h));
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+
+    const existingPhones = new Set(
+      accessibleContacts
+        .map((c) => cleanPhoneNumber(c.phone || c.mobile))
+        .filter(Boolean)
+    );
+    const seenInCsv = new Set<string>();
+    const valid: Array<{ firstName: string; lastName: string; phone: string; company?: string; email?: string }> = [];
+    let invalidCount = 0;
+    let duplicateCount = 0;
+
+    for (const line of dataLines) {
+      const cols = splitRow(line);
+      const firstName = cols[0] || '';
+      const lastName = cols[1] || '';
+      const rawPhone = cols[2] || '';
+      const company = cols[3] || '';
+      const email = cols[4] || '';
+      const normalized = cleanPhoneNumber(rawPhone);
+      if (!normalized || !/^\+?[0-9]{8,15}$/.test(normalized.replace(/\s+/g, ''))) {
+        invalidCount += 1;
+        continue;
+      }
+      if (existingPhones.has(normalized) || seenInCsv.has(normalized)) {
+        duplicateCount += 1;
+        continue;
+      }
+      seenInCsv.add(normalized);
+      valid.push({
+        firstName: firstName || 'Lead',
+        lastName,
+        phone: normalized,
+        company: company || undefined,
+        email: email || undefined,
+      });
+    }
+    return { valid, invalidCount, duplicateCount };
+  }, [csvRawText, accessibleContacts]);
+
+  const handleDownloadCsvTemplate = () => {
+    const sample = [
+      'voornaam;achternaam;telefoon;bedrijf;email',
+      'Jan;Jansen;+31612345678;Voorbeeld BV;jan@voorbeeld.nl',
+      'Sanne;de Vries;0687654321;CRMos Partner;sanne@partner.nl',
+    ].join('\n');
+    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'crmos-bellijst-voorbeeld.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportCsv = async () => {
+    if (!activeList || parsedCsvSummary.valid.length === 0 || isImportingCsv) return;
+    setIsImportingCsv(true);
+    try {
+      const addedIds: string[] = [];
+      for (const row of parsedCsvSummary.valid) {
+        const created = await addContact({
+          first_name: row.firstName,
+          last_name: row.lastName,
+          phone: row.phone,
+          company: row.company,
+          email: row.email || '',
+          status: 'lead',
+          source: 'csv_import',
+          org_id: user?.org_id || 'default_org',
+          company_name: user?.company_name || 'CRMos',
+          tags: ['bellijst-import'],
+          custom_fields: {},
+        });
+        if (created?.id) addedIds.push(created.id);
+      }
+      if (addedIds.length > 0) {
+        await addContactsToCallList(activeList.id, addedIds);
+        toast.success(`${addedIds.length} gevalideerde contact(en) geïmporteerd in "${activeList.name}"`);
+      }
+      setCsvRawText('');
+      setIsCsvImportOpen(false);
+    } finally {
+      setIsImportingCsv(false);
+    }
+  };
+
   const handleCallContact = async (contact: Contact) => {
     if (!activeList) return;
     const number = cleanPhoneNumber(contact.phone || contact.mobile);
@@ -298,8 +405,8 @@ export function CallListsPage() {
               </div>
             ) : (
               filteredLists.map((list) => {
-                const total = (list.contact_ids || []).length;
-                const done = (list.items || []).filter((i) => i.status !== 'pending').length;
+                const total = Array.isArray(list.contact_ids) ? list.contact_ids.length : 0;
+                const done = (Array.isArray(list.items) ? list.items : []).filter((i) => i.status !== 'pending').length;
                 const isSelected = list.id === activeList?.id;
                 return (
                   <button
@@ -379,6 +486,15 @@ export function CallListsPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      onClick={() => setIsCsvImportOpen(true)}
+                      className="rounded-xl gap-1.5 text-xs"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      CSV importeren
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
                       onClick={() =>
                         updateCallList(activeList.id, {
                           status: activeList.status === 'active' ? 'paused' : 'active',
@@ -447,14 +563,14 @@ export function CallListsPage() {
                   <div className="text-center py-10 px-4 border border-dashed rounded-xl space-y-2.5">
                     <Users className="h-8 w-8 mx-auto text-muted-foreground/40" />
                     <p className="text-sm font-medium">
-                      {activeList.contact_ids.length === 0
+                      {(activeList.contact_ids || []).length === 0
                         ? 'Deze bellijst is nog leeg'
                         : 'Geen contacten met deze status'}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Voeg contacten toe vanuit je CRM om direct te starten met bellen.
                     </p>
-                    {activeList.contact_ids.length === 0 && (
+                    {(activeList.contact_ids || []).length === 0 && (
                       <Button
                         size="sm"
                         onClick={() => setIsAddContactsOpen(true)}
@@ -702,6 +818,77 @@ export function CallListsPage() {
               {isAddingContacts
                 ? 'Toevoegen...'
                 : `Toevoegen (${pickedContactIds.length})`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* CSV Import Dialog */}
+      <Dialog open={isCsvImportOpen} onOpenChange={setIsCsvImportOpen}>
+        <DialogContent className="sm:max-w-lg max-w-[95vw] rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>CSV / Excel-export importeren in {activeList?.name}</DialogTitle>
+            <DialogDescription>
+              Upload een `.csv`-bestand of plak rijen (`voornaam;achternaam;telefoon;bedrijf;email`). Telefoonnummers worden genormaliseerd en gedupliceerde of ongeldige nummers worden automatisch overgeslagen.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadCsvTemplate}
+                className="rounded-xl gap-1.5 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Voorbeeld-CSV downloaden
+              </Button>
+              <Input
+                type="file"
+                accept=".csv,text/csv"
+                className="max-w-[230px] text-xs"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const text = await file.text();
+                  setCsvRawText(text);
+                }}
+              />
+            </div>
+            <textarea
+              value={csvRawText}
+              onChange={(e) => setCsvRawText(e.target.value)}
+              rows={6}
+              placeholder={'voornaam;achternaam;telefoon;bedrijf;email\nJan;Jansen;+31612345678;Voorbeeld BV;jan@voorbeeld.nl'}
+              className="w-full rounded-xl border border-border bg-background p-3 font-mono text-xs"
+            />
+            {csvRawText.trim() && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                <Badge variant="outline" className="border-emerald-500/40 text-emerald-600">
+                  {parsedCsvSummary.valid.length} geldig
+                </Badge>
+                <Badge variant="outline" className="border-amber-500/40 text-amber-600">
+                  {parsedCsvSummary.duplicateCount} duplicaat
+                </Badge>
+                <Badge variant="outline" className="border-destructive/40 text-destructive">
+                  {parsedCsvSummary.invalidCount} ongeldig nummer
+                </Badge>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setIsCsvImportOpen(false)} className="rounded-xl">
+              Annuleren
+            </Button>
+            <Button
+              type="button"
+              disabled={parsedCsvSummary.valid.length === 0 || isImportingCsv}
+              onClick={handleImportCsv}
+              className="rounded-xl gap-1.5"
+            >
+              <Upload className="h-4 w-4" />
+              {isImportingCsv ? 'Importeren...' : `Importeer (${parsedCsvSummary.valid.length})`}
             </Button>
           </DialogFooter>
         </DialogContent>

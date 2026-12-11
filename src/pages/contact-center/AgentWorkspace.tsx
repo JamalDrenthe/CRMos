@@ -12,6 +12,9 @@ import { useAuthStore } from '@/stores/authStore';
 import { Contact360View } from '@/components/360-view/Contact360View';
 import { cleanPhoneNumber } from '@/lib/phoneNumber';
 import { smartSearchContacts } from '@/services/crmSearchEngine';
+import { sipSoftphone, type SoftphoneSnapshot } from '@/services/sipSoftphone';
+import { fetchTelephonyHealth, hangupCall, originateCall } from '@/services/telephonyClient';
+import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
 import {
   Phone,
@@ -26,6 +29,11 @@ import {
   Plus,
   Users,
   Eye,
+  Mic,
+  MicOff,
+  Pause,
+  Play,
+  Wifi,
 } from 'lucide-react';
 
 const pitchSteps = [
@@ -51,6 +59,17 @@ export function AgentWorkspace() {
   const [contactSearchQuery, setContactSearchQuery] = useState('');
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [newTagText, setNewTagText] = useState('');
+  const [softphone, setSoftphone] = useState<SoftphoneSnapshot>(() => sipSoftphone.getSnapshot());
+  const [telephonyLive, setTelephonyLive] = useState(false);
+  const [backendCallId, setBackendCallId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsub = sipSoftphone.subscribe(setSoftphone);
+    fetchTelephonyHealth().then((health) => {
+      setTelephonyLive(Boolean(health?.telephonyEnabled && health?.livePstnEnabled));
+    });
+    return unsub;
+  }, []);
 
   // Simulate active call timer
   useEffect(() => {
@@ -63,19 +82,42 @@ export function AgentWorkspace() {
     return () => clearInterval(interval);
   }, [activeCall]);
 
-  const handleStartCall = useCallback((target?: typeof contacts[0]) => {
+  const handleStartCall = useCallback(async (target?: typeof contacts[0]) => {
     if (!target) { searchInput.current?.focus(); return; }
     const chosenContact = target;
     const number = cleanPhoneNumber(target.phone || target.mobile);
     if (!number) { toast.error('Vul eerst een geldig telefoonnummer in voor dit contact.'); return; }
-    window.location.href = `tel:${number}`;
+
     const activeUserId = user?.id || 'user1';
     const activeUserName = user?.name || 'Agent';
+
+    if (telephonyLive && auth?.currentUser) {
+      await sipSoftphone.ensureAudioReady();
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await originateCall(
+        {
+          organizationId: organization?.id || user?.org_id || 'default_org',
+          contactRefId: chosenContact.id,
+          dialerMode: 'manual_call',
+        },
+        idToken
+      );
+      if (!res.ok) {
+        toast.error(res.reason || 'Kon gesprek niet starten via CRMos Telephony.');
+        return;
+      }
+      setBackendCallId(res.callId || null);
+      toast.success(`CRMos WebRTC-oproep gestart naar ${res.destinationMasked || chosenContact.first_name}`);
+    } else {
+      window.location.href = `tel:${number}`;
+      setBackendCallId(null);
+      toast.info(`Telefoonkiezer geopend voor ${chosenContact.first_name} ${chosenContact.last_name} (Druk op W om af te ronden)`);
+    }
 
     setActiveCall({
       id: 'call-' + Date.now(),
       direction: 'outbound',
-      from_number: 'Eigen telefoonkiezer',
+      from_number: telephonyLive ? 'CRMos WebRTC' : 'Eigen telefoonkiezer',
       org_id: user?.org_id,
       to_number: number,
       contact_id: chosenContact.id,
@@ -89,12 +131,19 @@ export function AgentWorkspace() {
     setCurrentStep(0);
     setShowDisposition(false);
     setNotes('');
-    toast.info(`Telefoonkiezer geopend voor ${chosenContact.first_name} ${chosenContact.last_name} (Druk op W om af te ronden)`);
-  }, [setActiveCall, user]);
+  }, [organization?.id, setActiveCall, telephonyLive, user]);
 
-  const handleEndCall = useCallback(() => {
+  const handleEndCall = useCallback(async () => {
+    if (backendCallId && auth?.currentUser) {
+      const idToken = await auth.currentUser.getIdToken().catch(() => null);
+      if (idToken) {
+        await hangupCall(backendCallId, idToken).catch(() => {});
+      }
+      setBackendCallId(null);
+    }
+    await sipSoftphone.hangup().catch(() => {});
     setShowDisposition(true);
-  }, []);
+  }, [backendCallId]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -208,7 +257,63 @@ export function AgentWorkspace() {
         {/* Call Controls */}
         <Card className="min-w-0 lg:col-span-2">
           <CardHeader className="p-4 sm:p-6">
-            <CardTitle>Gespreksregistratie</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>Gespreksregistratie</CardTitle>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant="outline"
+                  className={
+                    softphone.connectionState === 'registered'
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 text-[11px]'
+                      : 'text-[11px]'
+                  }
+                >
+                  <Wifi className="mr-1 h-3 w-3" />
+                  {softphone.connectionState === 'registered'
+                    ? 'WSS Verbonden'
+                    : telephonyLive
+                    ? 'CRMos Telephony Gereed'
+                    : 'Standby (Lokaal)'}
+                </Badge>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const ok = await sipSoftphone.ensureAudioReady();
+                    if (ok) toast.success('Microfoon & WebRTC-audio gereed');
+                  }}
+                  className="h-7 rounded-full px-2.5 text-[11px]"
+                >
+                  <Mic className="mr-1 h-3 w-3" />
+                  {softphone.micPermission === 'granted' ? 'Audio OK' : 'Test Audio'}
+                </Button>
+                {softphone.callState === 'connected' && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={softphone.isMuted ? 'destructive' : 'outline'}
+                      onClick={() => sipSoftphone.setMuted(!softphone.isMuted)}
+                      className="h-7 rounded-full px-2.5 text-[11px]"
+                    >
+                      {softphone.isMuted ? <MicOff className="mr-1 h-3 w-3" /> : <Mic className="mr-1 h-3 w-3" />}
+                      {softphone.isMuted ? 'Dempen uit' : 'Demp'}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={softphone.isOnHold ? 'secondary' : 'outline'}
+                      onClick={() => sipSoftphone.setHold(!softphone.isOnHold)}
+                      className="h-7 rounded-full px-2.5 text-[11px]"
+                    >
+                      {softphone.isOnHold ? <Play className="mr-1 h-3 w-3" /> : <Pause className="mr-1 h-3 w-3" />}
+                      {softphone.isOnHold ? 'Hervat' : 'Wacht'}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="min-w-0 px-4 pb-4 sm:px-6 sm:pb-6">
             {!activeCall ? (
