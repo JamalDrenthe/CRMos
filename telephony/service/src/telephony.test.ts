@@ -541,3 +541,115 @@ test('Unmasked mode still requires a trusted contact and never accepts client co
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('HTTP Integration: call originate, status, hangup and Power Dialer session lifecycle enforce ARI + tenant isolation', async () => {
+  const { createTelephonyServer } = await import('./server.js');
+  const prevEnabled = process.env.TELEPHONY_ENABLED;
+  const prevLive = process.env.LIVE_PSTN_ENABLED;
+  process.env.TELEPHONY_ENABLED = 'true';
+  process.env.LIVE_PSTN_ENABLED = 'true';
+
+  const ariCalls: Array<{ action: string; target: string }> = [];
+  const fakeAri = {
+    ping: async () => ({ ok: true, asteriskVersion: '20.9.0' }),
+    originateChannel: async (params: { endpoint: string; channelId: string }) => {
+      ariCalls.push({ action: 'originate', target: params.endpoint });
+      return { id: params.channelId };
+    },
+    hangupChannel: async (channelId: string) => {
+      ariCalls.push({ action: 'hangup', target: channelId });
+    },
+  } as unknown as import('./ari/ariClient.js').AsteriskAriClient;
+
+  const server = createTelephonyServer({
+    ariClient: fakeAri,
+    verifyToken: async (token) => {
+      if (token === 'dialer-agent-a') {
+        return { uid: 'agent_a', organizationId: 'org_a', role: 'agent', entitlements: ['power_dialer', 'manual_call'] };
+      }
+      if (token === 'dialer-agent-b') {
+        return { uid: 'agent_b', organizationId: 'org_b', role: 'agent', entitlements: ['power_dialer'] };
+      }
+      return null;
+    },
+    resolveContact: async (orgId, contactRefId) => {
+      if (orgId === 'org_a' && contactRefId === 'c_nl_1') {
+        return { contactRefId: 'c_nl_1', organizationId: 'org_a', phoneE164: '+31612345678', complianceApproved: true };
+      }
+      return null;
+    },
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    // 1. Originate call via ARI (masked number returned, never raw E.164)
+    const origRes = await fetch(`${baseUrl}/api/v1/telephony/calls/originate`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer dialer-agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contactRefId: 'c_nl_1', dialerMode: 'manual_call', recordingEnabled: false }),
+    });
+    assert.equal(origRes.status, 201);
+    const origData = (await origRes.json()) as { ok: boolean; callId: string; destinationMasked: string };
+    assert.equal(origData.ok, true);
+    assert.equal(origData.destinationMasked, '+316****678');
+    assert.equal(ariCalls[0]?.action, 'originate');
+    assert.equal(ariCalls[0]?.target, 'PJSIP/+31612345678@twilio-elastic-trunk');
+
+    // 2. Cross-tenant GET /calls/:callId -> 403
+    const crossGet = await fetch(`${baseUrl}/api/v1/telephony/calls/${origData.callId}`, {
+      headers: { Authorization: 'Bearer dialer-agent-b' },
+    });
+    assert.equal(crossGet.status, 403);
+
+    // 3. Same-tenant hangup -> 200 and ARI hangup invoked
+    const hangupRes = await fetch(`${baseUrl}/api/v1/telephony/calls/hangup`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer dialer-agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callId: origData.callId }),
+    });
+    assert.equal(hangupRes.status, 200);
+    assert.equal(ariCalls[1]?.action, 'hangup');
+
+    // 4. Power Dialer session start -> register leads -> dial next -> disposition
+    const startRes = await fetch(`${baseUrl}/api/v1/telephony/dialer/session/start`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer dialer-agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaignId: 'camp_nl_1' }),
+    });
+    assert.equal(startRes.status, 200);
+
+    const regRes = await fetch(`${baseUrl}/api/v1/telephony/dialer/leads/register`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer dialer-agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaignId: 'camp_nl_1', contactRefIds: ['c_nl_1'] }),
+    });
+    assert.equal(regRes.status, 200);
+    assert.equal(((await regRes.json()) as { registered: number }).registered, 1);
+
+    const nextRes = await fetch(`${baseUrl}/api/v1/telephony/dialer/next`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer dialer-agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recordingEnabled: false }),
+    });
+    assert.equal(nextRes.status, 200);
+    const nextData = (await nextRes.json()) as { ok: boolean; callId: string; destinationMasked: string };
+    assert.equal(nextData.ok, true);
+    assert.equal(nextData.destinationMasked, '+316****678');
+
+    const dispRes = await fetch(`${baseUrl}/api/v1/telephony/dialer/disposition`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer dialer-agent-a', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callId: nextData.callId, outcome: 'answered', settledCostMicroUsd: 20100 }),
+    });
+    assert.equal(dispRes.status, 200);
+  } finally {
+    process.env.TELEPHONY_ENABLED = prevEnabled;
+    process.env.LIVE_PSTN_ENABLED = prevLive;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
