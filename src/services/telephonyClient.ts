@@ -203,3 +203,87 @@ export async function submitPowerDialerDisposition(
   );
 }
 
+export interface SipSessionResponse {
+  ok: boolean;
+  telephonyEnabled?: boolean;
+  wsServer?: string;
+  sipDomain?: string;
+  sipUri?: string;
+  sessionTargetUri?: string;
+  authorizationUsername?: string;
+  authorizationPassword?: string;
+  expiresAt?: string;
+  iceServers?: RTCIceServer[];
+  reason?: string;
+}
+
+export async function requestSipSession(
+  idToken: string,
+  organizationId?: string
+): Promise<SipSessionResponse> {
+  try {
+    return await postTelephonyJson<SipSessionResponse>(
+      '/api/v1/telephony/sip/session',
+      organizationId ? { organizationId } : {},
+      idToken
+    );
+  } catch {
+    return {
+      ok: false,
+      reason: 'Kon geen WebRTC SIP-sessie ophalen van telephony.crmos.one.',
+    };
+  }
+}
+
+export interface CallSessionStatusResponse {
+  callId: string;
+  organizationId: string;
+  agentId: string;
+  contactRefId: string;
+  destinationMasked: string;
+  status: 'dialing' | 'ringing' | 'answered' | 'completed' | 'busy' | 'no_answer' | 'rejected' | 'failed';
+  recordingEnabled: boolean;
+  startedAt: string;
+  endedAt?: string;
+}
+
+export async function fetchCallSessionStatus(
+  callId: string,
+  idToken: string
+): Promise<CallSessionStatusResponse | null> {
+  try {
+    const res = await fetch(`${getTelephonyApiBaseUrl()}/api/v1/telephony/calls/${encodeURIComponent(callId)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CallSessionStatusResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function pausePowerDialerSession(
+  idToken: string,
+  reason = 'Manual pause'
+): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    return await postTelephonyJson('/api/v1/telephony/dialer/session/pause', { reason }, idToken);
+  } catch {
+    return { ok: false, reason: 'Kon Power Dialer-sessie niet pauzeren.' };
+  }
+}
+
+export async function resumePowerDialerSession(
+  idToken: string
+): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    return await postTelephonyJson('/api/v1/telephony/dialer/session/resume', {}, idToken);
+  } catch {
+    return { ok: false, reason: 'Kon Power Dialer-sessie niet hervatten.' };
+  }
+}
+
+

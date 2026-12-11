@@ -10,12 +10,34 @@ import { TelephonyCostProtectionEngine } from './cost/costProtectionEngine.js';
 import { maskPhoneNumber } from './cost/eeaRateProtection.js';
 import { SipProviderRegistry, createSipProvider } from './providers/sipTrunkProvider.js';
 import { AsteriskAriClient } from './ari/ariClient.js';
+import { AriStasisEventLoop, type RecordingIntakeCoordinator } from './ari/stasisLoop.js';
 import { PowerDialerEngine, type DialerLead } from './dialer/powerDialer.js';
 
 import {
   applyRecordingHeaders, createRecordingHandlers, isRecordingPath, recordingReply,
   type RecordingPlaybackStore,
 } from './recordings/recordingPlayback.js';
+
+const DEFAULT_ALLOWED_ORIGINS = ['https://crmos.one', 'https://www.crmos.one'];
+
+function getAllowedOrigins(): Set<string> {
+  const configured = (process.env.TELEPHONY_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...configured]);
+}
+
+function applyApiCorsHeaders(req: http.IncomingMessage, res: http.ServerResponse): boolean {
+  res.setHeader('Cache-Control', 'private, no-store, max-age=0');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Vary', 'Origin');
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  if (!getAllowedOrigins().has(origin)) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  return true;
+}
 
 export interface ActiveCallSession {
   callId: string;
@@ -28,10 +50,12 @@ export interface ActiveCallSession {
   reservationId?: string;
   recordingEnabled: boolean;
   dialerMode: 'manual_call' | 'preview_dialer' | 'power_dialer' | 'auto_call';
-  status: 'dialing' | 'ringing' | 'answered' | 'completed' | 'failed';
+  status: 'dialing' | 'ringing' | 'answered' | 'completed' | 'busy' | 'no_answer' | 'rejected' | 'failed';
   startedAt: string;
+  answeredAt?: string;
   endedAt?: string;
   leadId?: string;
+  reservationSettled?: boolean;
 }
 
 export interface StructuredLog {
@@ -71,6 +95,7 @@ export interface TelephonyServerOptions {
   providerRegistry?: SipProviderRegistry;
   ariClient?: AsteriskAriClient;
   powerDialer?: PowerDialerEngine;
+  recordingIntake?: RecordingIntakeCoordinator;
   recordingPlayback?: RecordingPlaybackStore;
 }
 
@@ -183,6 +208,27 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
       appName: process.env.ASTERISK_ARI_APP || 'crmos-contact-center',
     });
 
+  const stasisLoop = new AriStasisEventLoop({
+    ariClient,
+    powerDialer,
+    recordingIntake: options.recordingIntake,
+    onCallStateChange: (track) => {
+      const call = activeCalls.get(track.callId);
+      if (!call) return;
+      call.status = track.status;
+      if (track.answeredAtMs && !call.answeredAt) {
+        call.answeredAt = new Date(track.answeredAtMs).toISOString();
+      }
+      if (track.endedAtMs && !call.endedAt) {
+        call.endedAt = new Date(track.endedAtMs).toISOString();
+        if (call.reservationId && !call.reservationSettled) {
+          call.reservationSettled = true;
+          costEngine.settleCall(call.reservationId, 0);
+        }
+      }
+    },
+  });
+
   const verifyToken = options.verifyToken || failClosedVerifier;
   const resolveContact = options.resolveContact || failClosedContactResolver;
   const enforceNumberMasking = options.enforceNumberMasking ?? true;
@@ -204,6 +250,24 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
       const principal = await authenticateRequest(req, verifyToken);
       if (!principal) return recordingReply(res, 401, { error: 'Unauthorized.' });
       return handleRecordings(req, res, url, principal);
+    }
+
+    if (
+      url.pathname === '/health' ||
+      url.pathname === '/ready' ||
+      url.pathname.startsWith('/api/v1/telephony/')
+    ) {
+      if (!applyApiCorsHeaders(req, res)) {
+        return sendJson(res, 403, { error: 'Origin restricted.' });
+      }
+      if (method === 'OPTIONS') {
+        res.writeHead(204, {
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key',
+          'Access-Control-Max-Age': '600',
+        });
+        return res.end();
+      }
     }
 
     if (method === 'GET' && url.pathname === '/health') {
@@ -247,6 +311,100 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
         isDraining = true;
         logJson('WARNING', 'telephony_drain_enabled', { uid: principal.uid });
         return sendJson(res, 200, { draining: true });
+      }
+
+      if (method === 'POST' && url.pathname === '/api/v1/telephony/sip/session') {
+        if (isDraining) {
+          return sendJson(res, 503, { ok: false, reason: 'Telephony service is draining for maintenance.' });
+        }
+        const callingEntitlements = ['manual_call', 'preview_dialer', 'power_dialer', 'auto_call'];
+        if (
+          principal.role !== 'platform_admin' &&
+          !callingEntitlements.some((e) => principal.entitlements.includes(e))
+        ) {
+          return sendJson(res, 403, {
+            ok: false,
+            reason: 'Forbidden: missing telephony calling entitlement.',
+          });
+        }
+
+        const body = await readJsonBody(req).catch((): Record<string, unknown> => ({}));
+        const requestedOrgId = String(body.organizationId || principal.organizationId);
+        if (principal.role !== 'platform_admin' && requestedOrgId !== principal.organizationId) {
+          return sendJson(res, 403, { ok: false, reason: 'Forbidden: cross-tenant SIP session denied.' });
+        }
+
+        const endpointHash = crypto
+          .createHash('sha256')
+          .update(`${requestedOrgId}:${principal.uid}`)
+          .digest('hex')
+          .slice(0, 16);
+        const endpointId = `ag_${endpointHash}`;
+        const ephemeralPassword = crypto.randomBytes(24).toString('base64url');
+        const ttlSeconds = 3600;
+        const expiresAtEpoch = Math.floor(Date.now() / 1000) + ttlSeconds;
+        const expiresAt = new Date(expiresAtEpoch * 1000).toISOString();
+
+        const sipDomain = (process.env.TELEPHONY_SIP_DOMAIN || 'sip.crmos.one').trim();
+        const wsServer = (process.env.TELEPHONY_SIP_WSS_URL || `wss://${sipDomain}/ws`).trim();
+
+        stasisLoop.registerAgentEndpoint(endpointId, requestedOrgId, principal.uid);
+
+        if (process.env.TELEPHONY_ENABLED === 'true') {
+          try {
+            await ariClient.provisionWebRtcAgentEndpoint(endpointId, ephemeralPassword);
+          } catch (ariErr) {
+            logJson('ERROR', 'webrtc_endpoint_provision_failed', {
+              organizationId: requestedOrgId,
+              agentId: principal.uid,
+              endpointId,
+              error: (ariErr as Error).message,
+            });
+            return sendJson(res, 503, {
+              ok: false,
+              reason: 'Asterisk PBX is unavailable for WebRTC session provisioning.',
+            });
+          }
+        }
+
+        const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+          { urls: 'stun:stun.l.google.com:19302' },
+        ];
+        const turnUrl = (process.env.TURN_SERVER_URL || '').trim();
+        const turnSecret = process.env.TURN_SERVER_SECRET || '';
+        if (turnUrl && turnSecret) {
+          const turnUsername = `${expiresAtEpoch}:${endpointId}`;
+          const turnCredential = crypto
+            .createHmac('sha1', turnSecret)
+            .update(turnUsername)
+            .digest('base64');
+          iceServers.push({
+            urls: turnUrl,
+            username: turnUsername,
+            credential: turnCredential,
+          });
+        }
+
+        logJson('INFO', 'webrtc_sip_session_issued', {
+          organizationId: requestedOrgId,
+          agentId: principal.uid,
+          endpointId,
+          telephonyEnabled: process.env.TELEPHONY_ENABLED === 'true',
+          expiresAt,
+        });
+
+        return sendJson(res, 200, {
+          ok: true,
+          telephonyEnabled: process.env.TELEPHONY_ENABLED === 'true',
+          wsServer,
+          sipDomain,
+          sipUri: `sip:${endpointId}@${sipDomain}`,
+          sessionTargetUri: `sip:agent-session@${sipDomain}`,
+          authorizationUsername: endpointId,
+          authorizationPassword: ephemeralPassword,
+          expiresAt,
+          iceServers,
+        });
       }
 
       if (method === 'POST' && url.pathname === '/api/v1/telephony/calls/authorize') {
@@ -550,6 +708,8 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
                 CRMOS_ORG_ID: requestedOrgId,
                 CRMOS_AGENT_ID: principal.uid,
                 CRMOS_RECORDING_ENABLED: wantsRecording ? '1' : '0',
+                CRMOS_CONSENT_VERIFIED: contactRecord.complianceApproved ? '1' : '0',
+                CRMOS_APPROVAL_ID: decision.reservation.reservationId,
               },
             });
           } catch (ariErr) {
@@ -798,6 +958,15 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
                 callerId,
                 channelId,
                 appArgs: `crmos_dialer,${prep.callId},${session.organizationId},${principal.uid}`,
+                variables: {
+                  CRMOS_CALL_ID: prep.callId,
+                  CRMOS_ORG_ID: session.organizationId,
+                  CRMOS_AGENT_ID: principal.uid,
+                  CRMOS_LEAD_ID: prep.lead.leadId,
+                  CRMOS_RECORDING_ENABLED: wantsRecording ? '1' : '0',
+                  CRMOS_CONSENT_VERIFIED: prep.lead.complianceApproved ? '1' : '0',
+                  CRMOS_APPROVAL_ID: prep.reservationId,
+                },
               });
             } catch {
               powerDialer.handleHangup(principal.uid, prep.lead.leadId, 'failed', 0);
@@ -844,6 +1013,7 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
           const callbackDelayMinutes = body.callbackDelayMinutes ? Number(body.callbackDelayMinutes) : undefined;
           if (call.leadId) {
             powerDialer.handleHangup(principal.uid, call.leadId, outcome, settledMicroUsd, callbackDelayMinutes);
+            call.reservationSettled = true;
           }
           if (body.completeAcw !== false) {
             powerDialer.finishAfterCallWork(principal.uid);
@@ -862,6 +1032,11 @@ export function createTelephonyServer(options: TelephonyServerOptions = {}) {
     return sendJson(res, 404, { error: 'Not found' });
   });
   return Object.assign(server, {
+    stasisLoop,
+    ariWebSocketUrl:
+      typeof ariClient.buildEventsWebSocketUrl === 'function'
+        ? ariClient.buildEventsWebSocketUrl()
+        : 'ws://127.0.0.1:8088/ari/events',
     beginDrain() {
       isDraining = true;
     },
@@ -875,6 +1050,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.env.NODE_ENV === 'production') {
     options.verifyToken = (await import('./auth/firebaseAuth.js')).createProductionFirebaseTokenVerifier();
     options.resolveContact = (await import('./contacts/firebaseContactResolver.js')).createProductionContactResolver();
+    const prodAriClient = new AsteriskAriClient({
+      baseUrl: process.env.ASTERISK_ARI_URL || 'http://127.0.0.1:8088/ari',
+      username: process.env.ASTERISK_ARI_USERNAME || 'crmos_ari',
+      password: process.env.ASTERISK_ARI_PASSWORD || '',
+      appName: process.env.ASTERISK_ARI_APP || 'crmos-contact-center',
+    });
+    options.ariClient = prodAriClient;
+    if (process.env.RECORDING_ENABLED === 'true') {
+      try {
+        options.recordingIntake = (
+          await import('./recordings/firebaseRecordingQueue.js')
+        ).createProductionRecordingIntake(prodAriClient);
+      } catch (err) {
+        logJson('WARNING', 'recording_intake_unconfigured', { error: (err as Error).message });
+      }
+    }
     if (process.env.RECORDING_PLAYBACK_ENABLED === 'true') {
       try {
         options.recordingPlayback =
@@ -885,6 +1076,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
   }
   const server = createTelephonyServer(options);
+  if (process.env.NODE_ENV === 'production' && process.env.TELEPHONY_ENABLED === 'true') {
+    server.stasisLoop.connect(server.ariWebSocketUrl);
+    logJson('INFO', 'ari_stasis_loop_connecting', { app: process.env.ASTERISK_ARI_APP || 'crmos-contact-center' });
+  }
   server.listen(port, '0.0.0.0', () => {
     logJson('INFO', 'telephony_service_started', {
       port,
@@ -895,6 +1090,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const gracefulShutdown = (signal: string) => {
     server.beginDrain();
+    server.stasisLoop.stop();
     logJson('WARNING', 'telephony_service_shutdown', { signal });
     server.close(() => process.exit(0));
   };

@@ -105,4 +105,76 @@ export class AsteriskAriClient {
     });
     await this.request<void>('POST', `/bridges/${encodeURIComponent(bridgeId)}/record?${qs.toString()}`);
   }
+
+  /**
+   * Builds the loopback-only ARI Stasis WebSocket event subscription URL.
+   */
+  public buildEventsWebSocketUrl(): string {
+    const parsed = new URL(this.config.baseUrl.replace(/\/$/, ''));
+    parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+    parsed.pathname = `${parsed.pathname}/events`;
+    parsed.searchParams.set('app', this.config.appName);
+    parsed.searchParams.set('api_key', `${this.config.username}:${this.config.password}`);
+    return parsed.toString();
+  }
+
+  /**
+   * Pushes a dynamic in-memory PJSIP configuration object via Asterisk ARI Sorcery.
+   */
+  private async putDynamicPjsipObject(
+    objectType: 'auth' | 'aor' | 'endpoint',
+    id: string,
+    fields: Array<{ attribute: string; value: string }>
+  ): Promise<void> {
+    await this.request<unknown>(
+      'PUT',
+      `/asterisk/config/dynamic/res_pjsip/${encodeURIComponent(objectType)}/${encodeURIComponent(id)}`,
+      { fields }
+    );
+  }
+
+  /**
+   * Dynamically provisions an isolated, ephemeral WebRTC agent endpoint in Asterisk memory.
+   * Locked to context=crmos-agent-restricted so compromised credentials can NEVER dial PSTN directly.
+   */
+  public async provisionWebRtcAgentEndpoint(endpointId: string, ephemeralSecret: string): Promise<void> {
+    if (!/^[a-z0-9_-]{3,40}$/.test(endpointId)) {
+      throw new Error('Invalid PJSIP agent endpoint identifier.');
+    }
+    await this.putDynamicPjsipObject('auth', endpointId, [
+      { attribute: 'auth_type', value: 'userpass' },
+      { attribute: 'username', value: endpointId },
+      { attribute: 'password', value: ephemeralSecret },
+    ]);
+    await this.putDynamicPjsipObject('aor', endpointId, [
+      { attribute: 'max_contacts', value: '2' },
+      { attribute: 'remove_existing', value: 'yes' },
+      { attribute: 'qualify_frequency', value: '30' },
+    ]);
+    await this.putDynamicPjsipObject('endpoint', endpointId, [
+      { attribute: 'transport', value: 'transport-wss' },
+      { attribute: 'context', value: 'crmos-agent-restricted' },
+      { attribute: 'aors', value: endpointId },
+      { attribute: 'auth', value: endpointId },
+      { attribute: 'disallow', value: 'all' },
+      { attribute: 'allow', value: 'opus,alaw,ulaw' },
+      { attribute: 'webrtc', value: 'yes' },
+      { attribute: 'use_avpf', value: 'yes' },
+      { attribute: 'media_encryption', value: 'dtls' },
+      { attribute: 'dtls_auto_generate_cert', value: 'no' },
+      { attribute: 'dtls_cert_file', value: '/etc/asterisk/certs/fullchain.pem' },
+      { attribute: 'dtls_private_key', value: '/etc/asterisk/certs/privkey.pem' },
+      { attribute: 'dtls_verify', value: 'fingerprint' },
+      { attribute: 'dtls_setup', value: 'actpass' },
+      { attribute: 'ice_support', value: 'yes' },
+      { attribute: 'media_use_received_transport', value: 'yes' },
+      { attribute: 'rtcp_mux', value: 'yes' },
+      { attribute: 'direct_media', value: 'no' },
+      { attribute: 'rtp_symmetric', value: 'yes' },
+      { attribute: 'force_rport', value: 'yes' },
+      { attribute: 'rewrite_contact', value: 'yes' },
+      { attribute: 'dtmf_mode', value: 'rfc4733' },
+      { attribute: 'callerid', value: `CRMos Agent <${endpointId}>` },
+    ]);
+  }
 }

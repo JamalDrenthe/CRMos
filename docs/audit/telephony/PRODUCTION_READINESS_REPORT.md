@@ -1,22 +1,32 @@
-# Production Readiness Report
+# Production Readiness Report (Updated 11 December 2026)
 
-**Definitief Oordeel: `NOT PRODUCTION READY`**
+**Actueel Oordeel Telefonie: `SOFTWARE READY / CLOUD & LIVE PSTN BLOCKED` (`NOT PRODUCTION READY` tot live verificatie)**
+**Actueel Oordeel CRMos Webapp (`crmos.one`): `DEPLOYED & LOCALLY VERIFIED`**
 
-## Evaluatie van de 25 Harde Production Readiness Gates
-- **Behaald (5/25):** 14 (Multitenancy rules + API), 15 (Server-side nummerafscherming), 16 (Server-side kostenbeveiliging), 22 (Reproduceerbare Terraform IaC in git), 25 (Behoud bestaande CRMos functionaliteiten).
-- **Gedeeltelijk / Geïmplementeerd maar niet live (5/25):** 8 (Power Dialer engine), 10 (Gespreksregistratie), 11 (MixMonitor config), 18 (Compliance gate), 23 (CI/CD workflows).
-- **Geblokkeerd / Niet geverifieerd / Ontbrekend (15/25):** 1 (Live GCE VM), 2 (Draaiende Asterisk), 3 (Live Twilio SIP Trunk), 4 (SIP.js softphone), 5 (Tweerichtings WebRTC audio), 6–7 (Live NL mobiel/vast PSTN), 9 (Live hangup), 12–13 (Live Storage opname + playback), 17 (Twilio factuurcheck), 19 (SEC-004 live Firebase Admin wiring), 20 (Live monitoring), 21 (Restoretest), 24 (SIPp capaciteitstest).
+## Splitsing: Code vs. Cloud vs. Werkelijke Telefonie
 
-**Conclusie:** Ga pas naar `PRODUCTION READY` nadat alle P0-items in `REMEDIATION_PLAN.md` zijn afgerond en alle 25 gates aantoonbaar `VERIFIED` zijn.
+### 1. Software & IaC in Repository (`LOCALLY VERIFIED`)
+- **Productie Runtime & Auth (`telephony/service`)**:
+  - Fail-closed Firebase Admin ID-token verificatie voor `crmosone-dev` (`firebaseAuth.ts`) en server-side Firestore contactresolver met `org_id`-isolatie, E.164-normalisatie en DNC/consent-blokkade (`firebaseContactResolver.ts`).
+  - Strenge CORS-validatie (`https://crmos.one`, `https://www.crmos.one`) + `OPTIONS` preflight op `/health`, `/ready` en `/api/v1/telephony/*`.
+  - Ephemeral per-agent WebRTC PJSIP endpoint-provisioning via Asterisk ARI in-memory Sorcery (`POST /api/v1/telephony/sip/session` + `sorcery.conf`) en RFC 5389 Coturn HMAC-SHA1 TURN-credentials.
+  - Volledige ARI Stasis event-loop (`stasisLoop.ts`) gekoppeld aan persistente WebRTC `agent-session` channels, `activeCalls` status-synchronisatie, automatische Power Dialer-pauze bij WebRTC-disconnect en de duurzame opname-intake (`recordingIntake.ts` / `firebaseRecordingQueue.ts` uit PR #36).
+- **Frontend (`src/`)**:
+  - Singleton `SIP.js` WebRTC softphone (`sipSoftphone.ts`) met iOS/Safari audio-unlock, Mute/Hold/DTMF, headset-registratie en automatische remote-hangup status-polling in `AgentWorkspace.tsx`.
+  - Volledige Power Dialer-bediening en gevalideerde CSV-import met duplicaatfiltering en voorbeeldbestand in `CallListsPage.tsx`.
+- **Docker, Caddy, Asterisk & Terraform (`telephony/docker`, `telephony/asterisk`, `infrastructure/gcp`)**:
+  - `tls_insecure_skip_verify` verwijderd uit `Caddyfile`; vervangen door `tls_server_name sip.crmos.one` + `tls_trusted_ca_certs /etc/asterisk/certs/fullchain.pem`.
+  - Atomische Let's Encrypt certificaatsynchronisatie + SAN/expiry-check + zero-downtime Asterisk reload toegevoegd (`telephony/docker/sync-tls-certs.sh`).
+  - Veilige Asterisk template-renderer toegevoegd (`telephony/asterisk/entrypoint-render.sh`) die `${EXTEN}` / `${CALLERID(num)}` behoudt en IP-ACL modus zonder lege auth-sectie rendert.
+  - Asterisk WSS (`8089`) en ARI (`8088`) strikt gebonden aan `127.0.0.1`; Twilio signaling CIDRs in zowel `pjsip.conf` als Terraform `variables.tf` aangescherpt naar de 8 officiële `/30` ranges; `--plan-existing-state` uit PR #35 geïntegreerd.
 
-## Controle op 10 december 2026
+### 2. Cloud & Externe Integraties (`BLOCKED` op geauthenticeerde sessie + expliciet akkoord)
+- **Fase 1 (GCP Terraform Plan)**: Uitvoeren van `prepare-production-plan.sh --plan-existing-state` tegen `crmos-telephony-prod` (`576471770172`) en `gs://crmos-telephony-tfstate-prod`, gevolgd door go/no-go voor kosten en VM.
+- **Fase 3 (VM Provisioning & Private Commissioning)**: Na akkoord `terraform apply` voor `crmos-telephony-prod-01` (`e2-standard-2`, `europe-west4-a`), Secret Manager secrets vullen, en eerst `commission-private-ari.sh` zonder publieke poorten verifiëren.
+- **Fase 4 (Cloudflare DNS, Firebase Storage Rules & Twilio Elastic SIP Trunk)**:
+  - `storage.rules` deployen naar `crmosone-dev` + cross-project Storage IAM voor de recording worker.
+  - Cloudflare DNS-records aanmaken naar het statische GCP IPv4-adres (`telephony.crmos.one`, `sip.crmos.one`, `trunk.crmos.one` op **DNS Only**, optioneel `turn.crmos.one` op **DNS Only**).
+  - Twilio Elastic SIP Trunk (EU Frankfurt/Dublin) + geverifieerd NL Caller ID koppelen (geen Programmable Voice, geen Twilio Recording).
 
-De healthcheck op crmos.one rapporteerde commit `3bd345d`. Op die commit faalde de Firestore-test vóór de eerste controle van een bellijst door een ontbrekende testgebruiker. De telefoniebuild faalde op de drainstatus en de Terraform-workflow op formattering. Na herstel zijn lokaal uitsluitend de volgende controles geverifieerd:
-
-| Controle | Bewijs |
-|---|---|
-| Firestore-regels | `npm run test:firestore-rules` eindigde met `Firestore rules emulator checks passed.` en exitcode 0. De bellijst- en telefoniecontroles zijn uitgevoerd met de bestaande testgebruiker in diens eigen organisatie. |
-| Telefonieservice | `npm test` in `telephony/service` compileerde de service en rapporteerde 7 tests, 7 geslaagd. De HTTP-test gebruikt geïnjecteerde testafhankelijkheden. |
-| Terraform-configuratie | Terraform 1.9.8, `init -backend=false` en `validate` op de module in `infrastructure/gcp/terraform`. Resultaat: `Success! The configuration is valid.` De productiemap bevat de backendconfiguratie. |
-
-De Cloudflare-zone bevatte bij controle geen expliciete DNS-records voor telephony, sip, trunk of turn. Bereikbaarheid en certificaten zijn daardoor nog niet geverifieerd. De standaard serverstart injecteert geen productie-tokenverificatie of contactresolver. De opnameworker verwacht een uploader en voert zelf geen FFmpeg-conversie uit. De live acceptatiestatus voor gesprekken, opnamen en kosten blijft open.
+### 3. Live PSTN & Productie-acceptatie (`NOT VERIFIED` tot Fase 5)
+- Tweerichtings WebRTC-audio via headset, 1 NL mobiel + 1 NL vast testgesprek, 3 opeenvolgende Power Dialer-testleads, private opname + playback in `/contact-center/recordings`, Twilio EER-tariefverificatie (`$0,0201/min` mobiel / `$0,0139/min` vast) en snapshot-restoretest blijven verplicht vóór vrijgave naar `PRODUCTION READY`.

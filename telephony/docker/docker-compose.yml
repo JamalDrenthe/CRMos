@@ -10,9 +10,11 @@ services:
     # Host networking avoids Docker NAT issues with WebRTC ICE + 10000 UDP RTP ports
     network_mode: host
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/usr/local/bin/crmos-asterisk-entrypoint.sh"]
     env_file:
       - /run/crmos-secrets/telephony.env
     volumes:
+      - ../asterisk/entrypoint-render.sh:/usr/local/bin/crmos-asterisk-entrypoint.sh:ro
       - ../asterisk/config:/etc/asterisk/templates:ro
       - asterisk-recordings:/var/spool/asterisk/monitor
       - asterisk-ari-recordings:/var/spool/asterisk/recording
@@ -34,7 +36,7 @@ services:
     build:
       context: ../service
       dockerfile: Dockerfile
-    image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
+    image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony-prod}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
     container_name: crmos-telephony-api
     environment:
       NODE_ENV: production
@@ -64,7 +66,7 @@ services:
       retries: 3
 
   recording-worker:
-    image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
+    image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony-prod}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
     container_name: crmos-recording-worker
     profiles: ["recording-worker"]
     environment:

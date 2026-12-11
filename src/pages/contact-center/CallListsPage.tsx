@@ -21,6 +21,18 @@ import { useAuthStore } from '@/stores/authStore';
 import { filterRecordsForUser } from '@/lib/companyAccess';
 import { smartSearchContacts } from '@/services/crmSearchEngine';
 import { cleanPhoneNumber } from '@/lib/phoneNumber';
+import { auth } from '@/lib/firebase';
+import { sipSoftphone } from '@/services/sipSoftphone';
+import {
+  dialNextPowerDialerLead,
+  fetchTelephonyHealth,
+  hangupCall,
+  pausePowerDialerSession,
+  registerPowerDialerLeads,
+  resumePowerDialerSession,
+  startPowerDialerSession,
+  submitPowerDialerDisposition,
+} from '@/services/telephonyClient';
 import type { CallList, CallListItemStatus, Contact } from '@/types';
 import { toast } from 'sonner';
 import {
@@ -28,6 +40,8 @@ import {
   Plus,
   Search,
   Phone,
+  PhoneForwarded,
+  Square,
   Trash2,
   UserPlus,
   CheckCircle2,
@@ -102,6 +116,20 @@ export function CallListsPage() {
   const [csvRawText, setCsvRawText] = useState('');
   const [isImportingCsv, setIsImportingCsv] = useState(false);
 
+  // Power Dialer session state
+  const [telephonyLive, setTelephonyLive] = useState(false);
+  const [dialerRunning, setDialerRunning] = useState(false);
+  const [dialerPaused, setDialerPaused] = useState(false);
+  const [dialerContactId, setDialerContactId] = useState<string | null>(null);
+  const [dialerCallId, setDialerCallId] = useState<string | null>(null);
+  const [dialerBusy, setDialerBusy] = useState(false);
+
+  useEffect(() => {
+    fetchTelephonyHealth().then((h) => {
+      setTelephonyLive(Boolean(h?.telephonyEnabled && h?.livePstnEnabled));
+    });
+  }, []);
+
   useEffect(() => {
     if (accessibleLists.length > 0 && (!selectedListId || !accessibleLists.some((l) => l.id === selectedListId))) {
       setSelectedListId(accessibleLists[0].id);
@@ -135,8 +163,9 @@ export function CallListsPage() {
 
   const activeListEntries = useMemo(() => {
     if (!activeList) return [];
-    const itemsMap = new Map((activeList.items || []).map((item) => [item.contact_id, item]));
-    const ids = activeList.contact_ids || [];
+    const safeItems = Array.isArray(activeList.items) ? activeList.items : [];
+    const itemsMap = new Map(safeItems.map((item) => [item.contact_id, item]));
+    const ids = Array.isArray(activeList.contact_ids) ? activeList.contact_ids : [];
     const entries = ids.map((cid) => {
       const item = itemsMap.get(cid) || {
         contact_id: cid,
@@ -155,9 +184,11 @@ export function CallListsPage() {
 
   const activeListProgress = useMemo(() => {
     if (!activeList) return { total: 0, done: 0, pct: 0 };
-    const total = (activeList.contact_ids || []).length;
-    const itemsMap = new Map((activeList.items || []).map((item) => [item.contact_id, item]));
-    const done = (activeList.contact_ids || []).filter((id) => {
+    const safeIds = Array.isArray(activeList.contact_ids) ? activeList.contact_ids : [];
+    const safeItems = Array.isArray(activeList.items) ? activeList.items : [];
+    const total = safeIds.length;
+    const itemsMap = new Map(safeItems.map((item) => [item.contact_id, item]));
+    const done = safeIds.filter((id) => {
       const st = itemsMap.get(id)?.status || 'pending';
       return st !== 'pending';
     }).length;
@@ -349,6 +380,205 @@ export function CallListsPage() {
     );
   };
 
+  const getNextPendingContact = (excludeContactId?: string): Contact | null => {
+    if (!activeList) return null;
+    const safeItems = Array.isArray(activeList.items) ? activeList.items : [];
+    const itemsMap = new Map(safeItems.map((i) => [i.contact_id, i]));
+    const ids = Array.isArray(activeList.contact_ids) ? activeList.contact_ids : [];
+    for (const cid of ids) {
+      if (cid === excludeContactId) continue;
+      const st = itemsMap.get(cid)?.status || 'pending';
+      if (st === 'pending' || st === 'callback') {
+        const c = contactById.get(cid);
+        if (c && cleanPhoneNumber(c.phone || c.mobile)) {
+          return c;
+        }
+      }
+    }
+    return null;
+  };
+
+  const dialLeadInPowerDialer = async (targetOverride?: Contact | null) => {
+    if (!activeList) return;
+    setDialerBusy(true);
+    try {
+      if (telephonyLive && auth?.currentUser) {
+        const idToken = await auth.currentUser.getIdToken();
+        await sipSoftphone.ensureRegisteredWithBackend(
+          idToken,
+          user?.org_id || 'default_org',
+          user?.name || 'CRMos Agent'
+        );
+        const next = await dialNextPowerDialerLead(idToken);
+        if (!next.ok || !next.contactRefId) {
+          if (next.paused) {
+            setDialerPaused(true);
+            toast.warning(next.reason || 'Power Dialer gepauzeerd door kosten- of verbindingslimiet.');
+          } else {
+            setDialerRunning(false);
+            setDialerContactId(null);
+            setDialerCallId(null);
+            toast.info(next.reason || 'Alle beschikbare leads in deze bellijst zijn afgehandeld.');
+          }
+          return;
+        }
+        setDialerContactId(next.contactRefId);
+        setDialerCallId(next.callId || null);
+        toast.success(`Power Dialer belt volgende lead (${next.destinationMasked || 'contact'})`);
+        return;
+      }
+
+      const nextContact = targetOverride ?? getNextPendingContact();
+      if (!nextContact) {
+        setDialerRunning(false);
+        setDialerContactId(null);
+        setDialerCallId(null);
+        toast.success('Alle beschikbare contacten met telefoonnummer in deze bellijst zijn gebeld.');
+        return;
+      }
+      setDialerContactId(nextContact.id);
+      setDialerCallId(null);
+      const number = cleanPhoneNumber(nextContact.phone || nextContact.mobile);
+      if (number) {
+        window.location.href = `tel:${number}`;
+      }
+    } finally {
+      setDialerBusy(false);
+    }
+  };
+
+  const handleStartPowerDialer = async () => {
+    if (!activeList || dialerBusy) return;
+    const firstLead = getNextPendingContact();
+    if (!firstLead) {
+      toast.error('Geen openstaande contacten met een geldig telefoonnummer in deze bellijst.');
+      return;
+    }
+
+    setDialerBusy(true);
+    try {
+      if (telephonyLive && auth?.currentUser) {
+        const idToken = await auth.currentUser.getIdToken();
+        const safeItems = Array.isArray(activeList.items) ? activeList.items : [];
+        const itemsMap = new Map(safeItems.map((i) => [i.contact_id, i]));
+        const eligibleIds = (Array.isArray(activeList.contact_ids) ? activeList.contact_ids : []).filter((id) => {
+          const st = itemsMap.get(id)?.status || 'pending';
+          return st === 'pending' || st === 'callback';
+        });
+        const reg = await registerPowerDialerLeads(activeList.id, eligibleIds, idToken);
+        if (!reg.ok) {
+          toast.error(reg.reason || 'Kon bellijst-leads niet registreren voor Power Dialer.');
+          return;
+        }
+        const started = await startPowerDialerSession(activeList.id, idToken, 10);
+        if (!started.ok) {
+          toast.error(started.reason || 'Kon Power Dialer-sessie niet starten.');
+          return;
+        }
+      }
+      setDialerRunning(true);
+      setDialerPaused(false);
+      await dialLeadInPowerDialer(firstLead);
+    } finally {
+      setDialerBusy(false);
+    }
+  };
+
+  const handleTogglePausePowerDialer = async () => {
+    if (!dialerRunning) return;
+    if (telephonyLive && auth?.currentUser) {
+      const idToken = await auth.currentUser.getIdToken().catch(() => null);
+      if (idToken) {
+        if (dialerPaused) {
+          await resumePowerDialerSession(idToken);
+        } else {
+          await pausePowerDialerSession(idToken, 'Agent pauze');
+        }
+      }
+    }
+    setDialerPaused((prev) => !prev);
+  };
+
+  const handleStopPowerDialer = async () => {
+    if (dialerCallId && telephonyLive && auth?.currentUser) {
+      const idToken = await auth.currentUser.getIdToken().catch(() => null);
+      if (idToken) {
+        await hangupCall(dialerCallId, idToken).catch(() => {});
+      }
+    }
+    await sipSoftphone.hangup().catch(() => {});
+    setDialerRunning(false);
+    setDialerPaused(false);
+    setDialerContactId(null);
+    setDialerCallId(null);
+  };
+
+  const handleCompleteDialerLead = async (status: CallListItemStatus) => {
+    if (!activeList || !dialerContactId || dialerBusy) return;
+    const currentContact = contactById.get(dialerContactId);
+    const currentCallId = dialerCallId;
+    const finishedContactId = dialerContactId;
+
+    setDialerBusy(true);
+    try {
+      await updateCallListItemStatus(activeList.id, finishedContactId, status);
+
+      if (currentContact) {
+        const number = cleanPhoneNumber(currentContact.phone || currentContact.mobile);
+        await addCall({
+          direction: 'outbound',
+          from_number: telephonyLive ? 'CRMos Power Dialer' : 'Eigen telefoonkiezer',
+          org_id: user?.org_id,
+          to_number: number || currentContact.phone || '',
+          contact_id: currentContact.id,
+          contact_name:
+            `${currentContact.first_name || ''} ${currentContact.last_name || ''}`.trim() ||
+            currentContact.email ||
+            'Contact',
+          status: status === 'no_answer' ? 'missed' : 'completed',
+          duration: 0,
+          disposition: status,
+          agent_id: user?.id || 'user1',
+          agent_name: user?.name || 'Agent',
+          started_at: new Date().toISOString(),
+          notes: `Power Dialer uitkomst (${ITEM_STATUS_LABELS[status]}) in "${activeList.name}"`,
+        });
+        addActivity({
+          type: 'call',
+          title: `Power Dialer (${ITEM_STATUS_LABELS[status]}): ${currentContact.first_name || ''} ${currentContact.last_name || ''}`.trim(),
+          description: `Afgehandeld in bellijst "${activeList.name}"`,
+          status: 'completed',
+          assigned_to: user?.id || 'admin',
+          related_to: { type: 'contact', id: currentContact.id },
+          company_name: user?.company_name || 'CRMos',
+          org_id: user?.org_id || 'default_org',
+        });
+      }
+
+      if (currentCallId && telephonyLive && auth?.currentUser) {
+        const idToken = await auth.currentUser.getIdToken().catch(() => null);
+        if (idToken) {
+          const outcome = status === 'no_answer' ? 'no_answer' : 'answered';
+          await submitPowerDialerDisposition(currentCallId, outcome, idToken, {
+            callbackDelayMinutes: status === 'callback' ? 60 : undefined,
+            completeAcw: true,
+          }).catch(() => {});
+        }
+      }
+
+      if (dialerPaused) {
+        setDialerContactId(null);
+        setDialerCallId(null);
+        return;
+      }
+
+      const nextLead = getNextPendingContact(finishedContactId);
+      await dialLeadInPowerDialer(nextLead);
+    } finally {
+      setDialerBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6 min-w-0 max-w-full">
       {/* Header */}
@@ -471,8 +701,20 @@ export function CallListsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {!dialerRunning && (
+                      <Button
+                        size="sm"
+                        onClick={handleStartPowerDialer}
+                        disabled={dialerBusy || activeList.status !== 'active'}
+                        className="rounded-xl gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                      >
+                        <PhoneForwarded className="h-3.5 w-3.5" />
+                        Start Power Dialer
+                      </Button>
+                    )}
                     <Button
                       size="sm"
+                      variant={dialerRunning ? 'default' : 'outline'}
                       onClick={() => {
                         setPickedContactIds([]);
                         setContactSearch('');
@@ -528,6 +770,85 @@ export function CallListsPage() {
                     </Button>
                   </div>
                 </div>
+
+                {dialerRunning && (
+                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-emerald-600 text-white text-[10px]">
+                            {dialerPaused ? 'Power Dialer Gepauzeerd' : 'Power Dialer Actief'}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {telephonyLive ? 'CRMos WebRTC + ARI' : 'Sequentiële wachtrij'}
+                          </span>
+                        </div>
+                        <p className="text-sm font-semibold mt-1 truncate">
+                          {dialerContactId && contactById.get(dialerContactId)
+                            ? `${contactById.get(dialerContactId)?.first_name || ''} ${contactById.get(dialerContactId)?.last_name || ''}`.trim() || 'Huidige lead'
+                            : 'Klaar voor volgende lead'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleTogglePausePowerDialer}
+                          className="h-8 rounded-xl text-xs gap-1"
+                        >
+                          {dialerPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                          {dialerPaused ? 'Hervat' : 'Pauze'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          onClick={handleStopPowerDialer}
+                          className="h-8 rounded-xl text-xs gap-1"
+                        >
+                          <Square className="h-3 w-3" />
+                          Stop
+                        </Button>
+                      </div>
+                    </div>
+
+                    {dialerContactId && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/50">
+                        <span className="text-[11px] text-muted-foreground mr-1">Uitkomst & doorbellen:</span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={dialerBusy}
+                          onClick={() => handleCompleteDialerLead('completed')}
+                          className="h-7 rounded-lg text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                          Bereikt & Afgerond
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={dialerBusy}
+                          onClick={() => handleCompleteDialerLead('callback')}
+                          className="h-7 rounded-lg text-[11px]"
+                        >
+                          Terugbellen
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={dialerBusy}
+                          onClick={() => handleCompleteDialerLead('no_answer')}
+                          className="h-7 rounded-lg text-[11px]"
+                        >
+                          Geen gehoor
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Progress + Filter Pills */}
                 <div className="space-y-2.5">

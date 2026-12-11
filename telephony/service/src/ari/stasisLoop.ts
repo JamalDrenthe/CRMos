@@ -1,5 +1,6 @@
 import type { AsteriskAriClient } from './ariClient.js';
 import type { PowerDialerEngine } from '../dialer/powerDialer.js';
+import type { createRecordingIntake } from '../recordings/recordingIntake.js';
 
 export type AriCallLifecycleStatus =
   | 'dialing'
@@ -42,6 +43,7 @@ export interface StasisCallTrack {
   callId: string;
   organizationId: string;
   agentId: string;
+  approvalId?: string;
   customerChannelId?: string;
   agentChannelId?: string;
   bridgeId?: string;
@@ -64,9 +66,12 @@ export interface FinalizedAriRecording {
   durationSeconds?: number;
 }
 
+export type RecordingIntakeCoordinator = ReturnType<typeof createRecordingIntake>;
+
 export interface StasisEventLoopOptions {
   ariClient: AsteriskAriClient;
   powerDialer?: PowerDialerEngine;
+  recordingIntake?: RecordingIntakeCoordinator;
   onCallStateChange?: (track: StasisCallTrack) => void;
   onRecordingFinalized?: (recording: FinalizedAriRecording) => void;
   maxDedupeKeys?: number;
@@ -88,14 +93,17 @@ function mapCauseToOutcome(cause?: number): {
 /**
  * Trusted Asterisk ARI Stasis event-loop.
  * - Deduplicates incoming ARI WebSocket events
- * - Correlates browser (agent) and PSTN (customer) channels
- * - Starts local MixMonitor/ARI bridge recording ONLY when recordingEnabled && consentVerified
- * - Advances call state & Power Dialer hangup transitions
+ * - Tracks persistent WebRTC agent sessions (`agent-session`) & automatically pauses Power Dialer on disconnect
+ * - Correlates browser (agent) and PSTN (customer) channels into a server-side mixing bridge
+ * - Integrates with durable `RecordingIntake` (PR #36) so recordings start ONLY after saved intent + verified consent
  */
 export class AriStasisEventLoop {
   private readonly tracks = new Map<string, StasisCallTrack>();
   private readonly channelToCall = new Map<string, string>();
   private readonly recordingToCall = new Map<string, string>();
+  private readonly endpointToAgent = new Map<string, { organizationId: string; agentId: string }>();
+  private readonly activeAgentChannels = new Map<string, string>();
+  private readonly channelToPersistentAgent = new Map<string, string>();
   private readonly seenEvents = new Set<string>();
   private readonly seenQueue: string[] = [];
   private readonly maxDedupeKeys: number;
@@ -107,6 +115,14 @@ export class AriStasisEventLoop {
 
   constructor(private readonly options: StasisEventLoopOptions) {
     this.maxDedupeKeys = options.maxDedupeKeys ?? 2000;
+  }
+
+  public registerAgentEndpoint(endpointId: string, organizationId: string, agentId: string): void {
+    this.endpointToAgent.set(endpointId, { organizationId, agentId });
+  }
+
+  public getActiveAgentChannel(agentId: string): string | undefined {
+    return this.activeAgentChannels.get(agentId);
   }
 
   public getTrack(callId: string): StasisCallTrack | undefined {
@@ -194,6 +210,20 @@ export class AriStasisEventLoop {
     const vars = channel?.channelvars || {};
 
     if (event.type === 'StasisStart' && channel?.id) {
+      // 1. Persistent WebRTC agent session entering Stasis(crmos-contact-center, agent-session, <endpointId>)
+      if (event.args?.[0] === 'agent-session') {
+        const endpointId = event.args?.[1] || channel.caller?.number || '';
+        const mapped = this.endpointToAgent.get(endpointId);
+        const agentId = mapped?.agentId || vars.CRMOS_AGENT_ID || endpointId;
+        if (agentId) {
+          this.activeAgentChannels.set(agentId, channel.id);
+          this.channelToPersistentAgent.set(channel.id, agentId);
+          this.options.powerDialer?.setAudioReadiness(agentId, true);
+        }
+        return;
+      }
+
+      // 2. Per-call Stasis leg (customer PSTN leg or dedicated agent leg)
       const callId = vars.CRMOS_CALL_ID || event.args?.[1];
       const orgId = vars.CRMOS_ORG_ID || event.args?.[2] || 'default_org';
       const agentId = vars.CRMOS_AGENT_ID || event.args?.[3] || 'unknown';
@@ -208,6 +238,7 @@ export class AriStasisEventLoop {
           callId,
           organizationId: orgId,
           agentId,
+          approvalId: vars.CRMOS_APPROVAL_ID || callId,
           leadId: vars.CRMOS_LEAD_ID,
           recordingEnabled: vars.CRMOS_RECORDING_ENABLED === '1',
           consentVerified: vars.CRMOS_CONSENT_VERIFIED === '1',
@@ -222,6 +253,11 @@ export class AriStasisEventLoop {
         track.agentChannelId = channel.id;
       } else {
         track.customerChannelId = channel.id;
+        // Attach persistent WebRTC agent channel if already active
+        if (!track.agentChannelId) {
+          const persistentCh = this.activeAgentChannels.get(agentId);
+          if (persistentCh) track.agentChannelId = persistentCh;
+        }
       }
 
       this.options.onCallStateChange?.(track);
@@ -240,9 +276,13 @@ export class AriStasisEventLoop {
       } else if (channel.state === 'Up') {
         track.status = 'answered';
         if (!track.answeredAtMs) track.answeredAtMs = Date.now();
+        if (!track.agentChannelId) {
+          const persistentCh = this.activeAgentChannels.get(track.agentId);
+          if (persistentCh) track.agentChannelId = persistentCh;
+        }
         this.options.onCallStateChange?.(track);
 
-        // Bridge & optionally start local Asterisk recording when both legs or bridge exist
+        // Bridge & optionally start local Asterisk recording when both legs exist
         if (!track.bridgeId && track.customerChannelId && track.agentChannelId) {
           const bridgeId = `br_${track.callId}`;
           track.bridgeId = bridgeId;
@@ -251,10 +291,23 @@ export class AriStasisEventLoop {
           await this.options.ariClient.addChannelToBridge(bridgeId, track.customerChannelId);
 
           if (track.recordingEnabled && track.consentVerified && !track.recordingStarted) {
-            const recName = `rec_${track.organizationId}_${track.callId}`;
             track.recordingStarted = true;
-            this.recordingToCall.set(recName, track.callId);
-            await this.options.ariClient.startBridgeRecording(bridgeId, recName);
+            if (this.options.recordingIntake) {
+              const recId = await this.options.recordingIntake.startAfterApproval({
+                organizationId: track.organizationId,
+                callId: track.callId,
+                agentUid: track.agentId,
+                approvalId: track.approvalId || track.callId,
+                bridgeId,
+                direction: 'outbound',
+                policyDecision: 'approved',
+              });
+              this.recordingToCall.set(recId, track.callId);
+            } else {
+              const recName = `rec_${track.organizationId}_${track.callId}`;
+              this.recordingToCall.set(recName, track.callId);
+              await this.options.ariClient.startBridgeRecording(bridgeId, recName);
+            }
           }
         }
       }
@@ -262,6 +315,16 @@ export class AriStasisEventLoop {
     }
 
     if (event.type === 'ChannelDestroyed' && channel?.id) {
+      // Check if persistent agent WebRTC session disconnected
+      const persistentAgentId = this.channelToPersistentAgent.get(channel.id);
+      if (persistentAgentId) {
+        this.channelToPersistentAgent.delete(channel.id);
+        if (this.activeAgentChannels.get(persistentAgentId) === channel.id) {
+          this.activeAgentChannels.delete(persistentAgentId);
+          this.options.powerDialer?.setAudioReadiness(persistentAgentId, false);
+        }
+      }
+
       const callId = this.channelToCall.get(channel.id);
       if (!callId) return;
       const track = this.tracks.get(callId);
@@ -275,10 +338,10 @@ export class AriStasisEventLoop {
       track.endedAtMs = Date.now();
       this.options.onCallStateChange?.(track);
 
-      // Hang up peer leg if still active
+      // Hang up peer leg only if it is NOT a persistent WebRTC agent session
       const peerChannel =
         channel.id === track.customerChannelId ? track.agentChannelId : track.customerChannelId;
-      if (peerChannel) {
+      if (peerChannel && !this.channelToPersistentAgent.has(peerChannel)) {
         try {
           await this.options.ariClient.hangupChannel(peerChannel);
         } catch {
@@ -293,6 +356,9 @@ export class AriStasisEventLoop {
     }
 
     if (event.type === 'RecordingFinished' && event.recording?.name) {
+      if (this.options.recordingIntake) {
+        await this.options.recordingIntake.onAriEvent(event);
+      }
       const recName = event.recording.name;
       const callId = this.recordingToCall.get(recName);
       if (!callId) return;
