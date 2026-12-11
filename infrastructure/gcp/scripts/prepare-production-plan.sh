@@ -9,15 +9,16 @@ BUCKET=crmos-telephony-tfstate-prod
 REV=e22adeda930576950cdc86ca6a33c6aa545e83a1
 
 usage() {
-  printf '%s\n' 'Usage: prepare-production-plan.sh [--check-local | --inspect | --bootstrap-state-and-plan]' \
+  printf '%s\n' 'Usage: prepare-production-plan.sh [--check-local | --inspect | --plan-existing-state | --bootstrap-state-and-plan]' \
     'Default --check-local validates the pinned revision without Google Cloud access.' \
     '--inspect checks project, billing, enabled APIs and existing resources without changing them.' \
+    '--plan-existing-state validates and plans against existing private state; it never creates/updates the bucket or enables APIs.' \
     '--bootstrap-state-and-plan can enable APIs and create or update state storage after confirmation; never runs apply.'
 }
 (( $# <= 1 )) || { usage >&2; exit 2; }
 mode="${1:---check-local}"
 case "$mode" in
-  --check-local|--inspect|--bootstrap-state-and-plan) ;;
+  --check-local|--inspect|--plan-existing-state|--bootstrap-state-and-plan) ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac
@@ -76,19 +77,22 @@ if [[ "$mode" == --inspect ]]; then
   gcloud iam workload-identity-pools providers describe github --project="$PROJECT_ID" --location=global --workload-identity-pool=crmos-github --format="yaml(name,state,disabled,oidc,attributeMapping,attributeCondition)"
   exit 0
 fi
-echo "This prepares a plan for a 100 EUR monthly alert budget. It is not a spending cap."
-echo "The only billable resource this script may create is a private Terraform state bucket (small storage/operation charges possible)."
-read -r -p "Approve state bucket setup and API activation? Type YES: " consent
-[[ "$consent" == YES ]] || { echo "No changes made."; exit 0; }
-gcloud services enable compute.googleapis.com iam.googleapis.com iamcredentials.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com logging.googleapis.com monitoring.googleapis.com iap.googleapis.com oslogin.googleapis.com storage.googleapis.com firestore.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="$PROJECT_ID"
+if [[ "$mode" == --bootstrap-state-and-plan ]]; then
+  echo "This prepares a plan for a 100 EUR monthly alert budget. It is not a spending cap."
+  echo "The only billable resource this script may create is a private Terraform state bucket (small storage/operation charges possible)."
+  read -r -p "Approve state bucket setup and API activation? Type YES: " consent
+  [[ "$consent" == YES ]] || { echo "No changes made."; exit 0; }
+  gcloud services enable compute.googleapis.com iam.googleapis.com iamcredentials.googleapis.com secretmanager.googleapis.com artifactregistry.googleapis.com logging.googleapis.com monitoring.googleapis.com iap.googleapis.com oslogin.googleapis.com storage.googleapis.com firestore.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="$PROJECT_ID"
 
-echo "=== Existing resources ==="
-gcloud compute instances list --project="$PROJECT_ID"
-gcloud compute addresses list --project="$PROJECT_ID"
+  echo "=== Existing resources ==="
+  gcloud compute instances list --project="$PROJECT_ID"
+  gcloud compute addresses list --project="$PROJECT_ID"
+fi
 
 echo "=== Private versioned state bucket ==="
 buckets="$(gcloud storage buckets list --project="$PROJECT_ID" --format="value(name)")"
 if ! grep -Fxq "$BUCKET" <<< "$buckets"; then
+  [[ "$mode" == --bootstrap-state-and-plan ]] || { echo "Expected state bucket is missing; nothing created." >&2; exit 1; }
   gcloud storage buckets create "gs://$BUCKET" --project="$PROJECT_ID" --location=europe-west4 --uniform-bucket-level-access --public-access-prevention
 fi
 metadata="$(gcloud storage buckets describe "gs://$BUCKET" --raw --format=json)"
@@ -97,6 +101,7 @@ check_versioning() {
   python3 -c 'import json,sys; b=json.load(sys.stdin); sys.exit(0 if b.get("versioning",{}).get("enabled") is True else 1)'
 }
 if ! check_versioning <<< "$metadata"; then
+  [[ "$mode" == --bootstrap-state-and-plan ]] || { echo "Expected state bucket is not versioned; nothing changed." >&2; exit 1; }
   gcloud storage buckets update "gs://$BUCKET" --versioning --project="$PROJECT_ID"
   metadata="$(gcloud storage buckets describe "gs://$BUCKET" --raw --format=json --project="$PROJECT_ID")"
   check_versioning <<< "$metadata"
@@ -108,7 +113,7 @@ terraform validate
 
 echo "=== Terraform plan only ==="
 echo "Revision: $REV"
-if terraform plan -input=false -no-color -out="$WORKDIR/production.tfplan" -var="project_id=$PROJECT_ID" -var="billing_account_id=$account" -var="monthly_budget_eur=100" > "$WORKDIR/plan.log" 2>&1; then
+if terraform plan -input=false -lock-timeout=30s -no-color -out="$WORKDIR/production.tfplan" -var="project_id=$PROJECT_ID" -var="billing_account_id=$account" -var="monthly_budget_eur=100" > "$WORKDIR/plan.log" 2>&1; then
   [[ -s "$WORKDIR/production.tfplan" ]] || { echo "Terraform did not write a plan file." >&2; exit 1; }
   terraform show -json "$WORKDIR/production.tfplan" | python3 -c 'import json,sys,collections; p=json.load(sys.stdin); counts=collections.Counter(); print("Planned resource changes:"); changes=[r for r in p.get("resource_changes",[]) if r.get("mode")=="managed" and r["change"]["actions"]!=["no-op"]]; [(counts.update(r["change"]["actions"]), print(r["address"], ": "+",".join(r["change"]["actions"]))) for r in changes]; print("Totals:",dict(counts)); print("REVIEW REQUIRED: destructive changes present." if counts["delete"] else "No planned deletions.")'
   grep "^Plan:" "$WORKDIR/plan.log" || true
