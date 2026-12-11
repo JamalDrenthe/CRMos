@@ -15,6 +15,7 @@ services:
     volumes:
       - ../asterisk/config:/etc/asterisk/templates:ro
       - asterisk-recordings:/var/spool/asterisk/monitor
+      - asterisk-ari-recordings:/var/spool/asterisk/recording
       - asterisk-logs:/var/log/asterisk
       - tls-certs:/etc/asterisk/certs:ro
     deploy:
@@ -65,10 +66,11 @@ services:
   recording-worker:
     image: europe-west4-docker.pkg.dev/${GCP_PROJECT_ID:-crmos-telephony}/crmos-telephony/telephony-api:${IMAGE_TAG:-1.1.0}
     container_name: crmos-recording-worker
+    profiles: ["recording-worker"]
     environment:
       NODE_ENV: production
-    command: ["node", "dist/recordings/recordingWorker.js"]
-    restart: unless-stopped
+    command: ["node", "dist/recordings/startRecordingWorker.js"]
+    restart: "on-failure:5"
     read_only: true
     tmpfs:
       - /tmp
@@ -79,9 +81,11 @@ services:
     env_file:
       - /run/crmos-secrets/telephony.env
     volumes:
-      - asterisk-recordings:/var/spool/asterisk/monitor
+      - asterisk-ari-recordings:/var/spool/asterisk/recording
     networks:
-      - crmos-internal
+      - crmos-recording-egress
+    healthcheck:
+      disable: true
     deploy:
       resources:
         limits:
@@ -138,12 +142,14 @@ services:
           memory: 512M
 
 networks:
-  crmos-internal:
+  # No published ports. The explicitly enabled worker requires outbound ADC,
+  # Firestore and Storage; confirm this egress on the target VM before launch.
+  crmos-recording-egress:
     driver: bridge
-    internal: true
 
 volumes:
   asterisk-recordings:
+  asterisk-ari-recordings:
   asterisk-logs:
   tls-certs:
   caddy-data:
