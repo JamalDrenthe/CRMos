@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { LanguageToggle } from '@/components/common/LanguageToggle';
@@ -10,80 +10,110 @@ import { Menu, X, LayoutDashboard, ChevronRight } from 'lucide-react';
 
 export function Navbar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated } = useAuthStore();
-  const { t } = useTranslation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t, language } = useTranslation();
+  const [menuLocation, setMenuLocation] = useState<string | null>(null);
+  const menuOpen = menuLocation === location.key;
+  const headerRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    firstLinkRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      setMenuLocation(null);
+      toggleRef.current?.focus();
+    };
+    const closeMenu = () => setMenuLocation(null);
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        closeMenu();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('popstate', closeMenu);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('popstate', closeMenu);
+    };
+  }, [menuOpen]);
 
   return (
-    <header onKeyDown={e => { if (e.key === 'Escape') { setMobileMenuOpen(false); e.currentTarget.querySelector<HTMLButtonElement>('[aria-controls="mobile-nav"]')?.focus(); } }} className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/70 backdrop-blur-xl transition-all duration-300">
+    <header ref={headerRef} className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/70 backdrop-blur-xl transition-all duration-300">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Apple-style Brand Logo */}
         <Link
+          onClick={() => setMenuLocation(null)}
           to="/"
           className="flex items-center gap-2.5 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]"
         >
           <CRMosLogo size="sm" showTagline={false} />
         </Link>
 
-        {/* Mobile menu trigger */}
         <div className="flex items-center gap-2">
-          <LanguageToggle />
-          <ThemeToggle />
           <Button
+            ref={toggleRef}
+            type="button"
             variant="ghost"
             size="icon"
-            className="h-9 w-9 rounded-full"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Navigatiemenu" aria-expanded={mobileMenuOpen} aria-controls="mobile-nav"
+            className="h-11 w-11 rounded-full"
+            onClick={() => setMenuLocation(menuOpen ? null : location.key)}
+            aria-label={language === 'nl' ? 'Navigatiemenu' : 'Navigation menu'}
+            aria-expanded={menuOpen}
+            aria-controls="public-nav"
           >
-            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4 text-foreground" />}
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4 text-foreground" />}
           </Button>
         </div>
       </div>
 
-      {/* Mobile Apple-style Dropdown Menu */}
-      {mobileMenuOpen && (
-        <div className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-border/40 bg-background/95 backdrop-blur-2xl px-5 py-5 animate-in slide-in-from-top-2 duration-200">
-          <nav id="mobile-nav" className="flex flex-col space-y-3 pb-4 text-sm font-medium">
+      <div id="public-nav" hidden={!menuOpen} className="absolute right-4 top-full max-h-[calc(100dvh-3.5rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-b-xl border border-border/40 bg-background/95 px-5 py-5 shadow-xl backdrop-blur-2xl sm:right-6 lg:right-8">
+          <nav aria-label={language === 'nl' ? 'Hoofdnavigatie' : 'Main navigation'} className="flex flex-col space-y-3 pb-4 text-sm font-medium">
             <Link
+              ref={firstLinkRef}
               to="/"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               {t('Overview')}
             </Link>
             <Link
               to="/solutions"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               Oplossingen
             </Link>
             <Link
               to="/data-intelligence"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               Werkgebieden
             </Link>
             <Link
               to="/compare"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               Vergelijk
             </Link>
             <Link
               to="/pricing"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               {t('Pricing')}
             </Link>
             <Link
               to="/careers"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-primary font-medium hover:text-primary transition-colors flex items-center justify-between"
             >
               <span>Vacatures</span>
@@ -93,25 +123,29 @@ export function Navbar() {
             </Link>
             <a
               href="/#features"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               Pijlers
             </a>
             <a
               href="/#faq"
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => setMenuLocation(null)}
               className="py-1 text-muted-foreground hover:text-foreground transition-colors"
             >
               {t('FAQ')}
             </a>
           </nav>
 
+          <div className="flex items-center justify-between gap-3 border-t border-border/40 py-3">
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
           <div className="border-t border-border/40 pt-4 flex flex-col gap-2.5">
             {isAuthenticated ? (
               <Button
                 onClick={() => {
-                  setMobileMenuOpen(false);
+                  setMenuLocation(null);
                   navigate('/dashboard');
                 }}
                 className="w-full h-9 rounded-full gap-2 text-xs font-medium"
@@ -124,7 +158,7 @@ export function Navbar() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    setMobileMenuOpen(false);
+                    setMenuLocation(null);
                     navigate('/login');
                   }}
                   className="w-full h-9 rounded-full text-xs font-medium"
@@ -133,7 +167,7 @@ export function Navbar() {
                 </Button>
                 <Button
                   onClick={() => {
-                    setMobileMenuOpen(false);
+                    setMenuLocation(null);
                     navigate('/register');
                   }}
                   className="w-full h-9 rounded-full gap-1.5 text-xs font-medium"
@@ -144,8 +178,7 @@ export function Navbar() {
               </>
             )}
           </div>
-        </div>
-      )}
+      </div>
     </header>
   );
 }
