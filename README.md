@@ -1,5 +1,11 @@
 # CRMos — Multi-Tenant Enterprise CRM, ATS, Contact Center & Geospatial Intelligence OS
 
+**Website:** [crmos.one](https://crmos.one/)
+
+## Projectstatus
+
+CRMos combineert CRM, recruitment en veldsales met contactcenterprocessen. De website en de telefonie zijn afzonderlijke onderdelen. Voor telefonie is de infrastructuur voorbereid en is een Terraform plan gemaakt. Dat is geen productieactivering: uitrol en echte inkomende en uitgaande testgesprekken zijn nog niet bevestigd.
+
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-7.2-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
