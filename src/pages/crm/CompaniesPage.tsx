@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '@/components/common/DataTable';
 import { Contact360View } from '@/components/360-view/Contact360View';
+import { Company360View } from '@/components/360-view/Company360View';
 import { useCRMStore } from '@/stores/crmStore';
 import { useAuthStore } from '@/stores/authStore';
 import {
@@ -27,11 +28,8 @@ import {
   Edit3,
   Eye,
   Trash2,
-  Globe,
-  Phone,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Hash,
   UserPlus,
   CheckCircle2,
@@ -850,129 +848,20 @@ export function CompaniesPage() {
         )}
       </div>
 
-      {/* View Company Details Modal */}
-      <Dialog open={!!viewingCompany} onOpenChange={(open) => !open && setViewingCompany(null)}>
-        <DialogContent className="max-w-lg rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between gap-2 pr-6">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-primary" />
-                <span>{viewingCompany?.name}</span>
-              </div>
-              {viewingCompany && (
-                <Badge variant="outline" className="font-mono text-xs bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30">
-                  {viewingCompany.company_tag || formatCompanyTag(viewingCompany.name)}
-                </Badge>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          {viewingCompany && (
-            <div className="space-y-4 py-2 text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl border border-border/50 bg-card">
-                  <span className="text-[11px] text-muted-foreground block mb-1">Sector</span>
-                  <p className="font-semibold text-xs">{viewingCompany.industry || 'Niet gespecificeerd'}</p>
-                </div>
-                <div className="p-3 rounded-xl border border-border/50 bg-card">
-                  <span className="text-[11px] text-muted-foreground block mb-1">Grootte</span>
-                  <p className="font-semibold text-xs">
-                    {viewingCompany.size ? `${viewingCompany.size} medewerkers` : 'Niet ingesteld'}
-                  </p>
-                </div>
-                <div className="p-3 rounded-xl border border-border/50 bg-card">
-                  <span className="text-[11px] text-muted-foreground block mb-1">Website</span>
-                  {viewingCompany.website ? (
-                    <a
-                      href={viewingCompany.website.startsWith('http') ? viewingCompany.website : `https://${viewingCompany.website}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-xs text-primary hover:underline flex items-center gap-1 truncate"
-                    >
-                      <Globe className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{viewingCompany.website}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
-                    </a>
-                  ) : (
-                    <p className="font-semibold text-xs text-muted-foreground">Geen website</p>
-                  )}
-                </div>
-                <div className="p-3 rounded-xl border border-border/50 bg-card">
-                  <span className="text-[11px] text-muted-foreground block mb-1">Telefoonnummer</span>
-                  {viewingCompany.phone ? (
-                    <a
-                      href={`tel:${viewingCompany.phone}`}
-                      className="font-semibold text-xs text-emerald-600 hover:underline flex items-center gap-1 truncate"
-                    >
-                      <Phone className="h-3.5 w-3.5 shrink-0" />
-                      <span>{viewingCompany.phone}</span>
-                    </a>
-                  ) : (
-                    <p className="font-semibold text-xs text-muted-foreground">Geen telefoonnummer</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4 p-3 rounded-xl bg-sky-500/[0.06] border border-sky-500/25">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                    <Hash className="h-3.5 w-3.5 text-sky-500" />
-                    <span>Bedrijfstag: {viewingCompany.company_tag || formatCompanyTag(viewingCompany.name)}</span>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Zoek accounts met deze tag en nodig ze uit om bij {viewingCompany.name} te komen.
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    const comp = viewingCompany;
-                    setViewingCompany(null);
-                    handleOpenInviteModal(comp);
-                  }}
-                  className="rounded-full text-xs h-8 bg-sky-600 hover:bg-sky-700 text-white gap-1.5 shrink-0"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Medewerkers Zoeken</span>
-                </Button>
-              </div>
-
-              <div className="pt-2 flex items-center justify-between gap-2 border-t border-border/60">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
-                  onClick={() => handleDeleteCompany(viewingCompany)}
-                >
-                  <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-                  Verwijderen
-                </Button>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full"
-                    onClick={() => setViewingCompany(null)}
-                  >
-                    Sluiten
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="rounded-full"
-                    onClick={() => {
-                      const c = viewingCompany;
-                      setViewingCompany(null);
-                      handleStartEdit(c);
-                    }}
-                  >
-                    <Edit3 className="h-3.5 w-3.5 mr-1.5" />
-                    Bewerken
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Upgraded 360° Company Profile Drawer (Recruit CRM inspired) */}
+      <Company360View
+        companyId={viewingCompany?.id || null}
+        isOpen={!!viewingCompany}
+        onClose={() => setViewingCompany(null)}
+        onSelectContact={(contactId) => setSelectedContactId(contactId)}
+        onEdit={(comp) => {
+          setViewingCompany(null);
+          handleStartEdit(comp);
+        }}
+        onDelete={(comp) => {
+          handleDeleteCompany(comp);
+        }}
+      />
 
       {/* Edit Company Modal */}
       <Dialog open={!!editingCompany} onOpenChange={(open) => !open && setEditingCompany(null)}>
