@@ -1261,6 +1261,7 @@ export function View360Page() {
                   {visibleCols.status && (
                     <th className="p-1.5">
                       <select
+                        aria-label="Filter kolom op status"
                         value={statusFilter}
                         onChange={(e) => {
                           setStatusFilter(e.target.value);
@@ -1280,6 +1281,7 @@ export function View360Page() {
                   {visibleCols.phone && (
                     <th className="p-1.5">
                       <select
+                        aria-label="Filter kolom op telefoonnummer"
                         value={phoneFilter}
                         onChange={(e) => {
                           setPhoneFilter(e.target.value as 'all' | 'has_phone' | 'no_phone');
@@ -1297,6 +1299,7 @@ export function View360Page() {
                     <th className="p-1.5">
                       <input
                         type="text"
+                        aria-label="Filter kolom op e-mail"
                         value={colEmailFilter}
                         onChange={(e) => {
                           setColEmailFilter(e.target.value);
@@ -1310,6 +1313,7 @@ export function View360Page() {
                   {visibleCols.team && (
                     <th className="p-1.5">
                       <select
+                        aria-label="Filter kolom op team"
                         value={teamFilter}
                         onChange={(e) => {
                           setTeamFilter(e.target.value);

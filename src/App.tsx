@@ -95,7 +95,13 @@ function Layout({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="flex h-[100dvh] w-full max-w-full overflow-hidden bg-background">
+    <div className="flex h-screen h-[100dvh] w-full max-w-full overflow-hidden bg-background">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Direct naar hoofdinhoud
+      </a>
       <Sidebar 
         isCollapsed={sidebarCollapsed} 
         onToggle={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -107,20 +113,27 @@ function Layout({ children }: { children: React.ReactNode }) {
           onOpenSearch={() => setSearchOpen(true)}
           onToggleMobileMenu={() => setMobileSidebarOpen(true)}
         />
-        <main className={cn(
-          "flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-6 pb-24 md:pb-6 transition-all duration-300",
-        )}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className={cn(
+            "flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 md:p-6 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-6 transition-all duration-300 focus:outline-none",
+          )}
+        >
           <RouteErrorBoundary key={location.pathname}>{children}</RouteErrorBoundary>
         </main>
       </div>
 
       {/* Apple-style Mobile Bottom Navigation Bar (md:hidden) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-background/90 backdrop-blur-xl border-t border-border/60 px-3 py-1.5 flex items-center justify-around shadow-2xl safe-area-pb">
+      <nav
+        aria-label="Mobiele navigatie"
+        className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-background/90 backdrop-blur-xl border-t border-border/60 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-2xl"
+      >
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
             cn(
-              "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 text-[11px] font-medium gap-1",
+              "flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center py-1 px-1 rounded-xl transition-all duration-200 text-[11px] font-medium gap-0.5",
               isActive
                 ? "text-primary font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -130,7 +143,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {({ isActive }) => (
             <>
               <div className={cn("p-1 rounded-lg transition-colors", isActive ? "bg-primary/10" : "")}>
-                <LayoutDashboard className="h-4 w-4" />
+                <LayoutDashboard aria-hidden="true" className="h-4 w-4" />
               </div>
               <span>Home</span>
             </>
@@ -140,7 +153,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           to="/crm/contacts"
           className={({ isActive }) =>
             cn(
-              "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 text-[11px] font-medium gap-1",
+              "flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center py-1 px-1 rounded-xl transition-all duration-200 text-[11px] font-medium gap-0.5",
               isActive
                 ? "text-primary font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -150,7 +163,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {({ isActive }) => (
             <>
               <div className={cn("p-1 rounded-lg transition-colors", isActive ? "bg-primary/10" : "")}>
-                <Users className="h-4 w-4" />
+                <Users aria-hidden="true" className="h-4 w-4" />
               </div>
               <span>CRM</span>
             </>
@@ -160,7 +173,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           to="/contact-center/workspace"
           className={({ isActive }) =>
             cn(
-              "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 text-[11px] font-medium gap-1",
+              "flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center py-1 px-1 rounded-xl transition-all duration-200 text-[11px] font-medium gap-0.5",
               isActive
                 ? "text-primary font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -170,7 +183,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {({ isActive }) => (
             <>
               <div className={cn("p-1 rounded-lg transition-colors", isActive ? "bg-primary/10" : "")}>
-                <PhoneCall className="h-4 w-4" />
+                <PhoneCall aria-hidden="true" className="h-4 w-4" />
               </div>
               <span>Bellen</span>
             </>
@@ -180,7 +193,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           to="/recruitment/candidates"
           className={({ isActive }) =>
             cn(
-              "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 text-[11px] font-medium gap-1",
+              "flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center py-1 px-1 rounded-xl transition-all duration-200 text-[11px] font-medium gap-0.5",
               isActive
                 ? "text-primary font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -190,7 +203,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {({ isActive }) => (
             <>
               <div className={cn("p-1 rounded-lg transition-colors", isActive ? "bg-primary/10" : "")}>
-                <GraduationCap className="h-4 w-4" />
+                <GraduationCap aria-hidden="true" className="h-4 w-4" />
               </div>
               <span>Werving</span>
             </>
@@ -200,7 +213,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           to="/settings"
           className={({ isActive }) =>
             cn(
-              "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-200 text-[11px] font-medium gap-1",
+              "flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center py-1 px-1 rounded-xl transition-all duration-200 text-[11px] font-medium gap-0.5",
               isActive
                 ? "text-primary font-semibold"
                 : "text-muted-foreground hover:text-foreground"
@@ -210,7 +223,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           {({ isActive }) => (
             <>
               <div className={cn("p-1 rounded-lg transition-colors", isActive ? "bg-primary/10" : "")}>
-                <Settings className="h-4 w-4" />
+                <Settings aria-hidden="true" className="h-4 w-4" />
               </div>
               <span>Account</span>
             </>

@@ -337,9 +337,9 @@ export function AgentWorkspace() {
                     size="sm"
                     variant="default"
                     onClick={handleConnectHeadset}
-                    className="h-7 rounded-full px-2.5 text-[11px]"
+                    className="min-h-10 sm:min-h-8 rounded-full px-3 text-xs sm:text-[11px]"
                   >
-                    <Wifi className="mr-1 h-3 w-3" />
+                    <Wifi aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
                     Verbind Headset
                   </Button>
                 )}
@@ -351,9 +351,9 @@ export function AgentWorkspace() {
                     const ok = await sipSoftphone.ensureAudioReady();
                     if (ok) toast.success('Microfoon & WebRTC-audio gereed');
                   }}
-                  className="h-7 rounded-full px-2.5 text-[11px]"
+                  className="min-h-10 sm:min-h-8 rounded-full px-3 text-xs sm:text-[11px]"
                 >
-                  <Mic className="mr-1 h-3 w-3" />
+                  <Mic aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
                   {softphone.micPermission === 'granted' ? 'Audio OK' : 'Test Audio'}
                 </Button>
                 {softphone.callState === 'connected' && (
@@ -363,9 +363,9 @@ export function AgentWorkspace() {
                       size="sm"
                       variant={softphone.isMuted ? 'destructive' : 'outline'}
                       onClick={() => sipSoftphone.setMuted(!softphone.isMuted)}
-                      className="h-7 rounded-full px-2.5 text-[11px]"
+                      className="min-h-10 sm:min-h-8 rounded-full px-3 text-xs sm:text-[11px]"
                     >
-                      {softphone.isMuted ? <MicOff className="mr-1 h-3 w-3" /> : <Mic className="mr-1 h-3 w-3" />}
+                      {softphone.isMuted ? <MicOff aria-hidden="true" className="mr-1 h-3.5 w-3.5" /> : <Mic aria-hidden="true" className="mr-1 h-3.5 w-3.5" />}
                       {softphone.isMuted ? 'Dempen uit' : 'Demp'}
                     </Button>
                     <Button
@@ -373,9 +373,9 @@ export function AgentWorkspace() {
                       size="sm"
                       variant={softphone.isOnHold ? 'secondary' : 'outline'}
                       onClick={() => sipSoftphone.setHold(!softphone.isOnHold)}
-                      className="h-7 rounded-full px-2.5 text-[11px]"
+                      className="min-h-10 sm:min-h-8 rounded-full px-3 text-xs sm:text-[11px]"
                     >
-                      {softphone.isOnHold ? <Play className="mr-1 h-3 w-3" /> : <Pause className="mr-1 h-3 w-3" />}
+                      {softphone.isOnHold ? <Play aria-hidden="true" className="mr-1 h-3.5 w-3.5" /> : <Pause aria-hidden="true" className="mr-1 h-3.5 w-3.5" />}
                       {softphone.isOnHold ? 'Hervat' : 'Wacht'}
                     </Button>
                   </>
@@ -500,10 +500,11 @@ export function AgentWorkspace() {
                 <div>
                   <p className="mb-2 text-sm font-medium">Gespreksnotitie:</p>
                   <Input
+                    aria-label="Gespreksnotitie"
                     placeholder="Voer korte opmerking of afspraakdetails in..."
                     value={notes}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNotes(e.target.value)}
-                    className="mb-4 text-xs"
+                    className="mb-4 min-h-11 text-base sm:text-sm"
                   />
                   <p className="mb-2 text-sm font-medium">Selecteer Dispositie (Opslaan in CRM):</p>
                   <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
@@ -599,6 +600,7 @@ export function AgentWorkspace() {
                       </div>
                       <div className="flex gap-1.5">
                         <Input
+                          aria-label="Nieuwe tag toevoegen tijdens gesprek"
                           value={newTagText}
                           onChange={(e) => setNewTagText(e.target.value)}
                           onKeyDown={(e) => {
@@ -610,7 +612,7 @@ export function AgentWorkspace() {
                             }
                           }}
                           placeholder="Voeg direct een tag toe tijdens het gesprek..."
-                          className="h-8 text-xs rounded-xl bg-background"
+                          className="min-h-10 sm:min-h-8 text-base sm:text-xs rounded-xl bg-background min-w-0"
                         />
                         <Button
                           size="sm"
@@ -620,9 +622,9 @@ export function AgentWorkspace() {
                             toast.success(`Tag "${newTagText.trim()}" toegevoegd`);
                             setNewTagText('');
                           }}
-                          className="h-8 text-xs rounded-xl gap-1"
+                          className="min-h-10 sm:min-h-8 shrink-0 text-xs rounded-xl gap-1"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                           <span>Tag</span>
                         </Button>
                       </div>
@@ -666,9 +668,12 @@ export function AgentWorkspace() {
                   <Button
                     variant="destructive"
                     size="lg"
+                    aria-label="Gesprek beëindigen"
                     onClick={handleEndCall}
+                    className="min-h-12 gap-2 rounded-full px-6"
                   >
-                    <PhoneOff className="h-5 w-5" />
+                    <PhoneOff aria-hidden="true" className="h-5 w-5" />
+                    <span>Gesprek beëindigen</span>
                   </Button>
                 </div>
               </div>
@@ -711,7 +716,8 @@ export function AgentWorkspace() {
               </CardHeader>
               <CardContent>
                 <textarea
-                  className="min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  aria-label="Gespreksnotities"
+                  className="min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm"
                   placeholder="Add notes about this call..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}

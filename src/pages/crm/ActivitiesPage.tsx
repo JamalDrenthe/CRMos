@@ -254,20 +254,26 @@ export function ActivitiesPage() {
             <Button
               variant="ghost"
               size="icon"
+              aria-label="Activiteit afronden"
               title="Afronden"
-              className="h-8 w-8 text-emerald-600 hover:bg-emerald-500/10"
+              className="h-10 w-10 sm:h-8 sm:w-8 text-emerald-600 hover:bg-emerald-500/10"
               onClick={() => {
                 completeActivity(row.original.id);
                 toast.success('Activiteit afgerond');
               }}
             >
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
             </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
-                <MoreHorizontal className="h-4 w-4" />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Meer acties voor activiteit"
+                className="h-10 w-10 sm:h-8 sm:w-8 rounded-full"
+              >
+                <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">
@@ -459,12 +465,13 @@ export function ActivitiesPage() {
         <div className="flex items-center gap-2 self-end sm:self-auto text-xs text-muted-foreground">
           <span>Weergave:</span>
           <select
+            aria-label="Activiteiten per pagina"
             value={pageSize}
             onChange={(e) => {
               setPageSize(Number(e.target.value));
               setCurrentPage(1);
             }}
-            className="h-8 rounded-lg border border-input bg-background px-2 py-0.5 text-xs text-foreground font-medium"
+            className="h-9 sm:h-8 rounded-lg border border-input bg-background px-2 py-0.5 text-xs text-foreground font-medium"
           >
             <option value={25}>25 per pagina</option>
             <option value={50}>50 per pagina</option>

@@ -136,7 +136,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
   const unreadCount = notifications.filter((n) => !n.read).length + pendingAccessRequests.length;
 
   return (
-    <header className="flex h-14 sm:h-16 shrink-0 min-w-0 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 transition-all">
+    <header className="flex min-h-14 sm:min-h-16 shrink-0 min-w-0 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 pt-[env(safe-area-inset-top,0px)] transition-all">
       {/* Left side - Mobile Hamburger + Search */}
       <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
         {/* Mobile Sidebar Hamburger Toggle */}
@@ -144,10 +144,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           variant="ghost"
           size="icon"
           onClick={onToggleMobileMenu}
-          className="h-9 w-9 rounded-full text-foreground hover:bg-muted shrink-0"
+          aria-label="Open navigatiemenu"
+          className="h-10 w-10 rounded-full text-foreground hover:bg-muted shrink-0"
           title="Open Menu"
         >
-          <Menu className="h-5 w-5" />
+          <Menu aria-hidden="true" className="h-5 w-5" />
         </Button>
 
         {/* Global Spotlight Search Trigger */}
@@ -232,10 +233,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
           variant="ghost"
           size="icon"
           onClick={onOpenSearch}
-          className="sm:hidden h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+          aria-label="Zoeken"
+          className="sm:hidden h-10 w-10 rounded-full text-muted-foreground hover:text-foreground shrink-0"
           title="Zoeken"
         >
-          <Search className="h-4 w-4" />
+          <Search aria-hidden="true" className="h-4 w-4" />
         </Button>
       </div>
 
@@ -245,10 +247,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
         {isSuperAdmin ? (
           <div className="hidden lg:flex items-center gap-1.5">
             <div className="flex items-center gap-1.5 bg-muted/60 border border-border/80 rounded-full px-2.5 py-1 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-primary shrink-0" />
+              <Building2 aria-hidden="true" className="h-3.5 w-3.5 text-primary shrink-0" />
               <select
                 value={adminCompanyFilter}
                 onChange={(e) => setAdminCompanyFilter(e.target.value)}
+                aria-label="Admin bedrijfsfilter"
                 className="bg-transparent border-none text-[11px] font-semibold text-foreground focus:outline-none cursor-pointer pr-1"
                 title="Admin Bedrijfsfilter: Wissel weergave tussen bedrijven of bekijk alle data"
               >
@@ -371,8 +374,13 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
         {/* Notifications Popover */}
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full">
-              <Bell className="h-4 w-4 text-muted-foreground" />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={unreadCount > 0 ? `${t('Notifications')} (${unreadCount})` : t('Notifications')}
+              className="relative h-10 w-10 rounded-full shrink-0"
+            >
+              <Bell aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
               {unreadCount > 0 && (
                 <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
                   {unreadCount}
@@ -380,7 +388,7 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-[min(20rem,calc(100vw-1.5rem))] p-0 rounded-2xl shadow-xl border-border/60 bg-popover/95 backdrop-blur-xl" align="end">
+          <PopoverContent className="w-[min(20rem,calc(100dvw-1.5rem))] p-0 rounded-2xl shadow-xl border-border/60 bg-popover/95 backdrop-blur-xl" align="end">
             <div className="flex items-center justify-between border-b border-border/50 p-3.5">
               <p className="font-semibold text-xs sm:text-sm">{t('Notifications')}</p>
               <Button
@@ -455,7 +463,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
         {/* ===================================================================== */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-9 w-9 rounded-full p-0 border border-border/60 hover:border-primary/50 transition-colors">
+            <Button
+              variant="ghost"
+              aria-label="Accountmenu openen"
+              className="relative h-10 w-10 shrink-0 rounded-full p-0 border border-border/60 hover:border-primary/50 transition-colors"
+            >
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user?.avatar} />
                 <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
@@ -470,10 +482,11 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
             variant="ghost"
             size="icon"
             onClick={handleLogout}
-            className="hidden sm:inline-flex h-9 w-9 rounded-full text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
+            aria-label={t('Log out')}
+            className="hidden sm:inline-flex h-10 w-10 shrink-0 rounded-full text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
             title={t('Log out')}
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut aria-hidden="true" className="h-4 w-4" />
           </Button>
 
           <DropdownMenuContent

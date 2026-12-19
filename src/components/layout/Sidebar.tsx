@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -241,6 +241,17 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
 
+  useEffect(() => {
+    if (!isMobileOpen || !onCloseMobile) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseMobile();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileOpen, onCloseMobile]);
+
   const handleLogout = async () => {
     if (onCloseMobile) onCloseMobile();
     try {
@@ -254,9 +265,9 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
       {/* Logo & Mobile Close */}
-      <div className="flex h-16 items-center justify-between border-b px-4">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b px-4">
         <NavLink to="/" onClick={onCloseMobile} className="flex items-center gap-2">
           <CRMosLogo size={isCollapsed ? 'sm' : 'md'} showText={!isCollapsed} />
         </NavLink>
@@ -267,10 +278,11 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
             variant="ghost"
             size="icon"
             onClick={onCloseMobile}
-            className="h-8 w-8 rounded-full"
+            aria-label="Navigatiemenu sluiten"
+            className="h-10 w-10 rounded-full shrink-0"
             title="Sluiten"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </Button>
         )}
       </div>
@@ -422,7 +434,12 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
           />
 
           {/* Slide-out Sidebar Panel */}
-          <aside className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-card border-r shadow-2xl z-50 flex flex-col animate-in slide-in-from-left duration-200">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigatiemenu"
+            className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-card border-r shadow-2xl z-50 flex flex-col overscroll-contain animate-in slide-in-from-left duration-200"
+          >
             {sidebarContent}
           </aside>
         </div>

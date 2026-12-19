@@ -454,8 +454,13 @@ export function CompaniesPage() {
         <div className="flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full">
-                <MoreHorizontal className="h-4 w-4" />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Acties voor ${row.original.name}`}
+                className="h-10 w-10 sm:h-8 sm:w-8 rounded-full"
+              >
+                <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
@@ -772,12 +777,13 @@ export function CompaniesPage() {
         <div className="flex items-center gap-2 self-end sm:self-auto text-xs text-muted-foreground">
           <span>Weergave:</span>
           <select
+            aria-label="Bedrijven per pagina"
             value={pageSize}
             onChange={(e) => {
               setPageSize(Number(e.target.value));
               setCurrentPage(1);
             }}
-            className="h-8 rounded-lg border border-input bg-background px-2 py-0.5 text-xs text-foreground font-medium"
+            className="h-9 sm:h-8 rounded-lg border border-input bg-background px-2 py-0.5 text-xs text-foreground font-medium"
           >
             <option value={25}>25 per pagina</option>
             <option value={50}>50 per pagina</option>

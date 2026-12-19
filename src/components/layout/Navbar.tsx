@@ -73,48 +73,48 @@ export function Navbar() {
         </div>
       </div>
 
-      <div id="public-nav" hidden={!menuOpen} className="absolute right-4 top-full max-h-[calc(100dvh-3.5rem)] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-b-xl border border-border/40 bg-background/95 px-5 py-5 shadow-xl backdrop-blur-2xl sm:right-6 lg:right-8">
-          <nav aria-label={language === 'nl' ? 'Hoofdnavigatie' : 'Main navigation'} className="flex flex-col space-y-3 pb-4 text-sm font-medium">
+      <div id="public-nav" hidden={!menuOpen} className="absolute right-4 top-full max-h-[calc(100dvh-3.5rem-env(safe-area-inset-bottom,0px))] w-[min(22rem,calc(100%-2rem))] overflow-y-auto overscroll-contain rounded-b-xl border border-border/40 bg-background/95 px-5 py-4 shadow-xl backdrop-blur-2xl sm:right-6 lg:right-8">
+          <nav aria-label={language === 'nl' ? 'Hoofdnavigatie' : 'Main navigation'} className="flex flex-col space-y-0.5 pb-3 text-sm font-medium">
             <Link
               ref={firstLinkRef}
               to="/"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               {t('Overview')}
             </Link>
             <Link
               to="/solutions"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               Oplossingen
             </Link>
             <Link
               to="/data-intelligence"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               Werkgebieden
             </Link>
             <Link
               to="/compare"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               Vergelijk
             </Link>
             <Link
               to="/pricing"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               {t('Pricing')}
             </Link>
             <Link
               to="/careers"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-primary font-medium hover:text-primary transition-colors flex items-center justify-between"
+              className="flex min-h-[44px] items-center justify-between rounded-lg px-2 text-primary font-medium hover:bg-muted/50 hover:text-primary transition-colors"
             >
               <span>Vacatures</span>
               <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500 border border-emerald-500/20">
@@ -124,14 +124,14 @@ export function Navbar() {
             <a
               href="/#features"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               Pijlers
             </a>
             <a
               href="/#faq"
               onClick={() => setMenuLocation(null)}
-              className="py-1 text-muted-foreground hover:text-foreground transition-colors"
+              className="flex min-h-[44px] items-center rounded-lg px-2 text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
             >
               {t('FAQ')}
             </a>
@@ -148,9 +148,9 @@ export function Navbar() {
                   setMenuLocation(null);
                   navigate('/dashboard');
                 }}
-                className="w-full h-9 rounded-full gap-2 text-xs font-medium"
+                className="w-full min-h-[44px] h-11 rounded-full gap-2 text-sm font-medium"
               >
-                <LayoutDashboard className="h-3.5 w-3.5" />
+                <LayoutDashboard aria-hidden="true" className="h-4 w-4" />
                 <span>{t('Go to Dashboard')}</span>
               </Button>
             ) : (
@@ -161,7 +161,7 @@ export function Navbar() {
                     setMenuLocation(null);
                     navigate('/login');
                   }}
-                  className="w-full h-9 rounded-full text-xs font-medium"
+                  className="w-full min-h-[44px] h-11 rounded-full text-sm font-medium"
                 >
                   {t('Log in')}
                 </Button>
@@ -170,10 +170,10 @@ export function Navbar() {
                     setMenuLocation(null);
                     navigate('/register');
                   }}
-                  className="w-full h-9 rounded-full gap-1.5 text-xs font-medium"
+                  className="w-full min-h-[44px] h-11 rounded-full gap-1.5 text-sm font-medium"
                 >
                   <span>{t('Request access')}</span>
-                  <ChevronRight className="h-3 w-3" />
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
                 </Button>
               </>
             )}

@@ -29,8 +29,8 @@ export function DataTable<T extends { id: string }>({
   className,
 }: DataTableProps<T>) {
   return (
-    <div className={cn('rounded-md border', className)}>
-      <Table>
+    <div className={cn('min-w-0 max-w-full overflow-hidden rounded-md border', className)}>
+      <Table className="overscroll-x-contain">
         <TableHeader>
           <TableRow>
             {columns.map((column, index) => (
@@ -47,7 +47,7 @@ export function DataTable<T extends { id: string }>({
                 colSpan={columns.length}
                 className="h-24 text-center text-muted-foreground"
               >
-                No results found
+                Geen resultaten gevonden
               </TableCell>
             </TableRow>
           ) : (

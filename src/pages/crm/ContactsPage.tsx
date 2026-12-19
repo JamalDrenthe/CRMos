@@ -633,20 +633,22 @@ export function ContactsPage() {
               variant="ghost"
               size="icon"
               onClick={() => setDialerContact(row.original)}
+              aria-label={`Bel ${row.original.first_name} ${row.original.last_name}`.trim()}
               title="Contact bellen"
-              className="h-8 w-8 rounded-full text-emerald-600 hover:bg-emerald-500/10"
+              className="h-10 w-10 sm:h-8 sm:w-8 rounded-full text-emerald-600 hover:bg-emerald-500/10"
             >
-              <PhoneCall className="h-3.5 w-3.5" />
+              <PhoneCall aria-hidden="true" className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </Button>
 
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setSelectedContactId(row.original.id)}
+              aria-label="Open volledig 360° profiel en tags"
               title="Open Volledig 360° Profiel & Tags"
-              className="h-8 w-8 rounded-full text-primary hover:bg-primary/10"
+              className="h-10 w-10 sm:h-8 sm:w-8 rounded-full text-primary hover:bg-primary/10"
             >
-              <UserCheck className="h-3.5 w-3.5" />
+              <UserCheck aria-hidden="true" className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </Button>
 
             <DropdownMenu>
@@ -936,9 +938,9 @@ export function ContactsPage() {
       <Card className="rounded-2xl border-violet-500/30 bg-gradient-to-r from-violet-500/[0.06] via-primary/[0.03] to-transparent shadow-xs">
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Crown className="h-4 w-4 text-violet-500" />
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <Crown className="h-4 w-4 shrink-0 text-violet-500" />
+              <span className="min-w-0 text-xs font-bold uppercase tracking-wider text-foreground">
                 Kernteamleiders Aangeleverd door Jamal Drenthe (Direct Team-Recht)
               </span>
               <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
@@ -1027,8 +1029,8 @@ export function ContactsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs">
+        <div className="flex flex-wrap items-center justify-end gap-2 self-stretch sm:self-center min-w-0 max-w-full">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs min-w-0 max-w-full">
             <Tag className="h-3.5 w-3.5 text-amber-500 shrink-0" />
             <span className="font-semibold text-amber-700 dark:text-amber-400">
               VVC API Link: {vvcStats.taggedCount}/{vvcStats.total} ({vvcStats.percentage}%)
@@ -1148,6 +1150,7 @@ export function ContactsPage() {
           <div className="flex flex-wrap items-center gap-2">
             {/* Team Selector */}
             <select
+              aria-label="Filter op team"
               value={selectedTeamFilter}
               onChange={(e) => setSelectedTeamFilter(e.target.value)}
               className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-semibold text-foreground"
@@ -1163,6 +1166,7 @@ export function ContactsPage() {
             {/* Page Size Selector */}
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <select
+                aria-label="Contacten per pagina"
                 value={pageSize}
                 onChange={(e) => {
                   setPageSize(Number(e.target.value));
@@ -1254,16 +1258,17 @@ export function ContactsPage() {
           contacten
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="outline"
             size="icon"
             onClick={() => setCurrentPage(1)}
             disabled={currentPage === 1}
+            aria-label="Eerste pagina"
             title="Eerste pagina"
-            className="h-8 w-8 rounded-lg"
+            className="h-10 w-10 sm:h-9 sm:w-9 rounded-lg"
           >
-            <ChevronsLeft className="h-4 w-4" />
+            <ChevronsLeft aria-hidden="true" className="h-4 w-4" />
           </Button>
 
           <Button
@@ -1271,13 +1276,14 @@ export function ContactsPage() {
             size="icon"
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
+            aria-label="Vorige pagina"
             title="Vorige pagina"
-            className="h-8 w-8 rounded-lg"
+            className="h-10 w-10 sm:h-9 sm:w-9 rounded-lg"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft aria-hidden="true" className="h-4 w-4" />
           </Button>
 
-          <span className="px-3 text-xs font-semibold text-foreground">
+          <span className="px-2 sm:px-3 text-xs font-semibold text-foreground">
             Pagina {currentPage} van {totalPages}
           </span>
 
@@ -1286,10 +1292,11 @@ export function ContactsPage() {
             size="icon"
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage >= totalPages}
+            aria-label="Volgende pagina"
             title="Volgende pagina"
-            className="h-8 w-8 rounded-lg"
+            className="h-10 w-10 sm:h-9 sm:w-9 rounded-lg"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
           </Button>
 
           <Button
@@ -1297,10 +1304,11 @@ export function ContactsPage() {
             size="icon"
             onClick={() => setCurrentPage(totalPages)}
             disabled={currentPage >= totalPages}
+            aria-label="Laatste pagina"
             title="Laatste pagina"
-            className="h-8 w-8 rounded-lg"
+            className="h-10 w-10 sm:h-9 sm:w-9 rounded-lg"
           >
-            <ChevronsRight className="h-4 w-4" />
+            <ChevronsRight aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       </div>
