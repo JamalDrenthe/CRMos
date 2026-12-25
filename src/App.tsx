@@ -247,14 +247,48 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <Layout>{children}</Layout>;
 }
 
+const PAGE_TITLE_LABELS: Record<string, string> = {
+  login: 'Inloggen',
+  register: 'Toegang aanvragen',
+  pricing: 'Prijzen',
+  solutions: 'Oplossingen',
+  'data-intelligence': 'Werkgebieden',
+  compare: 'Vergelijken',
+  careers: 'Vacatures',
+  vacatures: 'Vacatures',
+  contacts: 'Contacten',
+  companies: 'Bedrijven',
+  quotes: 'Offertes',
+  candidates: 'Kandidaten',
+  workspace: 'Belwerkplek',
+};
+
 function PageTitle() {
-  const { pathname } = useLocation();
-  const labels: Record<string, string> = { login: 'Inloggen', register: 'Toegang aanvragen', pricing: 'Prijzen', solutions: 'Oplossingen', compare: 'Vergelijken', careers: 'Vacatures', contacts: 'Contacten', companies: 'Bedrijven', quotes: 'Offertes', candidates: 'Kandidaten', workspace: 'Belwerkplek' };
+  const { pathname, hash } = useLocation();
   const last = pathname.split('/').filter(Boolean).pop() || '';
   useEffect(() => {
-    const title = labels[last] || last.replace(/-/g, ' ');
+    const title = PAGE_TITLE_LABELS[last] || last.replace(/-/g, ' ');
     document.title = title ? title.charAt(0).toUpperCase() + title.slice(1) + ' · CRMos' : 'CRMos · Sales, klantcontact en recruitment';
   }, [last]);
+
+  useEffect(() => {
+    if (!hash) return;
+    const rawId = hash.slice(1).toLowerCase();
+    const targetId = rawId === 'features' || rawId === 'pijlers' ? 'voordelen' : rawId;
+    const scrollToTarget = () => {
+      const el = document.getElementById(targetId) || document.getElementById(hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return true;
+      }
+      return false;
+    };
+    if (!scrollToTarget()) {
+      const timer = window.setTimeout(scrollToTarget, 220);
+      return () => window.clearTimeout(timer);
+    }
+  }, [pathname, hash]);
+
   return null;
 }
 
