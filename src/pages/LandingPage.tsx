@@ -4,6 +4,10 @@ import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { WorkspaceDemoFrame } from '@/components/common/WorkspaceDemoFrame';
+import {
+  CinematicWorkflowScroll,
+  type WorkflowChainStep,
+} from '@/components/landing/CinematicWorkflowScroll';
 import { useTranslation } from '@/stores/languageStore';
 import { cn } from '@/lib/utils';
 import {
@@ -14,7 +18,6 @@ import {
   ChevronRight,
   Layers,
   MapPin,
-  TrendingUp,
   Database,
   Minus,
   Plus,
@@ -38,10 +41,8 @@ export function LandingPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<ShowcaseTabId>('crm');
-  const [activeChainStep, setActiveChainStep] = useState<number>(1);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
   const showcaseTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const chainTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const showcaseTabs: ShowcaseTab[] = [
     {
@@ -155,12 +156,13 @@ export function LandingPage() {
     },
   ];
 
-  const chainSteps = [
+  const chainSteps: WorkflowChainStep[] = [
     {
       step: 1,
       shortLabel: '1. Kandidaat Werven',
       badge: 'Stap 1 · Recruitment & ATS',
       badgeClass: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
+      glowClass: 'bg-purple-500/[0.08]',
       title: 'Kandidaat Werven & Matchen',
       desc: 'Je plaatst een vacature voor sales professionals of telemarketeers. Sollicitanten komen binnen via vacaturesites of directe sourcing. Het CV wordt geanalyseerd en gekoppeld aan de kandidaatpijplijn.',
       result: 'Resultaat: Geschikte kandidaat aangenomen zonder losse softwarelicentie voor Recruit CRM.',
@@ -170,6 +172,7 @@ export function LandingPage() {
       shortLabel: '2. Onboarding als Agent',
       badge: 'Stap 2 · Automatische Onboarding',
       badgeClass: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20',
+      glowClass: 'bg-blue-500/[0.08]',
       title: 'Directe Omzetting naar Actieve Medewerker',
       desc: 'Met één klik zet je de aangenomen kandidaat om naar een volwaardig teamlid. Loginrechten, telefoonextensie en verkoopdoelstellingen worden geactiveerd binnen exact hetzelfde platform.',
       result: 'Resultaat: Geen handmatige accountaanmaak of synchronisatiefouten tussen HR en Sales.',
@@ -179,6 +182,7 @@ export function LandingPage() {
       shortLabel: '3. Campagne & Werkgebied',
       badge: 'Stap 3 · Campagne- & Gebiedsindeling',
       badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+      glowClass: 'bg-emerald-500/[0.08]',
       title: 'Kies een belcampagne of werkgebied',
       desc: 'De agent krijgt direct toegang tot zijn aangewezen postcodes voor deur-tot-deur verkoop of wordt gekoppeld aan de outbound callcentercampagne met het bijbehorende interactieve belscript (Pitch Flow).',
       result: 'Resultaat: Verkopers kunnen snel na onboarding aan de slag in hun toegewezen gebied of campagne.',
@@ -188,6 +192,7 @@ export function LandingPage() {
       shortLabel: '4. Buitendienst & Bellen',
       badge: 'Stap 4 · Buitendienst & Callcenter Uitvoering',
       badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
+      glowClass: 'bg-amber-500/[0.08]',
       title: 'Klantinteractie & Live Registratie',
       desc: 'Aan de deur registreert de verkoper direct de order met digitale handtekening. Was de prospect niet thuis? Dan verschijnt het adres direct in de terugbellijst van het callcenter om telefonisch te worden opgevolgd.',
       result: 'Resultaat: Geen enkele lead verdwijnt meer in de vergetelheid.',
@@ -197,13 +202,12 @@ export function LandingPage() {
       shortLabel: '5. Deal & Omzet',
       badge: 'Stap 5 · Realtime Omzet & Commissie',
       badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+      glowClass: 'bg-emerald-500/[0.10]',
       title: 'Geregistreerde Omzet & Prestatiebeloning',
       desc: 'De deal wordt geregistreerd in de centrale pipeline, de omzet telt mee voor de organisatie en de verkoper ontvangt automatisch gamificatie XP en provisie. Het management ziet direct de winstgevendheid per werknemer.',
       result: 'Resultaat: From People to Performance. Volledig inzicht in de commerciële keten.',
     },
   ];
-
-  const activeChain = chainSteps.find((s) => s.step === activeChainStep) ?? chainSteps[0];
 
   const benefits = [
     {
@@ -515,98 +519,9 @@ export function LandingPage() {
         </section>
 
         {/* ===================================================================== */}
-        {/* INTERACTIVE WORKFLOW: RECRUITMENT TO REVENUE CHAIN */}
+        {/* CINEMATIC FILM SCROLL: RECRUITMENT TO REVENUE CHAIN */}
         {/* ===================================================================== */}
-        <section className="border-t border-border/40 py-20 sm:py-28">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14 space-y-4">
-              <span className="enterprise-eyebrow">
-                <TrendingUp aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-                <span>The Connected Workflow</span>
-              </span>
-              <h2 className="text-[clamp(1.75rem,1.25rem+2vw,3rem)] font-bold tracking-[-0.025em] text-foreground text-balance leading-tight">
-                Recruitment to Revenue Chain
-              </h2>
-              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                Van vacature tot gerealiseerde verkoop. Bekijk hoe personeelswerving en commerciële uitvoering
-                direct op elkaar aansluiten in één overzichtelijke keten.
-              </p>
-            </div>
-
-            {/* Chain Step Switcher Tabs */}
-            <div
-              role="tablist"
-              aria-label="Stappen in de Recruitment to Revenue keten"
-              className="flex items-center justify-start lg:justify-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-8"
-            >
-              {chainSteps.map((item, index) => {
-                const selected = activeChainStep === item.step;
-                return (
-                  <button
-                    key={item.step}
-                    ref={(el) => {
-                      chainTabRefs.current[index] = el;
-                    }}
-                    id={`chain-tab-${item.step}`}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    aria-controls={`chain-panel-${item.step}`}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setActiveChainStep(item.step)}
-                    onKeyDown={(e) =>
-                      handleTabListKeyDown(
-                        e,
-                        chainSteps,
-                        index,
-                        (next) => setActiveChainStep(next.step),
-                        chainTabRefs
-                      )
-                    }
-                    className={cn(
-                      'inline-flex min-h-[44px] shrink-0 items-center rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                      selected
-                        ? 'bg-primary text-primary-foreground font-semibold shadow-sm'
-                        : 'bg-muted/70 text-muted-foreground border border-border/60 hover:text-foreground hover:bg-muted'
-                    )}
-                  >
-                    {item.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Chain Content Card */}
-            <div
-              role="tabpanel"
-              id={`chain-panel-${activeChain.step}`}
-              aria-labelledby={`chain-tab-${activeChain.step}`}
-              className="enterprise-surface rounded-3xl p-6 sm:p-10 max-w-4xl mx-auto space-y-5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={cn('inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border', activeChain.badgeClass)}>
-                  {activeChain.badge}
-                </span>
-                <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                  Stap {activeChain.step} / {chainSteps.length}
-                </span>
-              </div>
-
-              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                {activeChain.title}
-              </h3>
-
-              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                {activeChain.desc}
-              </p>
-
-              <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90">
-                <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <span>{activeChain.result}</span>
-              </div>
-            </div>
-          </div>
-        </section>
+        <CinematicWorkflowScroll steps={chainSteps} />
 
         {/* ===================================================================== */}
         {/* VOORDELEN (HERNOEMD VAN PIJLERS; OUDE ANCHORS #features & #pijlers BEHOUDEN) */}
