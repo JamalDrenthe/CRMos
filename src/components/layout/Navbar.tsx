@@ -47,13 +47,13 @@ export function Navbar() {
   return (
     <header ref={headerRef} className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/70 backdrop-blur-xl transition-all duration-300">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Apple-style Brand Logo */}
+        {/* Brand Logo (Deel 1 + Deel 2) */}
         <Link
           onClick={() => setMenuLocation(null)}
           to="/"
-          className="flex items-center gap-2.5 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]"
+          className="inline-flex min-h-[44px] items-center rounded-xl transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <CRMosLogo size="sm" showTagline={false} />
+          <CRMosLogo size="sm" />
         </Link>
 
         <div className="flex items-center gap-2">

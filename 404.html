@@ -2,9 +2,13 @@
 <html lang="nl" class="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="project-name" content="CRMos">
-    <title>404 — Pagina Niet Gevonden | CRMos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="project-name" content="CRMos.one">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+    <title>404 — Pagina Niet Gevonden | CRMos.one</title>
     
     <!-- Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -109,9 +113,10 @@
         }
 
         .brand-link {
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            gap: 0.85rem;
+            min-height: 44px;
+            gap: 0.45rem;
             text-decoration: none;
             color: inherit;
         }
@@ -129,17 +134,23 @@
             transition: transform 0.3s ease;
         }
         .brand-link:hover .brand-logo-badge {
-            transform: scale(1.08) rotate(2deg);
+            transform: scale(1.05);
         }
 
-        .brand-name {
-            font-family: 'Space Grotesk', 'Inter', sans-serif;
-            font-weight: 700;
-            font-size: 1.1rem;
-            letter-spacing: -0.02em;
-            display: flex;
-            align-items: center;
-            gap: 0.25rem;
+        .brand-wordmark {
+            height: 16px;
+            width: auto;
+            object-fit: contain;
+            display: block;
+        }
+        .brand-wordmark-dark {
+            display: none;
+        }
+        html.dark .brand-wordmark-light {
+            display: none;
+        }
+        html.dark .brand-wordmark-dark {
+            display: block;
         }
 
         .theme-btn {
@@ -335,11 +346,12 @@
 
     <!-- Header met ECHT WEBSITE LOGO (ZONDER ACHTERGRONDBOX) -->
     <header class="top-header">
-        <a href="/" onclick="handleNavClick(event)" class="brand-link" aria-label="CRMos Home">
+        <a href="/" onclick="handleNavClick(event)" class="brand-link" aria-label="CRMos.one Home">
             <div class="brand-logo-badge">
-                <img src="/crmos-logo.png" alt="CRMos" style="width:36px; height:36px; object-fit:contain; border-radius:50%;" />
+                <img src="/crmos-logo-icon.png" alt="" aria-hidden="true" width="327" height="327" style="width:34px; height:34px; object-fit:contain;" />
             </div>
-            <span class="brand-name">CRM<span style="background:linear-gradient(135deg, #3b82f6, #6366f1, #a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">os</span><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#3b82f6;margin-left:4px;box-shadow:0 0 8px rgba(59,130,246,0.8);"></span></span>
+            <img src="/crmos-logo-wordmark-light.png" alt="CRMos.one" width="1011" height="147" class="brand-wordmark brand-wordmark-light" />
+            <img src="/crmos-logo-wordmark-dark.png" alt="CRMos.one" width="1011" height="147" class="brand-wordmark brand-wordmark-dark" />
         </a>
 
         <button onclick="toggleTheme()" class="theme-btn" aria-label="Wissel thema">
@@ -366,7 +378,7 @@
             <!-- Middelste 3D Bedrijfslogo (VRIJ ZWEVEND IN 3D, GEEN ACHTERGRONDBOX) -->
             <div id="company-centerpiece" onclick="triggerLogoPulse(event)" class="centerpiece" title="Klik voor 3D interactie">
                 <div id="center-logo-box" class="center-logo-box">
-                    <img src="/crmos-logo.png" alt="CRMos" style="width:clamp(110px, 20vw, 170px); height:clamp(110px, 20vw, 170px); object-fit:contain; border-radius:50%; filter:drop-shadow(0 20px 35px rgba(59,130,246,0.35));" />
+                    <img src="/crmos-logo-icon.png" alt="CRMos.one" width="327" height="327" style="width:clamp(110px, 20vw, 170px); height:clamp(110px, 20vw, 170px); object-fit:contain; filter:drop-shadow(0 20px 35px rgba(59,130,246,0.35));" />
                 </div>
             </div>
 

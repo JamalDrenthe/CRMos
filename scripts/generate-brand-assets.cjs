@@ -3,43 +3,12 @@ const path = require('path');
 const sharp = require('sharp');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const ICON_SRC = path.join(PUBLIC_DIR, 'crmos-logo-icon.png');
+const WORDMARK_LIGHT_SRC = path.join(PUBLIC_DIR, 'crmos-logo-wordmark-light.png');
+const WORDMARK_DARK_SRC = path.join(PUBLIC_DIR, 'crmos-logo-wordmark-dark.png');
 
-// Clean, high-contrast transparent vector SVG (renders crisply on both light & dark backgrounds)
-const CLEAN_FAVICON_SVG = `<svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563eb"/>
-      <stop offset="45%" stop-color="#6366f1"/>
-      <stop offset="75%" stop-color="#8b5cf6"/>
-      <stop offset="100%" stop-color="#06b6d4"/>
-    </linearGradient>
-    <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="45%" stop-color="#60a5fa"/>
-      <stop offset="80%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#1e3a8a"/>
-    </radialGradient>
-    <linearGradient id="arc-grad" x1="15%" y1="15%" x2="85%" y2="85%">
-      <stop offset="0%" stop-color="#60a5fa"/>
-      <stop offset="50%" stop-color="#a855f7"/>
-      <stop offset="100%" stop-color="#ec4899"/>
-    </linearGradient>
-    <linearGradient id="chrome-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.5"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.95"/>
-      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.6"/>
-    </linearGradient>
-  </defs>
-  <circle cx="50" cy="50" r="43" fill="url(#core-glow)" opacity="0.22"/>
-  <circle cx="50" cy="50" r="44" stroke="url(#ring-grad)" stroke-width="2.8" stroke-dasharray="4 2 12 3 24 4" opacity="0.9"/>
-  <circle cx="50" cy="6" r="2.8" fill="#38bdf8"/>
-  <circle cx="50" cy="50" r="47" stroke="url(#ring-grad)" stroke-width="1" stroke-dasharray="2 18 1 24" stroke-opacity="0.35"/>
-  <path d="M 45 22 C 28 24 16 38 16 52 C 16 67 28 80 46 80 C 58 80 68 73 73 63" stroke="url(#ring-grad)" stroke-width="6.5" stroke-linecap="round"/>
-  <path d="M 55 78 C 72 76 84 62 84 48 C 84 33 72 20 54 20 C 42 20 32 27 27 37" stroke="url(#arc-grad)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="95 15"/>
-  <polygon points="50,33 67,50 50,67 33,50" fill="#3b82f6" fill-opacity="0.16" stroke="url(#chrome-grad)" stroke-width="1.8"/>
-  <circle cx="50" cy="50" r="7.5" fill="url(#core-glow)"/>
-  <circle cx="50" cy="50" r="3.2" fill="#ffffff"/>
-</svg>`;
+// Frisse lichte achtergrond (#F8FAFC) voor niet-transparante iconen (apple-touch-icon, social-avatar, square jpg)
+const FRESH_LIGHT_BG = { r: 248, g: 250, b: 252, alpha: 1 };
 
 /**
  * Packs multiple PNG buffers into a valid Windows/Browser ICO file
@@ -60,14 +29,14 @@ function createIcoFromPngs(pngBuffersWithSizes) {
 
   for (const { width, height, buffer } of pngBuffersWithSizes) {
     const dir = Buffer.alloc(16);
-    dir.writeUInt8(width >= 256 ? 0 : width, 0); // 0 means 256
+    dir.writeUInt8(width >= 256 ? 0 : width, 0);
     dir.writeUInt8(height >= 256 ? 0 : height, 1);
-    dir.writeUInt8(0, 2); // color palette
-    dir.writeUInt8(0, 3); // reserved
-    dir.writeUInt16LE(1, 4); // color planes
-    dir.writeUInt16LE(32, 6); // bpp
-    dir.writeUInt32LE(buffer.length, 8); // size of image data
-    dir.writeUInt32LE(currentOffset, 12); // offset
+    dir.writeUInt8(0, 2);
+    dir.writeUInt8(0, 3);
+    dir.writeUInt16LE(1, 4);
+    dir.writeUInt16LE(32, 6);
+    dir.writeUInt32LE(buffer.length, 8);
+    dir.writeUInt32LE(currentOffset, 12);
 
     directories.push(dir);
     imageBuffers.push(buffer);
@@ -78,30 +47,50 @@ function createIcoFromPngs(pngBuffersWithSizes) {
 }
 
 async function generateAllAssets() {
-  console.log('🚀 LogoAnywhere: Brand Asset Generator gestart...');
-  console.log('📁 Doelmap:', PUBLIC_DIR);
+  console.log('LogoAnywhere: Brand Asset Generator gestart...');
+  console.log('Doelmap:', PUBLIC_DIR);
 
-  // 1. Write clean transparent Favicon SVG
-  fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon.svg'), CLEAN_FAVICON_SVG);
-  console.log('  ✓ public/favicon.svg (vector, 100% transparant)');
+  if (!fs.existsSync(ICON_SRC)) {
+    throw new Error(`Bronbestand niet gevonden: ${ICON_SRC}`);
+  }
 
-  const svgBuffer = Buffer.from(CLEAN_FAVICON_SVG);
+  const iconBuffer = fs.readFileSync(ICON_SRC);
+  const wmLightBuffer = fs.readFileSync(WORDMARK_LIGHT_SRC);
+  const wmDarkBuffer = fs.readFileSync(WORDMARK_DARK_SRC);
 
-  // 2. Transparent Master Logo (1024x1024)
-  console.log('Generating master transparent PNG...');
-  const masterPngBuffer = await sharp(svgBuffer, { density: 300 })
-    .resize(1024, 1024, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+  const wmMeta = await sharp(wmLightBuffer).metadata();
+  const wmAspect = (wmMeta.width || 1011) / (wmMeta.height || 147);
+
+  // 1. Schaalbare transparante SVG-favicon van Deel 1 (Beeldmerk)
+  const svgIcon128 = await sharp(iconBuffer)
+    .resize(128, 128, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+  const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <image width="128" height="128" href="data:image/png;base64,${svgIcon128.toString('base64')}" />
+</svg>\n`;
+  fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon.svg'), faviconSvg);
+  console.log('  [ok] public/favicon.svg (Deel 1 beeldmerk, 100% transparant)');
+
+  // 2. Master Transparant Beeldmerk (1024x1024 met subtiele ademruimte)
+  const masterInner = await sharp(iconBuffer)
+    .resize(900, 900, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+  const masterPngBuffer = await sharp({
+    create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([{ input: masterInner, top: 62, left: 62 }])
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'crmos-logo.png'), masterPngBuffer);
-  console.log('  ✓ public/crmos-logo.png (1024x1024, 100% transparant)');
+  console.log('  [ok] public/crmos-logo.png (1024x1024 master beeldmerk, transparant)');
 
-  // 3. Classical Multi-Size Favicon (favicon.ico: 16x16, 32x32, 48x48, 100% transparant)
-  console.log('Generating transparent favicon.ico & PNG favicons...');
-  const icoPng16 = await sharp(masterPngBuffer).resize(16, 16).png().toBuffer();
-  const icoPng32 = await sharp(masterPngBuffer).resize(32, 32).png().toBuffer();
-  const icoPng48 = await sharp(masterPngBuffer).resize(48, 48).png().toBuffer();
-  const icoPng64 = await sharp(masterPngBuffer).resize(64, 64).png().toBuffer();
+  // 3. Klassieke Multi-Size Favicon (favicon.ico: 16x16, 32x32, 48x48 - alleen Deel 1, geen tekst)
+  const icoPng16 = await sharp(iconBuffer).resize(16, 16, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const icoPng32 = await sharp(iconBuffer).resize(32, 32, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const icoPng48 = await sharp(iconBuffer).resize(48, 48, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const icoPng64 = await sharp(iconBuffer).resize(64, 64, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
 
   fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon-16.png'), icoPng16);
   fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon-32.png'), icoPng32);
@@ -114,39 +103,34 @@ async function generateAllAssets() {
     { width: 48, height: 48, buffer: icoPng48 },
   ]);
   fs.writeFileSync(path.join(PUBLIC_DIR, 'favicon.ico'), icoBuffer);
-  console.log('  ✓ public/favicon.ico (16, 32, 48 px multi-size transparante ICO)');
-  console.log('  ✓ public/favicon-16.png, favicon-32.png, favicon-48.png, favicon-64.png');
+  console.log('  [ok] public/favicon.ico & favicon-{16,32,48,64}.png (transparant)');
 
-  // 4. Apple Touch Icon (180x180 - vaste lichte achtergrond #f8fafc omdat iOS transparantie zwart maakt)
-  console.log('Generating apple-touch-icon.png...');
-  const appleInner = await sharp(masterPngBuffer).resize(140, 140, { fit: 'contain' }).png().toBuffer();
+  // 4. Apple Touch Icon (180x180 - dekkende frisse #F8FAFC achtergrond, Deel 1 binnen 140x140 safe-box)
+  const appleInner = await sharp(iconBuffer)
+    .resize(140, 140, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
   const appleCanvas = await sharp({
-    create: {
-      width: 180,
-      height: 180,
-      channels: 4,
-      background: { r: 248, g: 250, b: 252, alpha: 1 }, // #f8fafc
-    },
+    create: { width: 180, height: 180, channels: 4, background: FRESH_LIGHT_BG },
   })
     .composite([{ input: appleInner, top: 20, left: 20 }])
+    .flatten({ background: { r: 248, g: 250, b: 252 } })
+    .removeAlpha()
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'apple-touch-icon.png'), appleCanvas);
-  console.log('  ✓ public/apple-touch-icon.png (180x180, #f8fafc achtergrond)');
+  console.log('  [ok] public/apple-touch-icon.png (180x180, dekkend #f8fafc, 140x140 safe-zone)');
 
-  // 5. Android Chrome / PWA Icons (192x192 & 512x512 - transparant met 10% safe-zone marge)
-  console.log('Generating transparent Android/PWA icons...');
+  // 5. Android Chrome / PWA Icons (192x192 & 512x512 - transparant met 80% maskable safe-zone)
   for (const size of [192, 512]) {
-    const innerSize = Math.round(size * 0.82);
+    const innerSize = Math.round(size * 0.8);
     const offset = Math.round((size - innerSize) / 2);
-    const pwaInner = await sharp(masterPngBuffer).resize(innerSize, innerSize, { fit: 'contain' }).png().toBuffer();
+    const pwaInner = await sharp(iconBuffer)
+      .resize(innerSize, innerSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer();
     const pwaCanvas = await sharp({
-      create: {
-        width: size,
-        height: size,
-        channels: 4,
-        background: { r: 0, g: 0, b: 0, alpha: 0 },
-      },
+      create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
     })
       .composite([{ input: pwaInner, top: offset, left: offset }])
       .png()
@@ -154,95 +138,146 @@ async function generateAllAssets() {
 
     fs.writeFileSync(path.join(PUBLIC_DIR, `android-chrome-${size}x${size}.png`), pwaCanvas);
     fs.writeFileSync(path.join(PUBLIC_DIR, `favicon-${size}.png`), pwaCanvas);
-    console.log(`  ✓ public/android-chrome-${size}x${size}.png & favicon-${size}.png (transparant)`);
+    console.log(`  [ok] public/android-chrome-${size}x${size}.png & favicon-${size}.png (80% safe-zone)`);
   }
 
-  // 6. Social Avatar (1000x1000 - transparant met 20% safe zone margin voor ronde crops)
-  console.log('Generating social-avatar.png...');
-  const avatarInner = await sharp(masterPngBuffer).resize(720, 720, { fit: 'contain' }).png().toBuffer();
+  // 6. Social Avatar (1000x1000 - frisse #F8FAFC achtergrond met 680x680 / >=20% cirkel-safe-zone)
+  const avatarInner = await sharp(iconBuffer)
+    .resize(680, 680, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
   const avatarCanvas = await sharp({
-    create: {
-      width: 1000,
-      height: 1000,
-      channels: 4,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    },
+    create: { width: 1000, height: 1000, channels: 4, background: FRESH_LIGHT_BG },
   })
-    .composite([{ input: avatarInner, top: 140, left: 140 }])
+    .composite([{ input: avatarInner, top: 160, left: 160 }])
+    .flatten({ background: { r: 248, g: 250, b: 252 } })
+    .removeAlpha()
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'social-avatar.png'), avatarCanvas);
-  console.log('  ✓ public/social-avatar.png (1000x1000, 20% safe zone, transparant)');
+  console.log('  [ok] public/social-avatar.png (1000x1000, dekkend #f8fafc, cirkel-safe-zone)');
 
-  // 7. Open Graph Preview (1200x630 - Apple Cinematic Hero card)
-  console.log('Generating og-image.png (1200x630)...');
+  // 7. Open Graph Preview (1200x630 - Deel 1 + Deel 2 binnen centrale 600x320 WhatsApp/LinkedIn safe-zone)
   const ogSvg = `<svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <radialGradient id="og-bg" cx="50%" cy="50%" r="70%">
-      <stop offset="0%" stop-color="#141419"/>
-      <stop offset="100%" stop-color="#050507"/>
+    <radialGradient id="og-bg" cx="50%" cy="50%" r="72%">
+      <stop offset="0%" stop-color="#13151f"/>
+      <stop offset="100%" stop-color="#09090b"/>
     </radialGradient>
-    <radialGradient id="og-glow" cx="50%" cy="40%" r="45%">
-      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.3"/>
-      <stop offset="50%" stop-color="#8b5cf6" stop-opacity="0.15"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    <radialGradient id="og-glow" cx="50%" cy="44%" r="42%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.26"/>
+      <stop offset="55%" stop-color="#7c3aed" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="text-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#60a5fa"/>
-      <stop offset="50%" stop-color="#a855f7"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
-    </linearGradient>
   </defs>
-
-  <!-- Canvas Background -->
   <rect width="1200" height="630" fill="url(#og-bg)"/>
   <rect width="1200" height="630" fill="url(#og-glow)"/>
-
-  <!-- Top Apple-style Hairline -->
   <line x1="0" y1="1" x2="1200" y2="1" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
-
-  <!-- Center Logo Emblem will be composited here -->
-
-  <!-- Brand Typography -->
-  <text x="600" y="440" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif" font-size="56" font-weight="800" fill="#ffffff" letter-spacing="-0.03em">
-    CRM<tspan fill="url(#text-grad)">os</tspan>
+  <text x="600" y="396" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="22" font-weight="600" fill="#e2e8f0" letter-spacing="-0.01em">
+    One Platform. Three Disciplines.
   </text>
-  <text x="600" y="490" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="20" font-weight="600" fill="#94a3b8" letter-spacing="0.25em">
-    OPERATING SYSTEM FOR GROWTH
-  </text>
-  <text x="600" y="540" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="16" font-weight="400" fill="#64748b">
-    Field Sales &#8226; Contact Center &#8226; Recruitment ATS &#8226; Realtime Geodata
+  <text x="600" y="432" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="15" font-weight="500" fill="#94a3b8" letter-spacing="0.06em">
+    Field Sales &#8226; Contact Center &#8226; Recruitment ATS
   </text>
 </svg>`;
 
-  const ogLogo = await sharp(masterPngBuffer).resize(240, 240, { fit: 'contain' }).png().toBuffer();
+  const ogIconSize = 124;
+  const ogWmHeight = Math.round(ogIconSize * 0.45); // 56px
+  const ogWmWidth = Math.round(ogWmHeight * wmAspect); // ~385px
+  const ogGap = Math.round(ogIconSize * 0.175); // 22px
+  const ogLockupWidth = ogIconSize + ogGap + ogWmWidth; // ~531px <= 600px centrale safe-zone!
+  const ogLeft = Math.round((1200 - ogLockupWidth) / 2);
+  const ogIconTop = 216;
+  const ogWmTop = ogIconTop + Math.round((ogIconSize - ogWmHeight) / 2);
+
+  const ogIconBuf = await sharp(iconBuffer)
+    .resize(ogIconSize, ogIconSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+  const ogWmBuf = await sharp(wmDarkBuffer)
+    .resize(ogWmWidth, ogWmHeight, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+
   const ogCanvas = await sharp(Buffer.from(ogSvg))
-    .composite([{ input: ogLogo, top: 120, left: 480 }])
+    .composite([
+      { input: ogIconBuf, top: ogIconTop, left: ogLeft },
+      { input: ogWmBuf, top: ogWmTop, left: ogLeft + ogIconSize + ogGap },
+    ])
+    .flatten({ background: { r: 9, g: 9, b: 11 } })
+    .removeAlpha()
     .png()
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'og-image.png'), ogCanvas);
-  console.log('  ✓ public/og-image.png (1200x630, Apple Cinematic card)');
+  console.log('  [ok] public/og-image.png (1200x630, WhatsApp/LinkedIn 600x320 safe-zone)');
 
-  // 8. Square and Full JPEG exports
-  console.log('Generating JPEG brand exports...');
+  // 8. E-mail Handtekening PNG (LogoAnywhere: 2x retina 440x104 -> weergave 220x52, Outlook-safe transparante PNG)
+  const sigIconSize = 100;
+  const sigWmHeight = Math.round(sigIconSize * 0.45); // 45px
+  const sigWmWidth = Math.round(sigWmHeight * wmAspect); // ~310px
+  const sigGap = Math.round(sigIconSize * 0.175); // 18px
+  const sigTotalW = sigIconSize + sigGap + sigWmWidth + 4;
+  const sigTotalH = 104;
+
+  const sigIconBuf = await sharp(iconBuffer)
+    .resize(sigIconSize, sigIconSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+  const sigWmBuf = await sharp(wmLightBuffer)
+    .resize(sigWmWidth, sigWmHeight, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+
+  const sigCanvas = await sharp({
+    create: { width: sigTotalW, height: sigTotalH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([
+      { input: sigIconBuf, top: 2, left: 2 },
+      { input: sigWmBuf, top: Math.round((sigTotalH - sigWmHeight) / 2), left: 2 + sigIconSize + sigGap },
+    ])
+    .png()
+    .toBuffer();
+  fs.writeFileSync(path.join(PUBLIC_DIR, 'email-signature-logo.png'), sigCanvas);
+  console.log(`  [ok] public/email-signature-logo.png (${sigTotalW}x${sigTotalH} 2x retina PNG)`);
+
+  // 9. Vierkante en volledige JPEG merkexports
   const squareJpg = await sharp(masterPngBuffer)
-    .resize(1024, 1024)
-    .flatten({ background: { r: 9, g: 9, b: 11 } })
+    .flatten({ background: { r: 248, g: 250, b: 252 } })
     .jpeg({ quality: 95 })
     .toBuffer();
   fs.writeFileSync(path.join(PUBLIC_DIR, 'crmos-logo-square.jpg'), squareJpg);
   fs.writeFileSync(path.join(PUBLIC_DIR, 'crmos-logo.jpg'), squareJpg);
 
-  // 9. Web App Manifests (`site.webmanifest` & `manifest.json`)
-  console.log('Generating site.webmanifest & manifest.json...');
+  const fullIconSize = 260;
+  const fullWmH = Math.round(fullIconSize * 0.45);
+  const fullWmW = Math.round(fullWmH * wmAspect);
+  const fullGap = Math.round(fullIconSize * 0.175);
+  const fullTotalW = fullIconSize + fullGap + fullWmW;
+  const fullLeft = Math.round((1600 - fullTotalW) / 2);
+  const fullIconBuf = await sharp(iconBuffer).resize(fullIconSize, fullIconSize, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  const fullWmBuf = await sharp(wmLightBuffer).resize(fullWmW, fullWmH, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+
+  const fullJpg = await sharp({
+    create: { width: 1600, height: 900, channels: 3, background: { r: 255, g: 255, b: 255 } },
+  })
+    .composite([
+      { input: fullIconBuf, top: Math.round((900 - fullIconSize) / 2), left: fullLeft },
+      { input: fullWmBuf, top: Math.round((900 - fullWmH) / 2), left: fullLeft + fullIconSize + fullGap },
+    ])
+    .jpeg({ quality: 95 })
+    .toBuffer();
+  fs.writeFileSync(path.join(PUBLIC_DIR, 'crmos-logo-full.jpg'), fullJpg);
+  console.log('  [ok] public/crmos-logo-square.jpg, crmos-logo.jpg & crmos-logo-full.jpg');
+
+  // 10. Web App Manifests (`site.webmanifest` & `manifest.json`)
   const manifestData = {
-    name: 'CRMos — Operating System for Growth',
+    name: 'CRMos.one — One Platform. Three Disciplines.',
     short_name: 'CRMos',
     description: 'Hybride CRM voor Field Sales, Contact Centers en Recruitment.',
     start_url: '/',
     display: 'standalone',
     orientation: 'portrait-primary',
-    background_color: '#09090b',
+    background_color: '#f8fafc',
     theme_color: '#09090b',
     icons: [
       {
@@ -264,10 +299,22 @@ async function generateAllAssets() {
         purpose: 'any',
       },
       {
+        src: '/android-chrome-192x192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+      {
         src: '/android-chrome-512x512.png',
         sizes: '512x512',
         type: 'image/png',
-        purpose: 'any maskable',
+        purpose: 'any',
+      },
+      {
+        src: '/android-chrome-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
       },
       {
         src: '/apple-touch-icon.png',
@@ -277,15 +324,15 @@ async function generateAllAssets() {
     ],
   };
 
-  const manifestJson = JSON.stringify(manifestData, null, 2);
+  const manifestJson = JSON.stringify(manifestData, null, 2) + '\n';
   fs.writeFileSync(path.join(PUBLIC_DIR, 'site.webmanifest'), manifestJson);
   fs.writeFileSync(path.join(PUBLIC_DIR, 'manifest.json'), manifestJson);
-  console.log('  ✓ public/site.webmanifest & public/manifest.json');
+  console.log('  [ok] public/site.webmanifest & public/manifest.json');
 
-  console.log('\n🎉 LogoAnywhere: Complete Digital Asset Pack succesvol gegenereerd!');
+  console.log('\nLogoAnywhere: Complete Digital Asset Pack succesvol gegenereerd.');
 }
 
 generateAllAssets().catch((err) => {
-  console.error('❌ Fout bij het genereren van assets:', err);
+  console.error('Fout bij het genereren van assets:', err);
   process.exit(1);
 });

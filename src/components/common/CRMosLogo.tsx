@@ -4,125 +4,148 @@ import { cn } from '@/lib/utils';
 export interface CRMosLogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | number;
   showText?: boolean;
+  /** CSS-first responsive wordmark visibility: 'xs-up' (>=360px) or 'md-up' (>=768px) shows only Deel 1 on narrower screens */
+  wordmarkVisibility?: 'always' | 'xs-up' | 'md-up';
+  /** Deprecated: kept for call-site compatibility; old 'OPERATING SYSTEM' tagline removed per brand guidelines */
   showTagline?: boolean;
   variant?: 'vector' | 'badge' | 'monochrome';
   animated?: boolean;
+  lazy?: boolean;
   className?: string;
   textClassName?: string;
 }
 
+const ICON_INTRINSIC_SIZE = 327;
+const WORDMARK_INTRINSIC_WIDTH = 1011;
+const WORDMARK_INTRINSIC_HEIGHT = 147;
+const WORDMARK_ASPECT = WORDMARK_INTRINSIC_WIDTH / WORDMARK_INTRINSIC_HEIGHT;
+
 const sizeMap = {
-  xs: { icon: 20, text: 'text-sm', tagline: 'text-[8px]' },
-  sm: { icon: 28, text: 'text-base', tagline: 'text-[9px]' },
-  md: { icon: 36, text: 'text-lg', tagline: 'text-[10px]' },
-  lg: { icon: 44, text: 'text-xl', tagline: 'text-[11px]' },
-  xl: { icon: 56, text: 'text-2xl', tagline: 'text-xs' },
-  '2xl': { icon: 80, text: 'text-4xl', tagline: 'text-sm' },
-};
+  xs: { icon: 20, wordmarkHeight: 10, gap: 4 },
+  sm: { icon: 34, wordmarkHeight: 16, gap: 6 },
+  md: { icon: 40, wordmarkHeight: 18, gap: 7 },
+  lg: { icon: 48, wordmarkHeight: 22, gap: 9 },
+  xl: { icon: 60, wordmarkHeight: 27, gap: 11 },
+  '2xl': { icon: 80, wordmarkHeight: 36, gap: 14 },
+} as const;
 
 /**
- * Razor-sharp Vector SVG Emblem for CRMos
- * Seamlessly scales from 16px favicon up to 4K billboard with zero quality loss.
+ * Deel 1 — Vrijstaand CRMos.one Beeldmerk (Headset + Soundwave)
  */
-export function CRMosEmblem({ className = 'h-full w-full' }: { className?: string }) {
+export function CRMosEmblem({
+  className = 'h-full w-full',
+  alt = '',
+  lazy = false,
+}: {
+  className?: string;
+  alt?: string;
+  lazy?: boolean;
+}) {
   return (
-    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-      <defs>
-        <linearGradient id="crmos-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#3b82f6" />
-          <stop offset="45%" stopColor="#6366f1" />
-          <stop offset="75%" stopColor="#8b5cf6" />
-          <stop offset="100%" stopColor="#06b6d4" />
-        </linearGradient>
-        <radialGradient id="crmos-core-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="45%" stopColor="#60a5fa" />
-          <stop offset="80%" stopColor="#3b82f6" />
-          <stop offset="100%" stopColor="#1e3a8a" />
-        </radialGradient>
-        <linearGradient id="crmos-arc-grad" x1="15%" y1="15%" x2="85%" y2="85%">
-          <stop offset="0%" stopColor="#60a5fa" />
-          <stop offset="50%" stopColor="#a855f7" />
-          <stop offset="100%" stopColor="#ec4899" />
-        </linearGradient>
-        <linearGradient id="crmos-chrome-grad" x1="0%" y1="100%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.25" />
-          <stop offset="50%" stopColor="#ffffff" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#64748b" stopOpacity="0.3" />
-        </linearGradient>
-      </defs>
-      <circle cx="50" cy="50" r="43" fill="url(#crmos-core-glow)" opacity="0.22" />
-      <circle cx="50" cy="50" r="44" stroke="url(#crmos-ring-grad)" strokeWidth="2.8" strokeDasharray="4 2 12 3 24 4" opacity="0.9" />
-      <circle cx="50" cy="6" r="2.8" fill="#38bdf8" />
-      <circle cx="50" cy="50" r="47" stroke="url(#crmos-ring-grad)" strokeWidth="1" strokeDasharray="2 18 1 24" strokeOpacity="0.35" />
-      <path d="M 45 22 C 28 24 16 38 16 52 C 16 67 28 80 46 80 C 58 80 68 73 73 63" stroke="url(#crmos-ring-grad)" strokeWidth="6.5" strokeLinecap="round" />
-      <path d="M 55 78 C 72 76 84 62 84 48 C 84 33 72 20 54 20 C 42 20 32 27 27 37" stroke="url(#crmos-arc-grad)" strokeWidth="5.5" strokeLinecap="round" strokeDasharray="95 15" />
-      <polygon points="50,33 67,50 50,67 33,50" fill="#3b82f6" fillOpacity="0.16" stroke="url(#crmos-chrome-grad)" strokeWidth="1.8" />
-      <circle cx="50" cy="50" r="7.5" fill="url(#crmos-core-glow)" />
-      <circle cx="50" cy="50" r="3.2" fill="#ffffff" />
-    </svg>
+    <img
+      src="/crmos-logo-icon.png"
+      alt={alt}
+      aria-hidden={alt === '' ? true : undefined}
+      width={ICON_INTRINSIC_SIZE}
+      height={ICON_INTRINSIC_SIZE}
+      loading={lazy ? 'lazy' : undefined}
+      decoding="async"
+      draggable={false}
+      className={cn('object-contain select-none', className)}
+    />
   );
 }
 
+/**
+ * 2-delig CRMos.one Merklogo:
+ * - Deel 1: Headset-beeldmerk (/crmos-logo-icon.png)
+ * - Deel 2: Woordmerk CRMos.one met CSS-first licht/donker themaswitch
+ */
 export const CRMosLogo: React.FC<CRMosLogoProps> = ({
   size = 'md',
   showText = true,
-  showTagline = false,
+  wordmarkVisibility = 'always',
   variant = 'vector',
   animated = true,
+  lazy = false,
   className,
   textClassName,
 }) => {
-  const pixelSize = typeof size === 'number' ? size : sizeMap[size]?.icon || 36;
-  const sizeConfig = typeof size === 'string' ? sizeMap[size] : sizeMap.md;
+  const iconSize = typeof size === 'number' ? size : sizeMap[size]?.icon ?? 40;
+  const wordmarkHeight =
+    typeof size === 'number'
+      ? Math.max(10, Math.round(size * 0.45))
+      : sizeMap[size]?.wordmarkHeight ?? 18;
+  const wordmarkWidth = Math.round(wordmarkHeight * WORDMARK_ASPECT);
+  const gapPx =
+    typeof size === 'number'
+      ? Math.max(4, Math.round(size * 0.175))
+      : sizeMap[size]?.gap ?? 7;
 
   return (
-    <div className={cn('inline-flex items-center gap-2.5 select-none group cursor-pointer', className)}>
+    <div
+      style={{ gap: showText ? `${gapPx}px` : undefined }}
+      className={cn('inline-flex min-w-0 items-center select-none group', className)}
+    >
       <div
-        style={{ width: pixelSize, height: pixelSize }}
+        style={{ width: iconSize, height: iconSize }}
         className={cn(
-          'relative shrink-0 transition-all duration-300 group-hover:scale-105',
+          'relative shrink-0 flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.04]',
           variant === 'badge' &&
             'rounded-2xl p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-lg shadow-black/10 border border-border/60 dark:border-white/15',
           variant === 'badge' && animated && 'crmos-anim-badge',
           variant === 'monochrome' && 'grayscale'
         )}
       >
-        <CRMosEmblem className="w-full h-full drop-shadow-md" />
+        <CRMosEmblem
+          alt={showText ? '' : 'CRMos.one'}
+          lazy={lazy}
+          className="h-full w-full"
+        />
       </div>
 
-      {showText && (
-        <div className={cn('flex flex-col justify-center leading-none', textClassName)}>
-          <div className="flex items-baseline gap-0.5 tracking-tight">
-            <span
-              className={cn(
-                'font-extrabold tracking-[-0.03em] text-foreground transition-all duration-300 group-hover:text-primary',
-                sizeConfig.text
-              )}
-            >
-              CRM
-            </span>
-            <span
-              className={cn(
-                'font-semibold tracking-[-0.01em] bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 dark:from-blue-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent transition-all duration-300 group-hover:brightness-125',
-                sizeConfig.text
-              )}
-            >
-              os
-            </span>
-            <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)] animate-pulse" />
-          </div>
+      {showText && wordmarkVisibility === 'md-up' && (
+        <span className="sr-only md:hidden">CRMos.one</span>
+      )}
+      {showText && wordmarkVisibility === 'xs-up' && (
+        <span className="sr-only min-[360px]:hidden">CRMos.one</span>
+      )}
 
-          {showTagline && (
-            <span
-              className={cn(
-                'mt-0.5 font-medium tracking-[0.22em] uppercase text-muted-foreground/80 transition-colors group-hover:text-foreground/80',
-                sizeConfig.tagline
-              )}
-            >
-              Operating System
-            </span>
+      {showText && (
+        <div
+          className={cn(
+            'shrink-0 items-center justify-center leading-none',
+            wordmarkVisibility === 'md-up'
+              ? 'hidden md:flex'
+              : wordmarkVisibility === 'xs-up'
+                ? 'hidden min-[360px]:flex'
+                : 'flex',
+            variant === 'monochrome' && 'grayscale',
+            textClassName
           )}
+        >
+          <img
+            src="/crmos-logo-wordmark-light.png"
+            alt="CRMos.one"
+            width={WORDMARK_INTRINSIC_WIDTH}
+            height={WORDMARK_INTRINSIC_HEIGHT}
+            loading={lazy ? 'lazy' : undefined}
+            decoding="async"
+            draggable={false}
+            style={{ height: wordmarkHeight, width: wordmarkWidth }}
+            className="block dark:hidden max-w-full object-contain select-none"
+          />
+          <img
+            src="/crmos-logo-wordmark-dark.png"
+            alt="CRMos.one"
+            width={WORDMARK_INTRINSIC_WIDTH}
+            height={WORDMARK_INTRINSIC_HEIGHT}
+            loading={lazy ? 'lazy' : undefined}
+            decoding="async"
+            draggable={false}
+            style={{ height: wordmarkHeight, width: wordmarkWidth }}
+            className="hidden dark:block max-w-full object-contain select-none"
+          />
         </div>
       )}
     </div>

@@ -54,6 +54,7 @@ import {
 } from '@/lib/firebase';
 import { ThemeToggle } from '@/components/common/ThemeToggle';
 import { LanguageToggle } from '@/components/common/LanguageToggle';
+import { CRMosLogo } from '@/components/common/CRMosLogo';
 import { useTranslation } from '@/stores/languageStore';
 import { isCoreEcosystemCompany } from '@/types';
 import { CORE_PARTNER_OPTIONS, filterRecordsForUser, isSuperAdminUser } from '@/lib/companyAccess';
@@ -137,9 +138,9 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
 
   return (
     <header className="flex min-h-14 sm:min-h-16 shrink-0 min-w-0 items-center justify-between border-b bg-card/80 backdrop-blur-xl px-3 sm:px-6 pt-[env(safe-area-inset-top,0px)] transition-all">
-      {/* Left side - Mobile Hamburger + Search */}
-      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-4">
-        {/* Mobile Sidebar Hamburger Toggle */}
+      {/* Left side - Mobile Hamburger + Brand Logo + Search */}
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
+        {/* Sidebar Hamburger Toggle */}
         <Button
           variant="ghost"
           size="icon"
@@ -150,6 +151,14 @@ export function Header({ onOpenSearch, onToggleMobileMenu }: HeaderProps = {}) {
         >
           <Menu aria-hidden="true" className="h-5 w-5" />
         </Button>
+
+        {/* Responsive Brand Logo: Deel 1 op mobiel (<md), Deel 1 + Deel 2 op desktop/tablet (md+) */}
+        <Link
+          to="/"
+          className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl px-0.5 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <CRMosLogo size={30} wordmarkVisibility="md-up" />
+        </Link>
 
         {/* Global Spotlight Search Trigger */}
         <div className="relative w-full max-w-md hidden sm:block">

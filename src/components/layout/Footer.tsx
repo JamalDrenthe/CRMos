@@ -45,8 +45,11 @@ export function Footer() {
         <div className="grid grid-cols-2 gap-8 md:grid-cols-5 text-[12px]">
           {/* Brand Info & Mission */}
           <div className="col-span-2 pr-4">
-            <Link to="/" className="inline-block transition-opacity hover:opacity-90">
-              <CRMosLogo size="sm" showTagline={true} />
+            <Link
+              to="/"
+              className="inline-flex min-h-[44px] items-center rounded-xl transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <CRMosLogo size="sm" lazy />
             </Link>
           </div>
 

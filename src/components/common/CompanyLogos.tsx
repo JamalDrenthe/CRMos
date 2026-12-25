@@ -247,8 +247,8 @@ export function CompanyLogoSvg({
   // CRMos uses the official branding
   if (normalized.includes('crmos')) {
     return (
-      <div className={cn('relative shrink-0 rounded-xl overflow-hidden p-0.5 bg-[#09090b] flex items-center justify-center border border-white/10 shadow-sm', className)}>
-        <CRMosEmblem className="w-full h-full drop-shadow-md" />
+      <div className={cn('relative shrink-0 flex items-center justify-center', className)}>
+        <CRMosEmblem alt="CRMos.one" className="w-full h-full drop-shadow-sm" />
       </div>
     );
   }

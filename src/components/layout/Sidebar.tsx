@@ -266,9 +266,12 @@ export function Sidebar({ isCollapsed, onToggle, isMobileOpen = false, onCloseMo
 
   const sidebarContent = (
     <div className="flex h-full flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
-      {/* Logo & Mobile Close */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b px-4">
-        <NavLink to="/" onClick={onCloseMobile} className="flex items-center gap-2">
+      <div className={cn('flex h-16 shrink-0 items-center border-b px-4', isCollapsed && !onCloseMobile ? 'justify-center' : 'justify-between')}>
+        <NavLink
+          to="/"
+          onClick={onCloseMobile}
+          className="inline-flex min-h-[44px] min-w-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
           <CRMosLogo size={isCollapsed ? 'sm' : 'md'} showText={!isCollapsed} />
         </NavLink>
 

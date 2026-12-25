@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useCRMStore } from '@/stores/crmStore';
 import { useLanguageStore, type Language } from '@/stores/languageStore';
 import { useThemeStore } from '@/stores/themeStore';
+import { CRMosLogo } from '@/components/common/CRMosLogo';
 import {
   AlertCircle,
   Briefcase,
@@ -915,42 +916,11 @@ export function RegisterPage() {
       {/* ==================== STICKY HEADER ==================== */}
       <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 group focus:outline-none">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 via-blue-500 to-sky-300 p-0.5 shadow-sm group-hover:scale-105 transition-transform">
-              <div className="w-full h-full rounded-full bg-white dark:bg-slate-900 flex items-center justify-center">
-                <svg className="w-6 h-6" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle
-                    cx="16"
-                    cy="16"
-                    r="11"
-                    stroke="url(#crmosRegisterGrad)"
-                    strokeWidth="2.5"
-                    strokeDasharray="52 16"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="16" cy="16" r="6" stroke="url(#crmosRegisterGrad)" strokeWidth="2" opacity="0.75" />
-                  <circle cx="16" cy="16" r="2.2" fill="#4F46E5" />
-                  <defs>
-                    <linearGradient
-                      id="crmosRegisterGrad"
-                      x1="4"
-                      y1="4"
-                      x2="28"
-                      y2="28"
-                      gradientUnits="userSpaceOnUse"
-                    >
-                      <stop stopColor="#3B82F6" />
-                      <stop offset="1" stopColor="#6366F1" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-              </div>
-            </div>
-            <div className="flex items-center text-xl tracking-tight">
-              <span className="font-bold text-slate-900 dark:text-white">CRM</span>
-              <span className="font-semibold text-indigo-600 dark:text-indigo-400">os</span>
-              <span className="w-2 h-2 rounded-full bg-indigo-400 ml-1.5 inline-block animate-pulse" />
-            </div>
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <CRMosLogo size="sm" wordmarkVisibility="xs-up" />
           </Link>
 
           {/* Right controls: NL/EN, Theme, Menu */}

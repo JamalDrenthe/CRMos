@@ -102,9 +102,9 @@ export function LoginPage() {
         <div className="mb-4 sm:mb-6 flex flex-col items-center justify-center text-center">
           <Link
             to="/"
-            className="transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]"
+            className="inline-flex min-h-[44px] items-center rounded-xl transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <CRMosLogo size="md" showTagline={true} />
+            <CRMosLogo size="lg" />
           </Link>
         </div>
 
