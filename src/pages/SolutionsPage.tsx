@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
+import { WorkspaceDemoFrame } from '@/components/common/WorkspaceDemoFrame';
+import { cn } from '@/lib/utils';
 import {
   MapPin,
   PhoneCall,
@@ -12,39 +14,53 @@ import {
   Workflow,
   ChevronRight,
   CheckCircle2,
+  X,
+  Check,
 } from 'lucide-react';
+
+const VALID_TABS = ['field-sales', 'callcenter', 'recruitment', 'revenue', 'automation'] as const;
+type DisciplineId = (typeof VALID_TABS)[number];
 
 export function SolutionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  // Active discipline tab: field-sales | callcenter | recruitment | revenue | automation
-  const initialTab = searchParams.get('tab') || 'field-sales';
-  const [activeTab, setActiveTab] = useState<string>(initialTab);
+  const rawTab = searchParams.get('tab');
+  const initialTab: DisciplineId =
+    rawTab && (VALID_TABS as readonly string[]).includes(rawTab)
+      ? (rawTab as DisciplineId)
+      : 'field-sales';
+  const [activeTab, setActiveTab] = useState<DisciplineId>(initialTab);
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab && ['field-sales', 'callcenter', 'recruitment', 'revenue', 'automation'].includes(tab)) {
-      setActiveTab(tab);
+    if (tab && (VALID_TABS as readonly string[]).includes(tab)) {
+      setActiveTab(tab as DisciplineId);
     }
   }, [searchParams]);
 
-  const handleTabChange = (key: string) => {
+  const handleTabChange = (key: DisciplineId) => {
     setActiveTab(key);
-    setSearchParams({ tab: key });
+    setSearchParams({ tab: key }, { replace: true });
   };
 
   const disciplines = [
     {
-      id: 'field-sales',
+      id: 'field-sales' as const,
       title: 'Field Sales & Deur-tot-Deur',
       shortTitle: 'Field Sales',
       subtitle: 'Bezoeken plannen en bestellingen opnemen',
       icon: MapPin,
       badge: 'Buitendienst & D2D',
-      color: 'from-blue-600 to-indigo-600',
       description:
         'Volledig overzicht over buitendienstteams, gebiedsindeling op postcodeniveau, snelle mobiele verkoopflows en directe orderregistratie aan de deur met digitale handtekening.',
+      demoWindowTitle: 'CRMos Werkruimte · Werkgebieden & Buitendienst',
+      demoImageSrc: '/demo-screenshots/workspace-territories.webp',
+      demoImageAlt:
+        'Offline demo-weergave van de CRMos werkgebieden-werkruimte met synthetische voorbeeldregio’s en adresstatussen.',
+      demoCaption:
+        'Overzicht van toegewezen regio’s, postcodes en bezoekstatussen in één centrale werkruimte.',
       features: [
         {
           name: 'Werkgebieden verdelen',
@@ -69,15 +85,20 @@ export function SolutionsPage() {
         'Geen administratieve rompslomp aan het eind van de dag. Je weet direct welke straten zijn bezocht en welke deals zijn getekend.',
     },
     {
-      id: 'callcenter',
+      id: 'callcenter' as const,
       title: 'Callcenter & Telemarketing',
       shortTitle: 'Callcenter',
       subtitle: 'Belcampagnes, interactieve belscripts en agentbeheer',
       icon: PhoneCall,
       badge: 'Contact Center & Bellen',
-      color: 'from-emerald-600 to-teal-600',
       description:
         'Campagnebeheer, interactieve belscripts met bezwaarafhandeling, realtime agent-monitoring en directe koppeling naar buitendienstnotities.',
+      demoWindowTitle: 'CRMos Werkruimte · Belscripts (Pitch Flows)',
+      demoImageSrc: '/demo-screenshots/workspace-pitch-flows.webp',
+      demoImageAlt:
+        'Offline demo-weergave van de CRMos belscripts (Pitch Flows) met voorbeeldstappen en bezwaarafhandeling.',
+      demoCaption:
+        'Interactieve belscripts met vertakkingen, gespreksstappen en directe aansluiting op campagnes.',
       features: [
         {
           name: 'Campagnes & Belijsten',
@@ -102,15 +123,20 @@ export function SolutionsPage() {
         'Telemarketeers weten exact wat er aan de deur is besproken, wat leidt tot betere gesprekken en een hogere conversie.',
     },
     {
-      id: 'recruitment',
+      id: 'recruitment' as const,
       title: 'Werving en selectie',
       shortTitle: 'Werving',
       subtitle: 'Van eerste sollicitatie tot aanname',
       icon: UserCheck,
       badge: 'Werving & Selectie',
-      color: 'from-purple-600 to-pink-600',
       description:
         'Kandidaatpijplijnen van eerste sollicitatie tot plaatsing, cv-beheer, vacatures en directe doorstroom naar actieve verkoopteams.',
+      demoWindowTitle: 'CRMos Werkruimte · Kandidaten & ATS',
+      demoImageSrc: '/demo-screenshots/workspace-recruitment.webp',
+      demoImageAlt:
+        'Offline demo-weergave van de CRMos kandidatenpijplijn met voorbeeldfasen Nieuw, Screening, Interview, Aanbod en Aangenomen.',
+      demoCaption:
+        'Visueel kandidaatoverzicht per sollicitatiefase, gekoppeld aan vacatures en vaardigheden.',
       features: [
         {
           name: 'Sollicitaties volgen',
@@ -135,15 +161,20 @@ export function SolutionsPage() {
         'Nieuwe collega’s zien aan welke campagne ze meewerken.',
     },
     {
-      id: 'revenue',
+      id: 'revenue' as const,
       title: 'Van sollicitatie naar eerste verkoop',
       shortTitle: 'Nieuwe medewerkers',
       subtitle: 'Van werving tot gerealiseerde verkoopmarge',
       icon: TrendingUp,
-      badge: 'Unieke Formule',
-      color: 'from-amber-600 to-orange-600',
+      badge: 'Verbonden Keten',
       description:
         'De directe link tussen personeel en omzet: van sollicitant naar opgeleide agent, actieve campagne-inzet tot getekende contracten en gerealiseerde marge.',
+      demoWindowTitle: 'CRMos Werkruimte · Overzichtsdashboard',
+      demoImageSrc: '/demo-screenshots/workspace-dashboard.webp',
+      demoImageAlt:
+        'Offline demo-weergave van het CRMos werkoverzichtsdashboard met voorbeelddata voor verkoop, buitendienst, werving en contactcenter.',
+      demoCaption:
+        'Gecombineerd werkoverzicht waarin verkoop, buitendienst, werving en contactcenter samenkomen.',
       features: [
         {
           name: 'Kandidaat Activeren als Agent',
@@ -168,15 +199,20 @@ export function SolutionsPage() {
         'Inzicht in welke recruiters of wervingskanalen de meest productieve en winstgevende verkopers aanleveren.',
     },
     {
-      id: 'automation',
+      id: 'automation' as const,
       title: 'Workflows & Automatisering',
       shortTitle: 'Automations',
       subtitle: 'Minder handwerk, snellere opvolging',
       icon: Workflow,
       badge: 'Automatisering',
-      color: 'from-cyan-600 to-blue-600',
       description:
         'Geautomatiseerde statusovergangen, taken, herinneringen en directe data-uitwisseling via webhooks en REST API’s.',
+      demoWindowTitle: 'CRMos Werkruimte · Workflows & Automatisering',
+      demoImageSrc: '/demo-screenshots/workspace-workflows.webp',
+      demoImageAlt:
+        'Offline demo-weergave van de CRMos workflows-werkruimte met voorbeeldtriggers en geautomatiseerde opvolgacties.',
+      demoCaption:
+        'Overzicht van actieve triggers, opvolgtaken en statusovergangen tussen afdelingen.',
       features: [
         {
           name: 'Trigger-gebaseerde Acties',
@@ -204,59 +240,91 @@ export function SolutionsPage() {
 
   const currentDiscipline = disciplines.find((d) => d.id === activeTab) || disciplines[0];
 
+  const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % disciplines.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + disciplines.length) % disciplines.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = disciplines.length - 1;
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      handleTabChange(disciplines[nextIndex].id);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary">
+    <div className="adaptive-page bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary">
       <Navbar />
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* ===================================================================== */}
         {/* HERO: SOLUTIONS HEADER */}
         {/* ===================================================================== */}
-        <section className="relative overflow-hidden pt-16 pb-20 md:pt-24 md:pb-28 border-b border-border/40 bg-gradient-to-b from-background via-muted/20 to-background">
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-primary/10 blur-[140px] rounded-full pointer-events-none -z-10" />
+        <section className="relative overflow-hidden pt-14 pb-16 sm:pt-20 sm:pb-24 border-b border-border/50 bg-gradient-to-b from-background via-muted/20 to-background">
+          <div
+            aria-hidden="true"
+            className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(640px,100%)] h-[300px] bg-primary/[0.07] blur-[140px] rounded-full pointer-events-none -z-10"
+          />
 
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-            {/* Pill */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-muted/50 px-4 py-1.5 text-xs font-semibold text-foreground backdrop-blur-md mb-6">
+            <div className="enterprise-eyebrow mb-6">
               <CRMosLogo size="xs" showText={false} />
               <span>Oplossingen &amp; Disciplines</span>
-              <span className="text-muted-foreground">•</span>
+              <span aria-hidden="true" className="text-muted-foreground">·</span>
               <span className="text-primary">Eén verbonden werkomgeving</span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-foreground max-w-4xl mx-auto leading-[1.08]">
+            <h1 className="text-[clamp(2.125rem,1.25rem+3.4vw,4.25rem)] font-bold tracking-[-0.03em] text-foreground max-w-4xl mx-auto leading-[1.06] text-balance">
               Drie disciplines.{' '}
-              <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 dark:from-blue-400 dark:via-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
+              <span className="text-muted-foreground font-semibold">
                 Eén verbonden platform.
               </span>
             </h1>
 
-            <p className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+            <p className="mt-6 text-base sm:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed text-balance">
               CRMos brengt field sales (zoals Salesdock), callcenters (zoals LeadDesk) en recruitment (zoals Recruit CRM)
               samen in één centrale werkomgeving. Van eerste kandidaat tot getekende deal.
             </p>
 
-            {/* Apple Segmented Discipline Switcher */}
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-2 max-w-4xl mx-auto p-1.5 rounded-full bg-muted/60 border border-border/50 backdrop-blur-lg">
-              {disciplines.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleTabChange(item.id)}
-                    className={`flex items-center gap-2 px-4 py-2 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium transition-all ${
-                      isActive
-                        ? 'bg-background text-foreground shadow-sm font-semibold scale-100'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    <span>{item.shortTitle}</span>
-                  </button>
-                );
-              })}
+            {/* Accessible Segmented Discipline Switcher */}
+            <div className="mt-10 max-w-full overflow-x-auto no-scrollbar pb-1">
+              <div
+                role="tablist"
+                aria-label="Kies een CRMos discipline"
+                className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-muted/70 border border-border/60 backdrop-blur-lg"
+              >
+                {disciplines.map((item, idx) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      ref={(el) => {
+                        tabRefs.current[idx] = el;
+                      }}
+                      id={`solution-tab-${item.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={isActive}
+                      aria-controls={`solution-panel-${item.id}`}
+                      tabIndex={isActive ? 0 : -1}
+                      onClick={() => handleTabChange(item.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      className={cn(
+                        'inline-flex min-h-[44px] shrink-0 items-center gap-2 px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                        isActive
+                          ? 'bg-background text-foreground shadow-sm font-semibold ring-1 ring-border/80'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                      )}
+                    >
+                      <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                      <span>{item.shortTitle}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
@@ -264,38 +332,43 @@ export function SolutionsPage() {
         {/* ===================================================================== */}
         {/* ACTIVE DISCIPLINE DEEP-DIVE */}
         {/* ===================================================================== */}
-        <section className="py-20 sm:py-28">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-              {/* Left Column: Context & FAB */}
-              <div className="lg:col-span-7 space-y-6">
+        <section className="py-16 sm:py-24">
+          <div
+            role="tabpanel"
+            id={`solution-panel-${currentDiscipline.id}`}
+            aria-labelledby={`solution-tab-${currentDiscipline.id}`}
+            className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+              {/* Left Column: Context & Features */}
+              <div className="lg:col-span-6 space-y-6 min-w-0">
                 <div className="space-y-3">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
-                    <currentDiscipline.icon className="h-3.5 w-3.5" />
+                    <currentDiscipline.icon aria-hidden="true" className="h-3.5 w-3.5" />
                     <span>{currentDiscipline.badge}</span>
                   </div>
-                  <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
+                  <h2 className="text-[clamp(1.75rem,1.25rem+1.8vw,2.75rem)] font-bold tracking-[-0.025em] text-foreground leading-tight">
                     {currentDiscipline.title}
                   </h2>
-                  <p className="text-sm font-medium text-primary">
+                  <p className="text-sm sm:text-base font-medium text-primary">
                     {currentDiscipline.subtitle}
                   </p>
-                  <p className="text-base sm:text-lg text-muted-foreground leading-relaxed pt-2">
+                  <p className="text-sm sm:text-base text-muted-foreground leading-relaxed pt-1">
                     {currentDiscipline.description}
                   </p>
                 </div>
 
-                {/* Features List */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4">
-                  {currentDiscipline.features.map((feature, i) => (
+                {/* Features Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                  {currentDiscipline.features.map((feature) => (
                     <div
-                      key={i}
-                      className="p-4 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm space-y-1.5 hover:border-primary/40 transition-colors"
+                      key={feature.name}
+                      className="enterprise-surface p-4 rounded-2xl space-y-1.5 min-w-0"
                     >
-                      <div className="flex items-center gap-2 text-foreground font-semibold text-sm">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                      <h3 className="flex items-start gap-2 text-foreground font-semibold text-sm">
+                        <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <span>{feature.name}</span>
-                      </div>
+                      </h3>
                       <p className="text-xs text-muted-foreground leading-relaxed pl-6">
                         {feature.desc}
                       </p>
@@ -304,205 +377,55 @@ export function SolutionsPage() {
                 </div>
 
                 {/* Advantages & Benefits Box */}
-                <div className="rounded-2xl border border-border/80 bg-muted/30 p-6 space-y-4">
+                <div className="enterprise-surface rounded-2xl p-5 sm:p-6 space-y-4">
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                    <span className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
                       Wat dit brengt in de praktijk
                     </span>
-                    <p className="text-sm text-foreground/90 mt-1 leading-relaxed">
+                    <p className="text-sm text-foreground/90 mt-1.5 leading-relaxed">
                       {currentDiscipline.advantages}
                     </p>
                   </div>
-                  <div className="border-t border-border/40 pt-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-500">
+                  <div className="border-t border-border/50 pt-4">
+                    <span className="text-xs font-semibold uppercase tracking-[0.06em] text-emerald-700 dark:text-emerald-400">
                       Direct resultaat voor het team
                     </span>
-                    <p className="text-sm text-foreground/90 mt-1 leading-relaxed">
+                    <p className="text-sm text-foreground/90 mt-1.5 leading-relaxed">
                       {currentDiscipline.benefits}
                     </p>
                   </div>
                 </div>
 
                 {/* CTAs */}
-                <div className="pt-2 flex flex-wrap items-center gap-4">
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <Button
                     size="lg"
                     onClick={() => navigate('/register')}
-                    className="rounded-full px-7 text-sm font-medium gap-2 shadow-md shadow-primary/20"
+                    className="min-h-[48px] rounded-full px-7 text-sm font-medium gap-1.5 shadow-md shadow-primary/20"
                   >
                     <span>Vraag toegang aan</span>
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight aria-hidden="true" className="h-4 w-4" />
                   </Button>
                   <Button
                     size="lg"
                     variant="outline"
                     onClick={() => navigate('/compare')}
-                    className="rounded-full px-6 text-sm font-medium"
+                    className="min-h-[48px] rounded-full px-6 text-sm font-medium"
                   >
                     <span>Bekijk vergelijking</span>
                   </Button>
                 </div>
               </div>
 
-              {/* Right Column: Interactive Visual Card */}
-              <div className="lg:col-span-5">
-                <div className="relative rounded-3xl border border-border/80 bg-neutral-950 p-6 sm:p-8 text-white shadow-2xl overflow-hidden">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 blur-[90px] rounded-full pointer-events-none" />
-
-                  <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
-                    <div className="flex items-center gap-2.5">
-                      <currentDiscipline.icon className="h-5 w-5 text-primary" />
-                      <span className="font-semibold text-sm text-white">Live Workflow Preview</span>
-                    </div>
-                    <span className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] px-2.5 py-0.5 font-medium">
-                      Actief
-                    </span>
-                  </div>
-
-                  {activeTab === 'field-sales' && (
-                    <div className="space-y-4">
-                      <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2">
-                        <div className="flex justify-between text-xs text-neutral-300">
-                          <span className="font-semibold">Werkgebied: Amsterdam Centrum (1012)</span>
-                          <span className="text-emerald-400">92% gedekt</span>
-                        </div>
-                        <div className="w-full bg-white/10 h-2 rounded-full overflow-hidden">
-                          <div className="bg-blue-500 h-full rounded-full" style={{ width: '92%' }} />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <p className="text-xs font-semibold text-neutral-400">Laatste Bezoeken aan de Deur</p>
-                        <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
-                          <div>
-                            <p className="font-semibold text-white">Singel 240</p>
-                            <p className="text-neutral-400">Vertegenwoordiger: Jamal D.</p>
-                          </div>
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-medium">
-                            Sale Gesloten (€140/m)
-                          </span>
-                        </div>
-                        <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
-                          <div>
-                            <p className="font-semibold text-white">Herengracht 182</p>
-                            <p className="text-neutral-400">Vertegenwoordiger: Maria G.</p>
-                          </div>
-                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium">
-                            Terugkomen zaterdag
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeTab === 'callcenter' && (
-                    <div className="space-y-4">
-                      <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-white">Campagne: Q4 Zakelijk Glasvezel</span>
-                          <span className="text-emerald-400 font-bold">14.2% Conversie</span>
-                        </div>
-                        <p className="text-xs text-neutral-300">
-                          32 actieve bellers • 1.480 voltooide calls vandaag
-                        </p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2">
-                        <span className="text-[11px] font-semibold text-neutral-400">Interactief Belscript</span>
-                        <p className="text-xs text-neutral-200 leading-relaxed italic bg-black/40 p-2.5 rounded-lg border border-white/5">
-                          "Goedemiddag [Klant], met [Agent] van CRMos. Ik bel u kort naar aanleiding van uw lopende telecomcontract..."
-                        </p>
-                        <div className="flex gap-2">
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-white/10 text-neutral-300">Bezwaar: Geen tijd</span>
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-white/10 text-neutral-300">Bezwaar: Te duur</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeTab === 'recruitment' && (
-                    <div className="space-y-4">
-                      <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 space-y-1.5">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-semibold text-white">Vacature: Senior Sales Agent D2D</span>
-                          <span className="text-purple-300 font-medium">4 open plekken</span>
-                        </div>
-                        <p className="text-xs text-neutral-300">
-                          28 sollicitanten in screening • 6 in interview fase
-                        </p>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
-                          <div>
-                            <p className="font-semibold text-white">Kandidaat: Alex Johnson</p>
-                            <p className="text-neutral-400">Matchscore: 95% • Ervaring: 4 jr</p>
-                          </div>
-                          <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-medium">
-                            Aanbod Geaccepteerd
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-neutral-400 italic">
-                          → Wordt automatisch toegevoegd aan de buitendienst pool met loginrechten.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeTab === 'revenue' && (
-                    <div className="space-y-4">
-                      <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
-                        <div className="flex justify-between text-xs font-semibold text-white">
-                          <span>Nieuwe medewerkers Funnel</span>
-                          <span className="text-amber-400">ROI 4.8x</span>
-                        </div>
-                        <p className="text-xs text-neutral-300">
-                          10 geworven agents → €145.000 omzet gerealiseerd deze maand
-                        </p>
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex justify-between">
-                          <span className="text-neutral-400">1. Sourcing kosten per agent</span>
-                          <span className="font-semibold text-white">€350</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex justify-between">
-                          <span className="text-neutral-400">2. Onboardingstijd tot eerste sale</span>
-                          <span className="font-semibold text-emerald-400">3 werkdagen</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex justify-between">
-                          <span className="text-neutral-400">3. Gemiddelde dealwaarde per agent</span>
-                          <span className="font-semibold text-white">€14.500 / mnd</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeTab === 'automation' && (
-                    <div className="space-y-4">
-                      <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 space-y-1.5">
-                        <div className="flex justify-between text-xs font-semibold text-white">
-                          <span>Connected Trigger Flow</span>
-                          <span className="text-cyan-300">0.05s uitvoering</span>
-                        </div>
-                        <p className="text-xs text-neutral-300">
-                          Lead getekend aan de deur → Direct SMS naar klant → Facturatie taak aangemaakt.
-                        </p>
-                      </div>
-                      <div className="space-y-2 text-xs">
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                          <span className="text-neutral-300">Trigger: Deal status = 'Gewonnen'</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-blue-400" />
-                          <span className="text-neutral-300">Stap 1: Sla de afspraak op</span>
-                        </div>
-                        <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-purple-400" />
-                          <span className="text-neutral-300">Actie 2: Ken +150 XP commissie toe aan verkoper</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                </div>
+              {/* Right Column: Real Anonymized Offline Workspace Screenshot */}
+              <div className="lg:col-span-6 lg:sticky lg:top-24 min-w-0">
+                <WorkspaceDemoFrame
+                  priority
+                  windowTitle={currentDiscipline.demoWindowTitle}
+                  imageSrc={currentDiscipline.demoImageSrc}
+                  imageAlt={currentDiscipline.demoImageAlt}
+                  caption={currentDiscipline.demoCaption}
+                />
               </div>
             </div>
           </div>
@@ -511,13 +434,13 @@ export function SolutionsPage() {
         {/* ===================================================================== */}
         {/* WHY THE COMBINATION WORKS: THE VALUE PROPOSITION */}
         {/* ===================================================================== */}
-        <section className="border-t border-border/40 bg-muted/20 py-24 sm:py-32">
+        <section className="border-t border-border/50 bg-muted/20 py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary text-foreground border border-border/50">
-                <span>The Value Proposition</span>
+            <div className="text-center max-w-3xl mx-auto mb-14 space-y-4">
+              <span className="enterprise-eyebrow">
+                <span>De waardepropositie</span>
               </span>
-              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground text-balance">
+              <h2 className="text-[clamp(1.75rem,1.25rem+1.8vw,2.75rem)] font-bold tracking-[-0.025em] text-foreground text-balance leading-tight">
                 Minder versnippering. Meer samenhang. Betere controle.
               </h2>
               <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
@@ -526,42 +449,42 @@ export function SolutionsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div className="p-8 rounded-3xl border border-border/60 bg-card/60 backdrop-blur-xl space-y-4">
-                <div className="h-12 w-12 rounded-2xl bg-red-500/10 flex items-center justify-center text-red-500 font-bold">
-                  ✕
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <article className="enterprise-surface p-7 rounded-3xl space-y-4">
+                <div className="h-11 w-11 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-600 dark:text-red-400">
+                  <X aria-hidden="true" className="h-5 w-5" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground">Het Oude Model: Silo's</h3>
+                <h3 className="text-xl font-bold tracking-tight text-foreground">Het Oude Model: Silo&apos;s</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Drie losse abonnementen: een wervingstool, een beltool en een sales CRM. Data raakt versnipperd,
-                  leads raken kwijt tussen afdelingen en licentiekosten lopen torenhoog op.
+                  leads raken kwijt tussen afdelingen en licentiekosten lopen op.
                 </p>
-              </div>
+              </article>
 
-              <div className="p-8 rounded-3xl border border-primary/40 bg-card/80 backdrop-blur-xl space-y-4 relative shadow-xl">
-                <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary font-bold">
-                  ✓
+              <article className="enterprise-surface p-7 rounded-3xl border-primary/45 space-y-4 ring-1 ring-primary/15">
+                <div className="h-11 w-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                  <Check aria-hidden="true" className="h-5 w-5" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground">Het CRMos Model: Hybride</h3>
+                <h3 className="text-xl font-bold tracking-tight text-foreground">Het CRMos Model: Hybride</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Eén centrale operationele omgeving waarin mensen, activiteiten, data en resultaten direct met elkaar
                   verbonden zijn. Van kandidaat tot omzet.
                 </p>
-                <div className="pt-2 text-xs font-semibold text-primary">
+                <p className="pt-1 text-xs font-semibold text-primary">
                   Je team ziet dezelfde afspraken
-                </div>
-              </div>
+                </p>
+              </article>
 
-              <div className="p-8 rounded-3xl border border-border/60 bg-card/60 backdrop-blur-xl space-y-4">
-                <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                  <TrendingUp className="h-6 w-6" />
+              <article className="enterprise-surface p-7 rounded-3xl space-y-4">
+                <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                  <TrendingUp aria-hidden="true" className="h-5 w-5" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground">Het Resultaat: Groei</h3>
+                <h3 className="text-xl font-bold tracking-tight text-foreground">Het Resultaat: Groei</h3>
                 <p className="text-sm text-muted-foreground leading-relaxed">
                   Minder administratieve overdrachten, snellere onboarding van verkopers en callcenter agents,
-                  en direct realtime inzicht in de totale commerciële ROI.
+                  en direct realtime inzicht in de totale commerciële operatie.
                 </p>
-              </div>
+              </article>
             </div>
           </div>
         </section>
@@ -569,10 +492,10 @@ export function SolutionsPage() {
         {/* ===================================================================== */}
         {/* BUILT FOR COMMERCIAL OPERATIONS */}
         {/* ===================================================================== */}
-        <section className="py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-primary">Doelgroepen</span>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
+        <section className="py-20 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
+            <span className="enterprise-eyebrow uppercase text-[11px]">Doelgroepen</span>
+            <h2 className="text-[clamp(1.625rem,1.2rem+1.6vw,2.5rem)] font-bold tracking-[-0.02em] text-foreground">
               Ontwikkeld voor commerciële organisaties
             </h2>
             <p className="text-sm sm:text-base text-muted-foreground">
@@ -589,13 +512,13 @@ export function SolutionsPage() {
               { title: 'Hybride bureaus', desc: 'Organisaties die werving combineren met sales' },
             ].map((audience, i) => (
               <div
-                key={i}
-                className="p-5 rounded-2xl border border-border/60 bg-card/40 text-center space-y-2 hover:bg-card/70 transition-colors"
+                key={audience.title}
+                className="enterprise-surface p-5 rounded-2xl text-left sm:text-center space-y-2.5 min-w-0"
               >
-                <div className="h-8 w-8 rounded-full bg-primary/10 text-primary mx-auto flex items-center justify-center text-xs font-bold">
-                  {i + 1}
+                <div className="h-8 w-8 rounded-full bg-primary/10 text-primary sm:mx-auto flex items-center justify-center text-xs font-mono font-bold tabular-nums">
+                  0{i + 1}
                 </div>
-                <h4 className="font-semibold text-sm text-foreground">{audience.title}</h4>
+                <h3 className="font-semibold text-sm text-foreground">{audience.title}</h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">{audience.desc}</p>
               </div>
             ))}
@@ -605,28 +528,28 @@ export function SolutionsPage() {
         {/* ===================================================================== */}
         {/* PRE-FOOTER CALL TO ACTION */}
         {/* ===================================================================== */}
-        <section className="border-t border-border/40 bg-muted/10 py-20 text-center px-4">
+        <section className="border-t border-border/50 bg-muted/15 py-20 text-center px-4 sm:px-6">
           <div className="max-w-3xl mx-auto space-y-6">
-            <h3 className="text-3xl sm:text-4xl font-bold text-foreground">
+            <h2 className="text-[clamp(1.625rem,1.2rem+1.6vw,2.5rem)] font-bold tracking-[-0.02em] text-foreground text-balance">
               Ontdek hoe CRMos jouw commerciële operatie verbindt
-            </h3>
-            <p className="text-muted-foreground text-base max-w-xl mx-auto">
+            </h2>
+            <p className="text-muted-foreground text-sm sm:text-base max-w-xl mx-auto">
               Vraag toegang aan voor je team of bekijk de pakketten.
             </p>
-            <div className="flex flex-wrap justify-center gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row justify-center items-center gap-3.5 pt-2">
               <Button
                 size="lg"
                 onClick={() => navigate('/register')}
-                className="rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
+                className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
               >
                 <span>Vraag toegang aan</span>
-                <ChevronRight className="h-4 w-4 ml-1" />
+                <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 onClick={() => navigate('/pricing')}
-                className="rounded-full px-7 text-sm font-medium"
+                className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
               >
                 <span>Bekijk prijzen</span>
               </Button>
@@ -635,7 +558,7 @@ export function SolutionsPage() {
         </section>
       </main>
 
-      <Footer />
+      <Footer hidePreFooter />
     </div>
   );
 }

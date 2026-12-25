@@ -135,6 +135,8 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Landingspagina & Navigatie
     'Home': 'Home',
+    'Overview': 'Overzicht',
+    'Benefits': 'Voordelen',
     'Features': 'Functionaliteiten',
     'Modules': 'Modules',
     'Pricing': 'Prijzen',
@@ -387,6 +389,8 @@ export const translations: Record<Language, Record<string, string>> = {
 
     // Landing Page & Navigation
     'Home': 'Home',
+    'Overview': 'Overview',
+    'Benefits': 'Benefits',
     'Features': 'Features',
     'Modules': 'Modules',
     'Pricing': 'Pricing',
