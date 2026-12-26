@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from '@/stores/languageStore';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
+import { ScrollReveal, TactilePress } from '@/components/motion/PublicMotion';
 import { ChevronRight } from 'lucide-react';
 
 interface FooterProps {
@@ -20,7 +21,7 @@ export function Footer({ hidePreFooter = false }: FooterProps) {
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[240px] bg-primary/[0.06] blur-[120px] rounded-full pointer-events-none"
           />
 
-          <div className="relative mx-auto max-w-3xl space-y-5">
+          <ScrollReveal className="relative mx-auto max-w-3xl space-y-5">
             <span className="enterprise-eyebrow uppercase text-[11px]">
               {t('Start Today')}
             </span>
@@ -31,33 +32,37 @@ export function Footer({ hidePreFooter = false }: FooterProps) {
               {t('Apply with your business email. Activate your account after approval.')}
             </p>
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link
-                to="/register"
-                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-primary px-7 py-2.5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              >
-                <span>{t('Request access')}</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/pricing"
-                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-full border border-border/70 bg-background/80 px-7 py-2.5 text-sm font-medium text-foreground hover:bg-accent transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-              >
-                <span>{t('View Pricing')}</span>
-              </Link>
+              <TactilePress className="w-full sm:w-auto">
+                <Link
+                  to="/register"
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-primary px-7 py-2.5 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/20 hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                  <span>{t('Request access')}</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
+              </TactilePress>
+              <TactilePress className="w-full sm:w-auto">
+                <Link
+                  to="/pricing"
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-full border border-border/70 bg-background/80 px-7 py-2.5 text-sm font-medium text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                  <span>{t('View Pricing')}</span>
+                </Link>
+              </TactilePress>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       )}
 
       {/* Structured Enterprise Footer Directory */}
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <ScrollReveal className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8" distance={16}>
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5 text-[13px]">
           {/* Brand Info & Mission */}
           <div className="sm:col-span-2 lg:pr-8 space-y-4">
             <Link
               to="/"
               aria-label="CRMos.one — Startpagina"
-              className="inline-flex min-h-[44px] items-center rounded-xl transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="inline-flex min-h-[44px] items-center rounded-xl transition-transform hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <CRMosLogo size="sm" lazy />
             </Link>
@@ -221,7 +226,7 @@ export function Footer({ hidePreFooter = false }: FooterProps) {
             </a>
           </div>
         </div>
-      </div>
+      </ScrollReveal>
     </footer>
   );
 }
