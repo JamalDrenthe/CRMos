@@ -1,5 +1,6 @@
 import { Navbar } from '@/components/layout/Navbar';
 import { useState, useMemo } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +15,16 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Footer } from '@/components/layout/Footer';
+import {
+  ENTERPRISE_EASE,
+  PublicPageShell,
+  ScrollReveal,
+  StaggerGroup,
+  StaggerItem,
+  TACTILE_SPRING,
+  TactileCard,
+  TactilePress,
+} from '@/components/motion/PublicMotion';
 import {
   NO_CURE_NO_PAY_JOBS,
   ARBEIDSVOORWAARDEN_STANDAARD,
@@ -44,6 +55,7 @@ import {
 } from 'lucide-react';
 
 export function CareersPage() {
+  const prefersReducedMotion = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedCompensation, setSelectedCompensation] = useState<string>('all');
@@ -149,107 +161,129 @@ export function CareersPage() {
   };
 
   return (
-    <div className="adaptive-page bg-background text-foreground flex flex-col selection:bg-primary selection:text-primary-foreground">
+    <PublicPageShell className="selection:bg-primary selection:text-primary-foreground">
       <Navbar />
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* Hero Section */}
-        <section className="relative overflow-hidden pt-14 pb-16 sm:pt-20 sm:pb-24 border-b border-border/50 bg-gradient-to-b from-background via-muted/20 to-background">
+        <section className="relative overflow-x-clip pt-14 pb-16 sm:pt-20 sm:pb-24 border-b border-border/50 bg-gradient-to-b from-background via-muted/20 to-background">
           <div
             aria-hidden="true"
             className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(700px,100%)] h-[320px] bg-primary/[0.06] blur-[140px] rounded-full pointer-events-none"
           />
 
-          <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center space-y-6">
-            <div className="enterprise-eyebrow">
-              <span>Internationale Tech-, AI- &amp; Vastgoedgroep</span>
-              <span aria-hidden="true" className="text-muted-foreground">·</span>
-              <span className="text-emerald-700 dark:text-emerald-400">100% Remote</span>
-            </div>
+          <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center">
+            <StaggerGroup immediate stagger={0.07} delayChildren={0.02} className="space-y-6">
+              <StaggerItem>
+                <div className="enterprise-eyebrow">
+                  <span>Internationale Tech-, AI- &amp; Vastgoedgroep</span>
+                  <span aria-hidden="true" className="text-muted-foreground">·</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">100% Remote</span>
+                </div>
+              </StaggerItem>
 
-            <h1 className="text-[clamp(2rem,1.25rem+3vw,3.75rem)] font-bold tracking-[-0.03em] text-foreground leading-[1.08] text-balance">
-              13 High-Impact Functies met{' '}
-              <span className="text-muted-foreground font-semibold block sm:inline">
-                No Cure No Pay &amp; Prestatiebeloning
-              </span>
-            </h1>
+              <StaggerItem>
+                <h1 className="text-[clamp(2rem,1.25rem+3vw,3.75rem)] font-bold tracking-[-0.03em] text-foreground leading-[1.08] text-balance">
+                  13 High-Impact Functies met{' '}
+                  <span className="text-muted-foreground font-semibold block sm:inline">
+                    No Cure No Pay &amp; Prestatiebeloning
+                  </span>
+                </h1>
+              </StaggerItem>
 
-            <p className="text-sm sm:text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed text-balance">
-              Directe samenwerking met een snelgroeiend internationaal conglomeraat actief in GPU-compute, AI-software, B2B-recruitment en zakelijke vastgoedclusters. Wij belonen directe executie, netwerk en omzet met transparante succesfees, margedeling en dealcommissies.
-            </p>
+              <StaggerItem>
+                <p className="text-sm sm:text-lg text-muted-foreground max-w-3xl mx-auto leading-relaxed text-balance">
+                  Directe samenwerking met een snelgroeiend internationaal conglomeraat actief in GPU-compute, AI-software, B2B-recruitment en zakelijke vastgoedclusters. Wij belonen directe executie, netwerk en omzet met transparante succesfees, margedeling en dealcommissies.
+                </p>
+              </StaggerItem>
 
-            {/* Quick Summary Bar */}
-            <dl className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto">
-              <div className="enterprise-surface p-4 rounded-2xl text-center">
-                <dd className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">13</dd>
-                <dt className="text-xs text-muted-foreground mt-1">Openstaande Sleutelrollen</dt>
-              </div>
-              <div className="enterprise-surface p-4 rounded-2xl text-center">
-                <dd className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">100%</dd>
-                <dt className="text-xs text-muted-foreground mt-1">Remote &amp; Flexibel</dt>
-              </div>
-              <div className="enterprise-surface p-4 rounded-2xl text-center">
-                <dd className="text-xl sm:text-2xl font-bold text-foreground">ZZP of Vast</dd>
-                <dt className="text-xs text-muted-foreground mt-1">Contract op Maat</dt>
-              </div>
-              <div className="enterprise-surface p-4 rounded-2xl text-center">
-                <dd className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-400">Directe Fee</dd>
-                <dt className="text-xs text-muted-foreground mt-1">Bij Iedere Succesvolle Deal</dt>
-              </div>
-            </dl>
+              {/* Quick Summary Bar */}
+              <StaggerItem>
+                <dl className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-3xl mx-auto">
+                  <TactileCard interactive={false} className="enterprise-surface p-4 rounded-2xl text-center">
+                    <dd className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">13</dd>
+                    <dt className="text-xs text-muted-foreground mt-1">Openstaande Sleutelrollen</dt>
+                  </TactileCard>
+                  <TactileCard interactive={false} className="enterprise-surface p-4 rounded-2xl text-center">
+                    <dd className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">100%</dd>
+                    <dt className="text-xs text-muted-foreground mt-1">Remote &amp; Flexibel</dt>
+                  </TactileCard>
+                  <TactileCard interactive={false} className="enterprise-surface p-4 rounded-2xl text-center">
+                    <dd className="text-xl sm:text-2xl font-bold text-foreground">ZZP of Vast</dd>
+                    <dt className="text-xs text-muted-foreground mt-1">Contract op Maat</dt>
+                  </TactileCard>
+                  <TactileCard interactive={false} className="enterprise-surface p-4 rounded-2xl text-center">
+                    <dd className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-400">Directe Fee</dd>
+                    <dt className="text-xs text-muted-foreground mt-1">Bij Iedere Succesvolle Deal</dt>
+                  </TactileCard>
+                </dl>
+              </StaggerItem>
+            </StaggerGroup>
           </div>
         </section>
 
         {/* Explainer: Hoe werkt het No Cure No Pay & Prestatie Model? */}
         <section className="py-14 sm:py-20 border-b border-border/50 bg-muted/15">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="text-center max-w-2xl mx-auto space-y-2.5">
+            <ScrollReveal className="text-center max-w-2xl mx-auto space-y-2.5">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-foreground">
                 Transparantie Voorop: Hoe Werkt Ons Beloningsmodel?
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                 Geen verborgen addertjes of onhaalbare KPI&apos;s. Heldere afspraken waarin jouw inzet en netwerk direct evenredig worden uitbetaald.
               </p>
-            </div>
+            </ScrollReveal>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <article className="enterprise-surface p-6 rounded-2xl space-y-3">
-                <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-mono text-xs font-bold tabular-nums">
-                  01
-                </div>
-                <h3 className="font-semibold text-base text-foreground">Salaris + Directe Prestatiefee</h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Elke rol combineert een bespreekbaar basistarief of salaris met een directe succesfee (percentage, plaatsingsfee of commissie) over gerealiseerd volume, gesloten contracten of financieringen.
-                </p>
-              </article>
+            <StaggerGroup stagger={0.07} className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <StaggerItem className="flex min-w-0">
+                <TactileCard className="enterprise-surface enterprise-surface-interactive p-6 rounded-2xl w-full" innerClassName="space-y-3">
+                  <article className="space-y-3">
+                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-mono text-xs font-bold tabular-nums">
+                      01
+                    </div>
+                    <h3 className="font-semibold text-base text-foreground">Salaris + Directe Prestatiefee</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                      Elke rol combineert een bespreekbaar basistarief of salaris met een directe succesfee (percentage, plaatsingsfee of commissie) over gerealiseerd volume, gesloten contracten of financieringen.
+                    </p>
+                  </article>
+                </TactileCard>
+              </StaggerItem>
 
-              <article className="enterprise-surface p-6 rounded-2xl space-y-3">
-                <div className="h-9 w-9 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-mono text-xs font-bold tabular-nums">
-                  02
-                </div>
-                <h3 className="font-semibold text-base text-foreground">Heldere &apos;Cure&apos; Criteria</h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Per functie is exact vastgelegd wanneer het succes behaald is: bij de gestorte investering, het digitaal getekende sponsorcontract, de startdatum van de specialist of de subsidietoekenning.
-                </p>
-              </article>
+              <StaggerItem className="flex min-w-0">
+                <TactileCard className="enterprise-surface enterprise-surface-interactive p-6 rounded-2xl w-full" innerClassName="space-y-3">
+                  <article className="space-y-3">
+                    <div className="h-9 w-9 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-mono text-xs font-bold tabular-nums">
+                      02
+                    </div>
+                    <h3 className="font-semibold text-base text-foreground">Heldere &apos;Cure&apos; Criteria</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                      Per functie is exact vastgelegd wanneer het succes behaald is: bij de gestorte investering, het digitaal getekende sponsorcontract, de startdatum van de specialist of de subsidietoekenning.
+                    </p>
+                  </article>
+                </TactileCard>
+              </StaggerItem>
 
-              <article className="enterprise-surface p-6 rounded-2xl space-y-3">
-                <div className="h-9 w-9 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-400 flex items-center justify-center font-mono text-xs font-bold tabular-nums">
-                  03
-                </div>
-                <h3 className="font-semibold text-base text-foreground">ZZP / Freelance of Vast Dienstverband</h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  Kies zelf de contractvorm die bij jouw situatie past: als zelfstandig ondernemer (ZZP) met maximale provisie op factuurbasis, of in loondienstverband (24–40 uur) met secundaire arbeidsvoorwaarden.
-                </p>
-              </article>
-            </div>
+              <StaggerItem className="flex min-w-0">
+                <TactileCard className="enterprise-surface enterprise-surface-interactive p-6 rounded-2xl w-full" innerClassName="space-y-3">
+                  <article className="space-y-3">
+                    <div className="h-9 w-9 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-400 flex items-center justify-center font-mono text-xs font-bold tabular-nums">
+                      03
+                    </div>
+                    <h3 className="font-semibold text-base text-foreground">ZZP / Freelance of Vast Dienstverband</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                      Kies zelf de contractvorm die bij jouw situatie past: als zelfstandig ondernemer (ZZP) met maximale provisie op factuurbasis, of in loondienstverband (24–40 uur) met secundaire arbeidsvoorwaarden.
+                    </p>
+                  </article>
+                </TactileCard>
+              </StaggerItem>
+            </StaggerGroup>
           </div>
         </section>
 
         {/* Arbeidsvoorwaarden Grid */}
         <section className="py-14 sm:py-20 border-b border-border/50">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <span className="text-xs font-semibold text-primary uppercase tracking-[0.06em]">
                   Standaard Pakket
@@ -264,34 +298,41 @@ export function CareersPage() {
               <Badge variant="outline" className="self-start sm:self-auto text-xs px-3 py-1.5 rounded-full">
                 HBO / WO Werk- en Denkniveau
               </Badge>
-            </div>
+            </ScrollReveal>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <StaggerGroup stagger={0.055} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {ARBEIDSVOORWAARDEN_STANDAARD.map((item) => (
-                <article key={item.title} className="enterprise-surface p-5 rounded-2xl space-y-2.5">
-                  <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      {item.icon === 'Globe' && <Globe aria-hidden="true" className="h-4 w-4" />}
-                      {item.icon === 'Laptop' && <Laptop aria-hidden="true" className="h-4 w-4" />}
-                      {item.icon === 'Armchair' && <Armchair aria-hidden="true" className="h-4 w-4" />}
-                      {item.icon === 'Calendar' && <Calendar aria-hidden="true" className="h-4 w-4" />}
-                      {item.icon === 'GraduationCap' && <GraduationCap aria-hidden="true" className="h-4 w-4" />}
-                    </div>
-                    <h3 className="font-semibold text-sm text-foreground">{item.title}</h3>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pl-12">
-                    {item.desc}
-                  </p>
-                </article>
+                <StaggerItem key={item.title} className="flex min-w-0">
+                  <TactileCard
+                    className="enterprise-surface enterprise-surface-interactive p-5 rounded-2xl w-full"
+                    innerClassName="space-y-2.5"
+                  >
+                    <article className="space-y-2.5">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                          {item.icon === 'Globe' && <Globe aria-hidden="true" className="h-4 w-4" />}
+                          {item.icon === 'Laptop' && <Laptop aria-hidden="true" className="h-4 w-4" />}
+                          {item.icon === 'Armchair' && <Armchair aria-hidden="true" className="h-4 w-4" />}
+                          {item.icon === 'Calendar' && <Calendar aria-hidden="true" className="h-4 w-4" />}
+                          {item.icon === 'GraduationCap' && <GraduationCap aria-hidden="true" className="h-4 w-4" />}
+                        </div>
+                        <h3 className="font-semibold text-sm text-foreground">{item.title}</h3>
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed pl-12">
+                        {item.desc}
+                      </p>
+                    </article>
+                  </TactileCard>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
           </div>
         </section>
 
         {/* Main Vacatures Overzicht & Filter Matrix */}
         <section id="vacature-overzicht" className="scroll-mt-20 py-14 sm:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <ScrollReveal className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-2 text-primary">
                   <Briefcase aria-hidden="true" className="h-4 w-4" />
@@ -313,173 +354,204 @@ export function CareersPage() {
                   {filteredJobs.length} van {NO_CURE_NO_PAY_JOBS.length} functies
                 </Badge>
               </div>
-            </div>
+            </ScrollReveal>
 
             {/* Zoekbalk & Filters */}
-            <div className="enterprise-surface space-y-3.5 p-4 sm:p-5 rounded-2xl">
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1 min-w-0">
-                  <label htmlFor="careers-search" className="sr-only">
-                    Zoek op functietitel, domein, tools of taken
-                  </label>
-                  <Search
-                    aria-hidden="true"
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
-                  />
-                  <Input
-                    id="careers-search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Zoek op functietitel, domein, tools (bijv. Bloomberg, Python, DocuSign) of taken..."
-                    className="pl-10 min-h-[44px] h-11 text-xs sm:text-sm rounded-xl"
-                  />
-                </div>
+            <ScrollReveal>
+              <div className="enterprise-surface space-y-3.5 p-4 sm:p-5 rounded-2xl">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1 min-w-0">
+                    <label htmlFor="careers-search" className="sr-only">
+                      Zoek op functietitel, domein, tools of taken
+                    </label>
+                    <Search
+                      aria-hidden="true"
+                      className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none"
+                    />
+                    <Input
+                      id="careers-search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Zoek op functietitel, domein, tools (bijv. Bloomberg, Python, DocuSign) of taken..."
+                      className="pl-10 min-h-[44px] h-11 text-xs sm:text-sm rounded-xl"
+                    />
+                  </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <label htmlFor="careers-compensation-filter" className="sr-only">
-                    Filter op vergoedingsmodel
-                  </label>
-                  <select
-                    id="careers-compensation-filter"
-                    value={selectedCompensation}
-                    onChange={(e) => setSelectedCompensation(e.target.value)}
-                    className="w-full sm:w-auto min-h-[44px] h-11 rounded-xl border border-input bg-background px-3.5 text-xs sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    <option value="all">Alle Vergoedingsmodellen</option>
-                    <option value="succesfee">Succesfee (%)</option>
-                    <option value="commissie">Commissie / Dealfee</option>
-                    <option value="plaatsing">Plaatsingsfee</option>
-                    <option value="marge">Margedeling (Detachering)</option>
-                    <option value="courtage">Doorlopende Courtage</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Category Filter Pills */}
-              <div
-                role="group"
-                aria-label="Filter op vakgebied"
-                className="flex flex-wrap items-center gap-2 pt-1"
-              >
-                {[
-                  { id: 'all', label: 'Alle 13 Functies' },
-                  { id: 'finance', label: 'Corporate Finance & Funding' },
-                  { id: 'sales', label: 'Sales, Closing & Growth' },
-                  { id: 'recruitment', label: 'Recruitment & Headhunting' },
-                  { id: 'strategy', label: 'Strategy & Subsidies' },
-                ].map((cat) => {
-                  const active = selectedCategory === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedCategory(cat.id)}
-                      className={cn(
-                        'min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                        active
-                          ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                          : 'bg-muted/70 text-muted-foreground border border-border/50 hover:bg-muted hover:text-foreground'
-                      )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <label htmlFor="careers-compensation-filter" className="sr-only">
+                      Filter op vergoedingsmodel
+                    </label>
+                    <select
+                      id="careers-compensation-filter"
+                      value={selectedCompensation}
+                      onChange={(e) => setSelectedCompensation(e.target.value)}
+                      className="w-full sm:w-auto min-h-[44px] h-11 rounded-xl border border-input bg-background px-3.5 text-xs sm:text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
-                      {cat.label}
+                      <option value="all">Alle Vergoedingsmodellen</option>
+                      <option value="succesfee">Succesfee (%)</option>
+                      <option value="commissie">Commissie / Dealfee</option>
+                      <option value="plaatsing">Plaatsingsfee</option>
+                      <option value="marge">Margedeling (Detachering)</option>
+                      <option value="courtage">Doorlopende Courtage</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Category Filter Pills */}
+                <div
+                  role="group"
+                  aria-label="Filter op vakgebied"
+                  className="flex flex-wrap items-center gap-2 pt-1"
+                >
+                  {[
+                    { id: 'all', label: 'Alle 13 Functies' },
+                    { id: 'finance', label: 'Corporate Finance & Funding' },
+                    { id: 'sales', label: 'Sales, Closing & Growth' },
+                    { id: 'recruitment', label: 'Recruitment & Headhunting' },
+                    { id: 'strategy', label: 'Strategy & Subsidies' },
+                  ].map((cat) => {
+                    const active = selectedCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedCategory(cat.id)}
+                        className={cn(
+                          'relative min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98]',
+                          active
+                            ? 'text-primary-foreground font-semibold'
+                            : 'bg-muted/70 text-muted-foreground border border-border/50 hover:bg-muted hover:text-foreground'
+                        )}
+                      >
+                        {active &&
+                          (prefersReducedMotion ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-full bg-primary shadow-xs"
+                            />
+                          ) : (
+                            <motion.span
+                              layoutId="careers-cat-pill"
+                              transition={TACTILE_SPRING}
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-full bg-primary shadow-xs"
+                            />
+                          ))}
+                        <span className="relative z-10">{cat.label}</span>
+                      </button>
+                    );
+                  })}
+                  {(searchQuery || selectedCategory !== 'all' || selectedCompensation !== 'all') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedCategory('all');
+                        setSelectedCompensation('all');
+                      }}
+                      className="min-h-[40px] px-2 text-xs font-medium text-destructive hover:underline ml-1"
+                    >
+                      Filters herstellen
                     </button>
-                  );
-                })}
-                {(searchQuery || selectedCategory !== 'all' || selectedCompensation !== 'all') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSelectedCategory('all');
-                      setSelectedCompensation('all');
-                    }}
-                    className="min-h-[40px] px-2 text-xs font-medium text-destructive hover:underline ml-1"
-                  >
-                    Filters herstellen
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
+            </ScrollReveal>
 
             {/* Matrix Cards Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredJobs.map((job) => (
-                <Card
+              {filteredJobs.map((job, idx) => (
+                <motion.div
                   key={job.id}
-                  className="enterprise-surface enterprise-surface-interactive rounded-2xl flex flex-col justify-between group min-w-0"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.36,
+                    delay: prefersReducedMotion ? 0 : Math.min(idx * 0.03, 0.24),
+                    ease: ENTERPRISE_EASE,
+                  }}
+                  className="flex min-w-0"
                 >
-                  <CardContent className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
-                    <div className="space-y-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-md tabular-nums">
-                          ID: {job.code}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className={cn('text-[11px] font-semibold', getCategoryBadgeClass(job.category))}
-                        >
-                          {job.categoryLabel}
-                        </Badge>
-                      </div>
+                  <TactileCard className="w-full rounded-2xl min-w-0">
+                    <Card className="enterprise-surface enterprise-surface-interactive rounded-2xl flex h-full flex-col justify-between group min-w-0">
+                      <CardContent className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col justify-between">
+                        <div className="space-y-3.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-md tabular-nums">
+                              ID: {job.code}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className={cn('text-[11px] font-semibold', getCategoryBadgeClass(job.category))}
+                            >
+                              {job.categoryLabel}
+                            </Badge>
+                          </div>
 
-                      <div>
-                        <h3 className="text-base sm:text-lg font-bold text-foreground group-hover:text-primary transition-colors leading-snug">
-                          {job.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground mt-1 font-medium">
-                          {job.domain}
-                        </p>
-                      </div>
+                          <div>
+                            <h3 className="text-base sm:text-lg font-bold text-foreground group-hover:text-primary transition-colors leading-snug">
+                              {job.title}
+                            </h3>
+                            <p className="text-xs text-muted-foreground mt-1 font-medium">
+                              {job.domain}
+                            </p>
+                          </div>
 
-                      <div className="p-3.5 rounded-xl bg-muted/45 border border-border/60 space-y-1">
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                          <Euro aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>{job.compensationModel}</span>
+                          <div className="p-3.5 rounded-xl bg-muted/45 border border-border/60 space-y-1">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                              <Euro aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span>{job.compensationModel}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                              {job.compensationSummary}
+                            </p>
+                          </div>
+
+                          <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
+                            {job.aboutRole}
+                          </p>
+
+                          <div className="space-y-1.5 text-xs text-muted-foreground pt-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Clock aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="truncate">{job.hours} · {job.contractType}</span>
+                            </div>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <GraduationCap aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="truncate">{job.education} ({job.experienceYears})</span>
+                            </div>
+                          </div>
                         </div>
-                        <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                          {job.compensationSummary}
-                        </p>
-                      </div>
 
-                      <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
-                        {job.aboutRole}
-                      </p>
+                        <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-2">
+                          <TactilePress className="flex-1 sm:flex-initial">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setActiveJobDetail(job)}
+                              className="min-h-[40px] w-full sm:w-auto rounded-full text-xs px-3.5 gap-1.5"
+                            >
+                              <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+                              <span>Details &amp; Taken</span>
+                            </Button>
+                          </TactilePress>
 
-                      <div className="space-y-1.5 text-xs text-muted-foreground pt-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Clock aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="truncate">{job.hours} · {job.contractType}</span>
+                          <TactilePress className="flex-1 sm:flex-initial">
+                            <Button
+                              size="sm"
+                              onClick={() => handleOpenApply(job)}
+                              className="min-h-[40px] w-full sm:w-auto rounded-full text-xs px-4 gap-1.5 font-semibold"
+                            >
+                              <span>Solliciteren</span>
+                              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                            </Button>
+                          </TactilePress>
                         </div>
-                        <div className="flex items-center gap-2 min-w-0">
-                          <GraduationCap aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="truncate">{job.education} ({job.experienceYears})</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setActiveJobDetail(job)}
-                        className="min-h-[40px] flex-1 sm:flex-initial rounded-full text-xs px-3.5 gap-1.5"
-                      >
-                        <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-                        <span>Details &amp; Taken</span>
-                      </Button>
-
-                      <Button
-                        size="sm"
-                        onClick={() => handleOpenApply(job)}
-                        className="min-h-[40px] flex-1 sm:flex-initial rounded-full text-xs px-4 gap-1.5 font-semibold"
-                      >
-                        <span>Solliciteren</span>
-                        <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+                      </CardContent>
+                    </Card>
+                  </TactileCard>
+                </motion.div>
               ))}
             </div>
 
@@ -491,18 +563,20 @@ export function CareersPage() {
                 <p className="text-xs text-muted-foreground">
                   Probeer een andere categorie of herstel de filters.
                 </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedCategory('all');
-                    setSelectedCompensation('all');
-                  }}
-                  className="min-h-[40px] rounded-full text-xs px-5"
-                >
-                  Alle 13 functies tonen
-                </Button>
+                <TactilePress>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedCategory('all');
+                      setSelectedCompensation('all');
+                    }}
+                    className="min-h-[40px] rounded-full text-xs px-5"
+                  >
+                    Alle 13 functies tonen
+                  </Button>
+                </TactilePress>
               </div>
             )}
           </div>
@@ -511,16 +585,16 @@ export function CareersPage() {
         {/* 4-Stappen Procedure Banner */}
         <section className="py-14 sm:py-16 border-t border-border/50 bg-muted/20">
           <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="text-center space-y-1.5">
+            <ScrollReveal className="text-center space-y-1.5">
               <span className="text-xs font-semibold text-primary uppercase tracking-[0.06em]">
                 Snel &amp; Transparant
               </span>
               <h2 className="text-xl sm:text-3xl font-bold tracking-[-0.02em] text-foreground">
                 De Sollicitatie- &amp; Onboardingprocedure
               </h2>
-            </div>
+            </ScrollReveal>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <StaggerGroup stagger={0.065} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               {[
                 {
                   step: '01',
@@ -547,20 +621,25 @@ export function CareersPage() {
                   accent: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
                 },
               ].map((item) => (
-                <div key={item.step} className="enterprise-surface p-5 rounded-2xl space-y-2 text-left sm:text-center">
-                  <span
-                    className={cn(
-                      'h-8 w-8 rounded-full font-mono font-bold text-xs inline-flex items-center justify-center tabular-nums',
-                      item.accent
-                    )}
+                <StaggerItem key={item.step} className="flex min-w-0">
+                  <TactileCard
+                    className="enterprise-surface enterprise-surface-interactive p-5 rounded-2xl w-full text-left sm:text-center"
+                    innerClassName="space-y-2"
                   >
-                    {item.step}
-                  </span>
-                  <h3 className="font-semibold text-sm text-foreground">{item.title}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
-                </div>
+                    <span
+                      className={cn(
+                        'h-8 w-8 rounded-full font-mono font-bold text-xs inline-flex items-center justify-center tabular-nums',
+                        item.accent
+                      )}
+                    >
+                      {item.step}
+                    </span>
+                    <h3 className="font-semibold text-sm text-foreground">{item.title}</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">{item.desc}</p>
+                  </TactileCard>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
           </div>
         </section>
       </main>
@@ -915,6 +994,6 @@ export function CareersPage() {
       </Dialog>
 
       <Footer />
-    </div>
+    </PublicPageShell>
   );
 }

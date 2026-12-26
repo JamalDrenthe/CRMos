@@ -1,9 +1,25 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { WorkspaceDemoFrame } from '@/components/common/WorkspaceDemoFrame';
+import {
+  CinematicWorkflowScroll,
+  type WorkflowChainStep,
+} from '@/components/landing/CinematicWorkflowScroll';
+import {
+  ENTERPRISE_EASE,
+  PublicPageShell,
+  ScrollParallaxFrame,
+  ScrollReveal,
+  StaggerGroup,
+  StaggerItem,
+  TACTILE_SPRING,
+  TactileCard,
+  TactilePress,
+} from '@/components/motion/PublicMotion';
 import { useTranslation } from '@/stores/languageStore';
 import { cn } from '@/lib/utils';
 import {
@@ -14,7 +30,6 @@ import {
   ChevronRight,
   Layers,
   MapPin,
-  TrendingUp,
   Database,
   Minus,
   Plus,
@@ -37,11 +52,10 @@ interface ShowcaseTab {
 export function LandingPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<ShowcaseTabId>('crm');
-  const [activeChainStep, setActiveChainStep] = useState<number>(1);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
   const showcaseTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const chainTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const showcaseTabs: ShowcaseTab[] = [
     {
@@ -155,12 +169,13 @@ export function LandingPage() {
     },
   ];
 
-  const chainSteps = [
+  const chainSteps: WorkflowChainStep[] = [
     {
       step: 1,
       shortLabel: '1. Kandidaat Werven',
       badge: 'Stap 1 · Recruitment & ATS',
       badgeClass: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20',
+      glowClass: 'bg-purple-500/[0.08]',
       title: 'Kandidaat Werven & Matchen',
       desc: 'Je plaatst een vacature voor sales professionals of telemarketeers. Sollicitanten komen binnen via vacaturesites of directe sourcing. Het CV wordt geanalyseerd en gekoppeld aan de kandidaatpijplijn.',
       result: 'Resultaat: Geschikte kandidaat aangenomen zonder losse softwarelicentie voor Recruit CRM.',
@@ -170,6 +185,7 @@ export function LandingPage() {
       shortLabel: '2. Onboarding als Agent',
       badge: 'Stap 2 · Automatische Onboarding',
       badgeClass: 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20',
+      glowClass: 'bg-blue-500/[0.08]',
       title: 'Directe Omzetting naar Actieve Medewerker',
       desc: 'Met één klik zet je de aangenomen kandidaat om naar een volwaardig teamlid. Loginrechten, telefoonextensie en verkoopdoelstellingen worden geactiveerd binnen exact hetzelfde platform.',
       result: 'Resultaat: Geen handmatige accountaanmaak of synchronisatiefouten tussen HR en Sales.',
@@ -179,6 +195,7 @@ export function LandingPage() {
       shortLabel: '3. Campagne & Werkgebied',
       badge: 'Stap 3 · Campagne- & Gebiedsindeling',
       badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+      glowClass: 'bg-emerald-500/[0.08]',
       title: 'Kies een belcampagne of werkgebied',
       desc: 'De agent krijgt direct toegang tot zijn aangewezen postcodes voor deur-tot-deur verkoop of wordt gekoppeld aan de outbound callcentercampagne met het bijbehorende interactieve belscript (Pitch Flow).',
       result: 'Resultaat: Verkopers kunnen snel na onboarding aan de slag in hun toegewezen gebied of campagne.',
@@ -188,6 +205,7 @@ export function LandingPage() {
       shortLabel: '4. Buitendienst & Bellen',
       badge: 'Stap 4 · Buitendienst & Callcenter Uitvoering',
       badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
+      glowClass: 'bg-amber-500/[0.08]',
       title: 'Klantinteractie & Live Registratie',
       desc: 'Aan de deur registreert de verkoper direct de order met digitale handtekening. Was de prospect niet thuis? Dan verschijnt het adres direct in de terugbellijst van het callcenter om telefonisch te worden opgevolgd.',
       result: 'Resultaat: Geen enkele lead verdwijnt meer in de vergetelheid.',
@@ -197,13 +215,12 @@ export function LandingPage() {
       shortLabel: '5. Deal & Omzet',
       badge: 'Stap 5 · Realtime Omzet & Commissie',
       badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
+      glowClass: 'bg-emerald-500/[0.10]',
       title: 'Geregistreerde Omzet & Prestatiebeloning',
       desc: 'De deal wordt geregistreerd in de centrale pipeline, de omzet telt mee voor de organisatie en de verkoper ontvangt automatisch gamificatie XP en provisie. Het management ziet direct de winstgevendheid per werknemer.',
       result: 'Resultaat: From People to Performance. Volledig inzicht in de commerciële keten.',
     },
   ];
-
-  const activeChain = chainSteps.find((s) => s.step === activeChainStep) ?? chainSteps[0];
 
   const benefits = [
     {
@@ -293,94 +310,115 @@ export function LandingPage() {
   ];
 
   return (
-    <div className="adaptive-page bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary">
+    <PublicPageShell>
       <Navbar />
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* ===================================================================== */}
         {/* HERO SECTION: OVERVIEW & FOUR DISCIPLINES */}
         {/* ===================================================================== */}
-        <section className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-28">
+        <section className="relative overflow-x-clip pt-14 pb-20 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-28">
           <div
             aria-hidden="true"
             className="absolute top-0 left-1/2 -translate-x-1/2 w-[min(780px,100%)] h-[360px] bg-primary/[0.06] blur-[140px] rounded-full pointer-events-none -z-10"
           />
 
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-            <div className="mb-6">
-              <span className="enterprise-eyebrow">
-                <span>Sales · Klantcontact · Werkgebieden · Recruitment</span>
-              </span>
-            </div>
+            <StaggerGroup immediate stagger={0.07} delayChildren={0.02}>
+              <StaggerItem className="mb-6">
+                <span className="enterprise-eyebrow">
+                  <span>Sales · Klantcontact · Werkgebieden · Recruitment</span>
+                </span>
+              </StaggerItem>
 
-            <h1 className="mx-auto max-w-5xl text-[clamp(2.125rem,1.25rem+3.8vw,4.75rem)] font-bold tracking-[-0.035em] text-foreground leading-[1.05] text-balance">
-              Eén CRM voor sales, klantcontact en recruitment
-            </h1>
+              <StaggerItem>
+                <h1 className="mx-auto max-w-5xl text-[clamp(2.125rem,1.25rem+3.8vw,4.75rem)] font-bold tracking-[-0.035em] text-foreground leading-[1.05] text-balance">
+                  Eén CRM voor sales, klantcontact en recruitment
+                </h1>
+              </StaggerItem>
 
-            <p className="mt-6 text-base sm:text-xl text-muted-foreground font-normal tracking-tight max-w-3xl mx-auto leading-relaxed text-balance">
-              Volg een klant van het eerste gesprek tot de offerte. Geef het belteam en de buitendienst toegang tot dezelfde afspraken en contacthistorie.
-            </p>
+              <StaggerItem>
+                <p className="mt-6 text-base sm:text-xl text-muted-foreground font-normal tracking-tight max-w-3xl mx-auto leading-relaxed text-balance">
+                  Volg een klant van het eerste gesprek tot de offerte. Geef het belteam en de buitendienst toegang tot dezelfde afspraken en contacthistorie.
+                </p>
+              </StaggerItem>
 
-            {/* Primary & Secondary CTA Row */}
-            <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-              <Button
-                size="lg"
-                onClick={() => navigate('/register')}
-                className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20 transition-all hover:scale-[1.015] active:scale-[0.985] gap-1.5"
-              >
-                <span>{t('Request access')}</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => navigate('/pricing')}
-                className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
-              >
-                <span>Bekijk prijzen</span>
-              </Button>
-            </div>
+              {/* Primary & Secondary CTA Row */}
+              <StaggerItem className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+                <TactilePress className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    onClick={() => navigate('/register')}
+                    className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20 transition-colors gap-1.5"
+                  >
+                    <span>{t('Request access')}</span>
+                    <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                  </Button>
+                </TactilePress>
+                <TactilePress className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={() => navigate('/pricing')}
+                    className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
+                  >
+                    <span>Bekijk prijzen</span>
+                  </Button>
+                </TactilePress>
+              </StaggerItem>
+            </StaggerGroup>
 
             {/* 4 Disciplines & Werkgebieden Quick Cards */}
             <h2 className="sr-only">Vier verbonden disciplines binnen CRMos</h2>
-            <div className="mt-14 max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
+            <StaggerGroup
+              immediate
+              delayChildren={0.18}
+              stagger={0.055}
+              className="mt-14 max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left"
+            >
               {quickDisciplines.map((card) => {
                 const Icon = card.icon;
                 return (
-                  <Link
-                    key={card.title}
-                    to={card.to}
-                    className={cn(
-                      'enterprise-surface enterprise-surface-interactive flex flex-col justify-between p-5 rounded-2xl group min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                      card.featured && 'border-primary/40 bg-primary/[0.03] dark:bg-primary/[0.06]'
-                    )}
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center shrink-0', card.iconBg)}>
-                          <Icon aria-hidden="true" className="h-4 w-4" />
+                  <StaggerItem key={card.title} className="flex min-w-0">
+                    <TactileCard
+                      pressable
+                      className={cn(
+                        'enterprise-surface enterprise-surface-interactive rounded-2xl w-full min-w-0',
+                        card.featured && 'border-primary/40 bg-primary/[0.03] dark:bg-primary/[0.06]'
+                      )}
+                    >
+                      <Link
+                        to={card.to}
+                        className="flex h-full flex-col justify-between p-5 rounded-2xl group min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105', card.iconBg)}>
+                              <Icon aria-hidden="true" className="h-4 w-4" />
+                            </div>
+                            <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-foreground transition-colors inline-flex items-center gap-0.5 text-right">
+                              <span>{card.tag}</span>
+                              <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                            </span>
+                          </div>
+                          <h3 className="font-semibold text-base text-foreground tracking-tight">
+                            {card.title}
+                          </h3>
+                          <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
+                            {card.desc}
+                          </p>
                         </div>
-                        <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-foreground transition-colors inline-flex items-center gap-0.5 text-right">
-                          <span>{card.tag}</span>
-                          <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                        </span>
-                      </div>
-                      <h3 className="font-semibold text-base text-foreground tracking-tight">
-                        {card.title}
-                      </h3>
-                      <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
-                        {card.desc}
-                      </p>
-                    </div>
-                  </Link>
+                      </Link>
+                    </TactileCard>
+                  </StaggerItem>
                 );
               })}
-            </div>
+            </StaggerGroup>
 
             {/* ================================================================= */}
             {/* REAL CRMOS WORKSPACE DEMO SHOWCASE (ISOLATED OFFLINE DEMO) */}
             {/* ================================================================= */}
-            <div className="mt-16 mx-auto max-w-6xl">
+            <ScrollParallaxFrame className="mt-16 mx-auto max-w-6xl">
               <div
                 role="tabpanel"
                 id={`showcase-panel-${activeShowcase.id}`}
@@ -424,14 +462,28 @@ export function LandingPage() {
                               )
                             }
                             className={cn(
-                              'inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80',
+                              'relative inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:scale-[0.98]',
                               selected
-                                ? 'bg-white text-neutral-950 font-semibold shadow-sm'
+                                ? 'text-neutral-950 font-semibold'
                                 : 'text-neutral-300 hover:text-white hover:bg-white/10'
                             )}
                           >
-                            <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                            <span>{tab.label}</span>
+                            {selected &&
+                              (prefersReducedMotion ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute inset-0 rounded-full bg-white shadow-sm"
+                                />
+                              ) : (
+                                <motion.span
+                                  layoutId="showcase-tab-pill"
+                                  transition={TACTILE_SPRING}
+                                  aria-hidden="true"
+                                  className="absolute inset-0 rounded-full bg-white shadow-sm"
+                                />
+                              ))}
+                            <Icon aria-hidden="true" className="relative z-10 h-3.5 w-3.5 shrink-0" />
+                            <span className="relative z-10">{tab.label}</span>
                           </button>
                         );
                       })}
@@ -449,7 +501,7 @@ export function LandingPage() {
                   }
                 />
               </div>
-            </div>
+            </ScrollParallaxFrame>
           </div>
         </section>
 
@@ -459,7 +511,7 @@ export function LandingPage() {
         <section className="border-t border-border/50 bg-muted/20 py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-              <div className="lg:col-span-6 space-y-5 min-w-0">
+              <ScrollReveal className="lg:col-span-6 space-y-5 min-w-0">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/20">
                   Het Probleem
                 </span>
@@ -477,10 +529,14 @@ export function LandingPage() {
                   Daardoor raken gegevens versnipperd, ontstaan dubbele administratieve werkzaamheden en kost het
                   moeite om inzicht te krijgen in de volledige bedrijfsvoering.
                 </p>
-              </div>
+              </ScrollReveal>
 
-              <div className="lg:col-span-6 min-w-0">
-                <div className="enterprise-surface rounded-3xl p-6 sm:p-8 border-emerald-500/35 space-y-5">
+              <ScrollReveal delay={0.08} className="lg:col-span-6 min-w-0">
+                <TactileCard
+                  interactive={false}
+                  className="enterprise-surface rounded-3xl p-6 sm:p-8 border-emerald-500/35"
+                  innerClassName="space-y-5"
+                >
                   <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
                     <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
                     <span>De CRMos Oplossing</span>
@@ -492,121 +548,36 @@ export function LandingPage() {
                     Eén verbonden systeem voor je hele commerciële organisatie. Buitendienst, belteam en recruiters werken in hetzelfde klant- en kandidaatdossier zonder losse exports.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-3">
-                    <Button
-                      variant="outline"
-                      onClick={() => navigate('/solutions')}
-                      className="min-h-[44px] rounded-full px-5 text-xs sm:text-sm font-medium gap-1.5"
-                    >
-                      <span>Bekijk alle oplossingen</span>
-                      <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={() => navigate('/compare')}
-                      className="min-h-[44px] rounded-full px-4 text-xs sm:text-sm font-medium"
-                    >
-                      <span>Vergelijk met losse tools</span>
-                    </Button>
+                    <TactilePress>
+                      <Button
+                        variant="outline"
+                        onClick={() => navigate('/solutions')}
+                        className="min-h-[44px] rounded-full px-5 text-xs sm:text-sm font-medium gap-1.5"
+                      >
+                        <span>Bekijk alle oplossingen</span>
+                        <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                      </Button>
+                    </TactilePress>
+                    <TactilePress>
+                      <Button
+                        variant="ghost"
+                        onClick={() => navigate('/compare')}
+                        className="min-h-[44px] rounded-full px-4 text-xs sm:text-sm font-medium"
+                      >
+                        <span>Vergelijk met losse tools</span>
+                      </Button>
+                    </TactilePress>
                   </div>
-                </div>
-              </div>
+                </TactileCard>
+              </ScrollReveal>
             </div>
           </div>
         </section>
 
         {/* ===================================================================== */}
-        {/* INTERACTIVE WORKFLOW: RECRUITMENT TO REVENUE CHAIN */}
+        {/* CINEMATIC FILM SCROLL: RECRUITMENT TO REVENUE CHAIN */}
         {/* ===================================================================== */}
-        <section className="border-t border-border/40 py-20 sm:py-28">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14 space-y-4">
-              <span className="enterprise-eyebrow">
-                <TrendingUp aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
-                <span>The Connected Workflow</span>
-              </span>
-              <h2 className="text-[clamp(1.75rem,1.25rem+2vw,3rem)] font-bold tracking-[-0.025em] text-foreground text-balance leading-tight">
-                Recruitment to Revenue Chain
-              </h2>
-              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                Van vacature tot gerealiseerde verkoop. Bekijk hoe personeelswerving en commerciële uitvoering
-                direct op elkaar aansluiten in één overzichtelijke keten.
-              </p>
-            </div>
-
-            {/* Chain Step Switcher Tabs */}
-            <div
-              role="tablist"
-              aria-label="Stappen in de Recruitment to Revenue keten"
-              className="flex items-center justify-start lg:justify-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-8"
-            >
-              {chainSteps.map((item, index) => {
-                const selected = activeChainStep === item.step;
-                return (
-                  <button
-                    key={item.step}
-                    ref={(el) => {
-                      chainTabRefs.current[index] = el;
-                    }}
-                    id={`chain-tab-${item.step}`}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    aria-controls={`chain-panel-${item.step}`}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setActiveChainStep(item.step)}
-                    onKeyDown={(e) =>
-                      handleTabListKeyDown(
-                        e,
-                        chainSteps,
-                        index,
-                        (next) => setActiveChainStep(next.step),
-                        chainTabRefs
-                      )
-                    }
-                    className={cn(
-                      'inline-flex min-h-[44px] shrink-0 items-center rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                      selected
-                        ? 'bg-primary text-primary-foreground font-semibold shadow-sm'
-                        : 'bg-muted/70 text-muted-foreground border border-border/60 hover:text-foreground hover:bg-muted'
-                    )}
-                  >
-                    {item.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Chain Content Card */}
-            <div
-              role="tabpanel"
-              id={`chain-panel-${activeChain.step}`}
-              aria-labelledby={`chain-tab-${activeChain.step}`}
-              className="enterprise-surface rounded-3xl p-6 sm:p-10 max-w-4xl mx-auto space-y-5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={cn('inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold border', activeChain.badgeClass)}>
-                  {activeChain.badge}
-                </span>
-                <span className="text-xs font-mono text-muted-foreground tabular-nums">
-                  Stap {activeChain.step} / {chainSteps.length}
-                </span>
-              </div>
-
-              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                {activeChain.title}
-              </h3>
-
-              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                {activeChain.desc}
-              </p>
-
-              <div className="p-4 rounded-2xl bg-muted/40 border border-border/60 flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90">
-                <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <span>{activeChain.result}</span>
-              </div>
-            </div>
-          </div>
-        </section>
+        <CinematicWorkflowScroll steps={chainSteps} />
 
         {/* ===================================================================== */}
         {/* VOORDELEN (HERNOEMD VAN PIJLERS; OUDE ANCHORS #features & #pijlers BEHOUDEN) */}
@@ -620,7 +591,7 @@ export function LandingPage() {
           <span id="pijlers" className="sr-only scroll-mt-20" aria-hidden="true" />
 
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-16 space-y-4">
+            <ScrollReveal className="text-center max-w-3xl mx-auto mb-14 sm:mb-16 space-y-4">
               <span className="enterprise-eyebrow">
                 <span>Voordelen</span>
               </span>
@@ -630,47 +601,57 @@ export function LandingPage() {
               <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
                 Elke module pakt een concreet knelpunt aan in het veldwerk, belwerk of wervingsproces van je commerciële organisatie.
               </p>
-            </div>
+            </ScrollReveal>
 
             {/* Balanced 12-column grid: 3 cards on row 1, 4 cards on row 2 on lg; zero orphan card */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+            <StaggerGroup
+              stagger={0.055}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5"
+            >
               {benefits.map((item, idx) => (
-                <article
+                <StaggerItem
                   key={item.number}
                   className={cn(
-                    'enterprise-surface enterprise-surface-interactive rounded-3xl p-6 flex flex-col justify-between gap-5 min-w-0',
+                    'flex min-w-0',
                     idx < 3 ? 'lg:col-span-4' : 'lg:col-span-3',
                     idx === 6 && 'md:col-span-2 lg:col-span-3'
                   )}
                 >
-                  <div className="space-y-3">
-                    <span className="inline-flex items-center justify-center rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-mono font-bold text-primary tabular-nums">
-                      {item.number}
-                    </span>
-                    <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs font-semibold text-primary/90">
-                      {item.subtitle}
-                    </p>
-                    <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
-                      {item.desc}
-                    </p>
-                  </div>
+                  <TactileCard
+                    className="enterprise-surface enterprise-surface-interactive rounded-3xl p-6 w-full min-w-0"
+                    innerClassName="flex flex-col justify-between gap-5"
+                  >
+                    <article className="flex h-full flex-col justify-between gap-5">
+                      <div className="space-y-3">
+                        <span className="inline-flex items-center justify-center rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-mono font-bold text-primary tabular-nums">
+                          {item.number}
+                        </span>
+                        <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
+                          {item.title}
+                        </h3>
+                        <p className="text-xs font-semibold text-primary/90">
+                          {item.subtitle}
+                        </p>
+                        <p className="text-xs sm:text-[13px] text-muted-foreground leading-relaxed">
+                          {item.desc}
+                        </p>
+                      </div>
 
-                  <div className="border-t border-border/50 pt-4 space-y-2.5 text-xs">
-                    <div>
-                      <span className="font-semibold text-foreground">In de praktijk:</span>{' '}
-                      <span className="text-muted-foreground">{item.advantage}</span>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">Resultaat:</span>{' '}
-                      <span className="text-foreground/90">{item.benefit}</span>
-                    </div>
-                  </div>
-                </article>
+                      <div className="border-t border-border/50 pt-4 space-y-2.5 text-xs">
+                        <div>
+                          <span className="font-semibold text-foreground">In de praktijk:</span>{' '}
+                          <span className="text-muted-foreground">{item.advantage}</span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">Resultaat:</span>{' '}
+                          <span className="text-foreground/90">{item.benefit}</span>
+                        </div>
+                      </div>
+                    </article>
+                  </TactileCard>
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGroup>
           </div>
         </section>
 
@@ -678,7 +659,7 @@ export function LandingPage() {
         {/* PRICING PREVIEW BANNER */}
         {/* ===================================================================== */}
         <section className="py-20 border-t border-border/50 bg-muted/25 text-center">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 space-y-6">
+          <ScrollReveal className="mx-auto max-w-4xl px-4 sm:px-6 space-y-6">
             <span className="enterprise-eyebrow uppercase text-[11px]">
               Transparante Prijzen
             </span>
@@ -686,90 +667,106 @@ export function LandingPage() {
               Geen verborgen seat-kosten. Eerlijk en schaalbaar.
             </h2>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
-              <Button
-                size="lg"
-                onClick={() => navigate('/pricing')}
-                className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
-              >
-                <span>Bekijk Prijzen &amp; Pakketten</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => navigate('/compare')}
-                className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
-              >
-                <span>Vergelijk met alternatieven</span>
-              </Button>
+              <TactilePress className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  onClick={() => navigate('/pricing')}
+                  className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
+                >
+                  <span>Bekijk Prijzen &amp; Pakketten</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
+                </Button>
+              </TactilePress>
+              <TactilePress className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => navigate('/compare')}
+                  className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
+                >
+                  <span>Vergelijk met alternatieven</span>
+                </Button>
+              </TactilePress>
             </div>
-          </div>
+          </ScrollReveal>
         </section>
 
         {/* ===================================================================== */}
         {/* VEELGESTELDE VRAGEN (ACCESSIBLE ACCORDION) */}
         {/* ===================================================================== */}
         <section id="faq" className="scroll-mt-20 py-20 sm:py-28 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12 sm:mb-14 space-y-3">
+          <ScrollReveal className="text-center mb-12 sm:mb-14 space-y-3">
             <span className="enterprise-eyebrow">
               {t('Frequently Asked Questions')}
             </span>
             <h2 className="text-[clamp(1.75rem,1.25rem+1.8vw,2.75rem)] font-bold tracking-[-0.025em] text-foreground">
               Vragen en antwoorden.
             </h2>
-          </div>
+          </ScrollReveal>
 
-          <div className="space-y-3">
+          <StaggerGroup stagger={0.05} className="space-y-3">
             {faqs.map((faq, idx) => {
               const isOpen = expandedFaq === idx;
               const triggerId = `faq-trigger-${idx}`;
               const panelId = `faq-panel-${idx}`;
               return (
-                <div
-                  key={faq.question}
-                  className={cn(
-                    'enterprise-surface rounded-2xl overflow-hidden transition-colors',
-                    isOpen && 'border-primary/35'
-                  )}
-                >
-                  <h3 className="m-0">
-                    <button
-                      id={triggerId}
-                      type="button"
-                      aria-expanded={isOpen}
-                      aria-controls={panelId}
-                      onClick={() => setExpandedFaq(isOpen ? null : idx)}
-                      className="w-full min-h-[56px] px-5 py-4 sm:px-6 sm:py-5 text-left flex items-center justify-between gap-4 font-semibold text-sm sm:text-base text-foreground hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                    >
-                      <span>{faq.question}</span>
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-colors',
-                          isOpen && 'bg-primary text-primary-foreground border-primary'
-                        )}
-                      >
-                        {isOpen ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                      </span>
-                    </button>
-                  </h3>
+                <StaggerItem key={faq.question}>
                   <div
-                    id={panelId}
-                    role="region"
-                    aria-labelledby={triggerId}
-                    hidden={!isOpen}
-                    className="px-5 pb-5 sm:px-6 sm:pb-6 pt-3 text-sm text-muted-foreground leading-relaxed border-t border-border/40"
+                    className={cn(
+                      'enterprise-surface rounded-2xl overflow-hidden transition-colors duration-200',
+                      isOpen && 'border-primary/35 shadow-sm'
+                    )}
                   >
-                    {faq.answer}
+                    <h3 className="m-0">
+                      <button
+                        id={triggerId}
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        onClick={() => setExpandedFaq(isOpen ? null : idx)}
+                        className="w-full min-h-[56px] px-5 py-4 sm:px-6 sm:py-5 text-left flex items-center justify-between gap-4 font-semibold text-sm sm:text-base text-foreground hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary active:bg-muted/60"
+                      >
+                        <span>{faq.question}</span>
+                        <motion.span
+                          aria-hidden="true"
+                          animate={prefersReducedMotion ? undefined : { rotate: isOpen ? 180 : 0 }}
+                          transition={TACTILE_SPRING}
+                          className={cn(
+                            'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background/70 text-muted-foreground transition-colors',
+                            isOpen && 'bg-primary text-primary-foreground border-primary'
+                          )}
+                        >
+                          {isOpen ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                        </motion.span>
+                      </button>
+                    </h3>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          id={panelId}
+                          role="region"
+                          aria-labelledby={triggerId}
+                          initial={prefersReducedMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                          transition={{ duration: 0.3, ease: ENTERPRISE_EASE }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-3 text-sm text-muted-foreground leading-relaxed border-t border-border/40">
+                            {faq.answer}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
-                </div>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGroup>
         </section>
       </main>
 
       <Footer />
-    </div>
+    </PublicPageShell>
   );
 }

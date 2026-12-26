@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
+import { ENTERPRISE_EASE } from '@/components/motion/PublicMotion';
 import { cn } from '@/lib/utils';
 
 export interface WorkspaceDemoFrameProps {
@@ -16,7 +18,8 @@ export interface WorkspaceDemoFrameProps {
 
 /**
  * Framed showcase for real anonymized offline CRMos workspace screenshots.
- * Always explicitly labels the preview as a demo with synthetic example data.
+ * Smoothly cross-dissolves when switching between workspace views while
+ * explicitly labeling the preview as an offline demo with synthetic data.
  */
 export function WorkspaceDemoFrame({
   imageSrc,
@@ -29,6 +32,8 @@ export function WorkspaceDemoFrame({
   footer,
   className,
 }: WorkspaceDemoFrameProps) {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <figure
       className={cn(
@@ -59,18 +64,25 @@ export function WorkspaceDemoFrame({
       {/* Optional Interactive Tab Switcher */}
       {toolbar && <div className="px-1 pb-3">{toolbar}</div>}
 
-      {/* Real Anonymized Workspace Screenshot */}
+      {/* Real Anonymized Workspace Screenshot with Silky Cross-Dissolve */}
       <div className="relative overflow-hidden rounded-xl sm:rounded-2xl border border-white/10 bg-[#09090b] aspect-[1360/820]">
-        <img
-          src={imageSrc}
-          alt={imageAlt}
-          width={1360}
-          height={820}
-          loading={priority ? 'eager' : 'lazy'}
-          fetchPriority={priority ? 'high' : 'auto'}
-          decoding="async"
-          className="h-full w-full object-cover object-top select-none"
-        />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.img
+            key={imageSrc}
+            src={imageSrc}
+            alt={imageAlt}
+            width={1360}
+            height={820}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.992 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.995 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.28, ease: ENTERPRISE_EASE }}
+            className="h-full w-full object-cover object-top select-none"
+          />
+        </AnimatePresence>
       </div>
 
       {/* Explicit Accessible Caption & Optional Context */}

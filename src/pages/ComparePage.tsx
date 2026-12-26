@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { Button } from '@/components/ui/button';
 import { crmosPlanPrices, formatCrmosPrice } from '@/lib/crmosPricing';
 import { CRMosLogo } from '@/components/common/CRMosLogo';
+import {
+  ENTERPRISE_EASE,
+  PublicPageShell,
+  ScrollReveal,
+  StaggerGroup,
+  StaggerItem,
+  TACTILE_SPRING,
+  TactileCard,
+  TactilePress,
+} from '@/components/motion/PublicMotion';
 import { cn } from '@/lib/utils';
 import { Check, X, ChevronRight } from 'lucide-react';
 
@@ -14,6 +25,7 @@ type CompetitorId = (typeof VALID_COMPETITORS)[number];
 export function ComparePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const prefersReducedMotion = useReducedMotion();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const rawComp = searchParams.get('competitor');
@@ -231,75 +243,97 @@ export function ComparePage() {
   };
 
   return (
-    <div className="adaptive-page bg-background text-foreground flex flex-col selection:bg-primary/20 selection:text-primary">
+    <PublicPageShell>
       <Navbar />
 
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         {/* ===================================================================== */}
         {/* HERO: COMPARE HEADER */}
         {/* ===================================================================== */}
-        <section className="relative overflow-hidden pt-14 pb-16 sm:pt-20 sm:pb-24 border-b border-border/50 bg-gradient-to-b from-background via-muted/20 to-background">
+        <section className="relative overflow-x-clip pt-14 pb-16 sm:pt-20 sm:pb-24 border-b border-border/50 bg-gradient-to-b from-background via-muted/20 to-background">
           <div
             aria-hidden="true"
             className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(650px,100%)] h-[300px] bg-primary/[0.07] blur-[150px] rounded-full pointer-events-none -z-10"
           />
 
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
-            <div className="enterprise-eyebrow mb-6">
-              <CRMosLogo size="xs" showText={false} />
-              <span>Vergelijk CRMos</span>
-              <span aria-hidden="true" className="text-muted-foreground">·</span>
-              <span className="text-primary">Buitendienst, Binnendienst en Werving Verenigd</span>
-            </div>
+            <StaggerGroup immediate stagger={0.07} delayChildren={0.02}>
+              <StaggerItem>
+                <div className="enterprise-eyebrow mb-6">
+                  <CRMosLogo size="xs" showText={false} />
+                  <span>Vergelijk CRMos</span>
+                  <span aria-hidden="true" className="text-muted-foreground">·</span>
+                  <span className="text-primary">Buitendienst, Binnendienst en Werving Verenigd</span>
+                </div>
+              </StaggerItem>
 
-            <h1 className="text-[clamp(2.125rem,1.25rem+3.4vw,4.25rem)] font-bold tracking-[-0.03em] text-foreground max-w-4xl mx-auto leading-[1.06] text-balance">
-              Geen drie versnipperde tools.{' '}
-              <span className="text-muted-foreground font-semibold">
-                Eén verbonden platform.
-              </span>
-            </h1>
+              <StaggerItem>
+                <h1 className="text-[clamp(2.125rem,1.25rem+3.4vw,4.25rem)] font-bold tracking-[-0.03em] text-foreground max-w-4xl mx-auto leading-[1.06] text-balance">
+                  Geen drie versnipperde tools.{' '}
+                  <span className="text-muted-foreground font-semibold">
+                    Eén verbonden platform.
+                  </span>
+                </h1>
+              </StaggerItem>
 
-            <p className="mt-6 text-base sm:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed text-balance">
-              Ontdek waarom commerciële organisaties kiezen voor CRMos in plaats van losse abonnementen
-              op Salesdock, LeadDesk en Recruit CRM.
-            </p>
+              <StaggerItem>
+                <p className="mt-6 text-base sm:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed text-balance">
+                  Ontdek waarom commerciële organisaties kiezen voor CRMos in plaats van losse abonnementen
+                  op Salesdock, LeadDesk en Recruit CRM.
+                </p>
+              </StaggerItem>
 
-            {/* Accessible Segmented Competitor Switcher */}
-            <div className="mt-10 max-w-full overflow-x-auto no-scrollbar pb-1">
-              <div
-                role="tablist"
-                aria-label="Kies een softwarevergelijking"
-                className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-muted/70 border border-border/60 backdrop-blur-lg"
-              >
-                {competitors.map((item, idx) => {
-                  const selected = activeCompetitor === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      ref={(el) => {
-                        tabRefs.current[idx] = el;
-                      }}
-                      id={`compare-tab-${item.id}`}
-                      role="tab"
-                      type="button"
-                      aria-selected={selected}
-                      aria-controls={`compare-panel-${item.id}`}
-                      tabIndex={selected ? 0 : -1}
-                      onClick={() => handleCompetitorChange(item.id)}
-                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                      className={cn(
-                        'inline-flex min-h-[44px] shrink-0 items-center px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                        selected
-                          ? 'bg-background text-foreground shadow-sm font-semibold ring-1 ring-border/80'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
-                      )}
-                    >
-                      {item.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+              {/* Accessible Segmented Competitor Switcher */}
+              <StaggerItem className="mt-10 max-w-full overflow-x-auto no-scrollbar pb-1">
+                <div
+                  role="tablist"
+                  aria-label="Kies een softwarevergelijking"
+                  className="inline-flex items-center gap-1.5 p-1.5 rounded-full bg-muted/70 border border-border/60 backdrop-blur-lg"
+                >
+                  {competitors.map((item, idx) => {
+                    const selected = activeCompetitor === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        ref={(el) => {
+                          tabRefs.current[idx] = el;
+                        }}
+                        id={`compare-tab-${item.id}`}
+                        role="tab"
+                        type="button"
+                        aria-selected={selected}
+                        aria-controls={`compare-panel-${item.id}`}
+                        tabIndex={selected ? 0 : -1}
+                        onClick={() => handleCompetitorChange(item.id)}
+                        onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                        className={cn(
+                          'relative inline-flex min-h-[44px] shrink-0 items-center px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]',
+                          selected
+                            ? 'text-foreground font-semibold'
+                            : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
+                        )}
+                      >
+                        {selected &&
+                          (prefersReducedMotion ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-border/80"
+                            />
+                          ) : (
+                            <motion.span
+                              layoutId="compare-tab-pill"
+                              transition={TACTILE_SPRING}
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-full bg-background shadow-sm ring-1 ring-border/80"
+                            />
+                          ))}
+                        <span className="relative z-10">{item.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </StaggerItem>
+            </StaggerGroup>
           </div>
         </section>
 
@@ -307,8 +341,12 @@ export function ComparePage() {
         {/* COST COMPARISON CALLOUT */}
         {/* ===================================================================== */}
         <section className="py-10 sm:py-12 bg-muted/15 border-b border-border/50">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-            <div className="enterprise-surface rounded-3xl border-primary/35 p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <ScrollReveal className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <TactileCard
+              interactive={false}
+              className="enterprise-surface rounded-3xl border-primary/35 p-6 sm:p-8"
+              innerClassName="flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
+            >
               <div className="space-y-2 text-left min-w-0">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
                   <span>CRM, recruitment en klantcontact op één platform</span>
@@ -320,16 +358,18 @@ export function ComparePage() {
                   Vergelijk per pakket welke modules en functies je krijgt. Telefonie is een aparte add-on. Bedragen zijn exclusief btw.
                 </p>
               </div>
-              <Button
-                size="lg"
-                onClick={() => navigate('/pricing')}
-                className="w-full md:w-auto min-h-[48px] rounded-full px-6 text-sm font-medium shrink-0"
-              >
-                <span>Bekijk tarieven</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
-              </Button>
-            </div>
-          </div>
+              <TactilePress className="w-full md:w-auto shrink-0">
+                <Button
+                  size="lg"
+                  onClick={() => navigate('/pricing')}
+                  className="w-full md:w-auto min-h-[48px] rounded-full px-6 text-sm font-medium shrink-0"
+                >
+                  <span>Bekijk tarieven</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
+                </Button>
+              </TactilePress>
+            </TactileCard>
+          </ScrollReveal>
         </section>
 
         {/* ===================================================================== */}
@@ -342,133 +382,155 @@ export function ComparePage() {
             aria-labelledby={`compare-tab-${currentComp.id}`}
             className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
           >
-            <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14 space-y-3">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
-                {currentComp.badge}
-              </span>
-              <h2 className="text-[clamp(1.625rem,1.2rem+1.6vw,2.5rem)] font-bold tracking-[-0.02em] text-foreground">
-                {currentComp.headline}
-              </h2>
-              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                {currentComp.summary}
-              </p>
-            </div>
-
-            {/* TAB 1: ALL-IN-ONE MATRIX */}
-            {activeCompetitor === 'all' && (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-foreground md:hidden text-right">
-                  Veeg horizontaal om alle kolommen te bekijken →
-                </p>
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-labelledby="compare-matrix-caption"
-                  className="enterprise-surface overflow-x-auto overscroll-x-contain rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <table className="w-full min-w-[680px] text-left border-collapse">
-                    <caption id="compare-matrix-caption" className="sr-only">
-                      Functievergelijking tussen CRMos, Salesdock, LeadDesk en Recruit CRM
-                    </caption>
-                    <thead>
-                      <tr className="border-b border-border/60 bg-muted/50 text-xs sm:text-sm">
-                        <th
-                          scope="col"
-                          className="sticky left-0 z-10 bg-muted/95 backdrop-blur-sm p-4 sm:p-5 font-semibold text-foreground min-w-[200px]"
-                        >
-                          Functionaliteit / Module
-                        </th>
-                        <th scope="col" className="p-4 sm:p-5 font-bold text-foreground bg-primary/[0.06]">
-                          <div className="flex items-center gap-2">
-                            <CRMosLogo size="xs" showText={false} />
-                            <span>CRMos</span>
-                          </div>
-                        </th>
-                        <th scope="col" className="p-4 sm:p-5 font-semibold text-muted-foreground">
-                          Salesdock
-                        </th>
-                        <th scope="col" className="p-4 sm:p-5 font-semibold text-muted-foreground">
-                          LeadDesk
-                        </th>
-                        <th scope="col" className="p-4 sm:p-5 font-semibold text-muted-foreground">
-                          Recruit CRM
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/50 text-xs sm:text-sm">
-                      {comparisonRows.map((row) => (
-                        <tr key={row.feature} className="hover:bg-muted/30 transition-colors">
-                          <th
-                            scope="row"
-                            className="sticky left-0 z-10 bg-card/95 backdrop-blur-sm p-4 sm:p-5 font-medium text-foreground text-left"
-                          >
-                            {row.feature}
-                          </th>
-                          <td className="p-4 sm:p-5 bg-primary/[0.04] font-semibold text-emerald-700 dark:text-emerald-400">
-                            <span className="inline-flex items-center gap-1.5">
-                              <Check aria-hidden="true" className="h-4 w-4 shrink-0" />
-                              <span>Inclusief</span>
-                            </span>
-                          </td>
-                          <td className="p-4 sm:p-5">{renderCell(row.salesdock)}</td>
-                          <td className="p-4 sm:p-5">{renderCell(row.leaddesk)}</td>
-                          <td className="p-4 sm:p-5">{renderCell(row.recruitcrm)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* HEAD-TO-HEAD TABS (SALESDOCK / LEADDESK / RECRUIT CRM) */}
-            {activeCompetitor !== 'all' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 max-w-5xl mx-auto">
-                <article className="enterprise-surface p-6 sm:p-8 rounded-3xl border-primary/50 ring-1 ring-primary/15 space-y-6 flex flex-col justify-between">
-                  <div className="space-y-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <CRMosLogo size="sm" showTagline={false} />
-                      <span className="text-xs font-semibold px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
-                        Aanbevolen
-                      </span>
-                    </div>
-                    <h3 className="text-2xl font-bold tracking-tight text-foreground">CRMos Platform</h3>
-                    <ul className="space-y-3 text-sm text-foreground/90">
-                      {headToHead[activeCompetitor].crmosPoints.map((point) => (
-                        <li key={point} className="flex items-start gap-2.5">
-                          <Check aria-hidden="true" className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{point}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <Button
-                    size="lg"
-                    onClick={() => navigate('/register')}
-                    className="w-full min-h-[48px] rounded-full text-sm font-medium"
-                  >
-                    Kies CRMos
-                  </Button>
-                </article>
-
-                <article className="enterprise-surface p-6 sm:p-8 rounded-3xl space-y-5">
-                  <h3 className="text-2xl font-bold tracking-tight text-foreground">
-                    {headToHead[activeCompetitor].otherTitle}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {headToHead[activeCompetitor].otherIntro}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeCompetitor}
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                transition={{ duration: 0.32, ease: ENTERPRISE_EASE }}
+              >
+                <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-14 space-y-3">
+                  <span className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
+                    {currentComp.badge}
+                  </span>
+                  <h2 className="text-[clamp(1.625rem,1.2rem+1.6vw,2.5rem)] font-bold tracking-[-0.02em] text-foreground">
+                    {currentComp.headline}
+                  </h2>
+                  <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                    {currentComp.summary}
                   </p>
-                  <ul className="space-y-3 text-sm text-muted-foreground">
-                    {headToHead[activeCompetitor].otherPoints.map((point) => (
-                      <li key={point} className="flex items-start gap-2.5">
-                        <X aria-hidden="true" className="h-4 w-4 text-red-500/80 shrink-0 mt-0.5" />
-                        <span>{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              </div>
-            )}
+                </div>
+
+                {/* TAB 1: ALL-IN-ONE MATRIX */}
+                {activeCompetitor === 'all' && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-muted-foreground md:hidden text-right">
+                      Veeg horizontaal om alle kolommen te bekijken →
+                    </p>
+                    <div
+                      tabIndex={0}
+                      role="region"
+                      aria-labelledby="compare-matrix-caption"
+                      className="enterprise-surface overflow-x-auto overscroll-x-contain rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <table className="w-full min-w-[680px] text-left border-collapse">
+                        <caption id="compare-matrix-caption" className="sr-only">
+                          Functievergelijking tussen CRMos, Salesdock, LeadDesk en Recruit CRM
+                        </caption>
+                        <thead>
+                          <tr className="border-b border-border/60 bg-muted/50 text-xs sm:text-sm">
+                            <th
+                              scope="col"
+                              className="sticky left-0 z-10 bg-muted/95 backdrop-blur-sm p-4 sm:p-5 font-semibold text-foreground min-w-[200px]"
+                            >
+                              Functionaliteit / Module
+                            </th>
+                            <th scope="col" className="p-4 sm:p-5 font-bold text-foreground bg-primary/[0.06]">
+                              <div className="flex items-center gap-2">
+                                <CRMosLogo size="xs" showText={false} />
+                                <span>CRMos</span>
+                              </div>
+                            </th>
+                            <th scope="col" className="p-4 sm:p-5 font-semibold text-muted-foreground">
+                              Salesdock
+                            </th>
+                            <th scope="col" className="p-4 sm:p-5 font-semibold text-muted-foreground">
+                              LeadDesk
+                            </th>
+                            <th scope="col" className="p-4 sm:p-5 font-semibold text-muted-foreground">
+                              Recruit CRM
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/50 text-xs sm:text-sm">
+                          {comparisonRows.map((row) => (
+                            <tr key={row.feature} className="hover:bg-muted/30 transition-colors">
+                              <th
+                                scope="row"
+                                className="sticky left-0 z-10 bg-card/95 backdrop-blur-sm p-4 sm:p-5 font-medium text-foreground text-left"
+                              >
+                                {row.feature}
+                              </th>
+                              <td className="p-4 sm:p-5 bg-primary/[0.04] font-semibold text-emerald-700 dark:text-emerald-400">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Check aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                  <span>Inclusief</span>
+                                </span>
+                              </td>
+                              <td className="p-4 sm:p-5">{renderCell(row.salesdock)}</td>
+                              <td className="p-4 sm:p-5">{renderCell(row.leaddesk)}</td>
+                              <td className="p-4 sm:p-5">{renderCell(row.recruitcrm)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* HEAD-TO-HEAD TABS (SALESDOCK / LEADDESK / RECRUIT CRM) */}
+                {activeCompetitor !== 'all' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 max-w-5xl mx-auto">
+                    <TactileCard
+                      className="enterprise-surface enterprise-surface-interactive p-6 sm:p-8 rounded-3xl border-primary/50 ring-1 ring-primary/15"
+                      innerClassName="flex flex-col justify-between gap-6"
+                    >
+                      <article className="flex h-full flex-col justify-between gap-6">
+                        <div className="space-y-5">
+                          <div className="flex items-center justify-between gap-2">
+                            <CRMosLogo size="sm" showTagline={false} />
+                            <span className="text-xs font-semibold px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/20">
+                              Aanbevolen
+                            </span>
+                          </div>
+                          <h3 className="text-2xl font-bold tracking-tight text-foreground">CRMos Platform</h3>
+                          <ul className="space-y-3 text-sm text-foreground/90">
+                            {headToHead[activeCompetitor].crmosPoints.map((point) => (
+                              <li key={point} className="flex items-start gap-2.5">
+                                <Check aria-hidden="true" className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                                <span>{point}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                        <TactilePress className="w-full">
+                          <Button
+                            size="lg"
+                            onClick={() => navigate('/register')}
+                            className="w-full min-h-[48px] rounded-full text-sm font-medium"
+                          >
+                            Kies CRMos
+                          </Button>
+                        </TactilePress>
+                      </article>
+                    </TactileCard>
+
+                    <TactileCard
+                      className="enterprise-surface enterprise-surface-interactive p-6 sm:p-8 rounded-3xl"
+                      innerClassName="space-y-5"
+                    >
+                      <article className="space-y-5">
+                        <h3 className="text-2xl font-bold tracking-tight text-foreground">
+                          {headToHead[activeCompetitor].otherTitle}
+                        </h3>
+                        <p className="text-sm text-muted-foreground leading-relaxed">
+                          {headToHead[activeCompetitor].otherIntro}
+                        </p>
+                        <ul className="space-y-3 text-sm text-muted-foreground">
+                          {headToHead[activeCompetitor].otherPoints.map((point) => (
+                            <li key={point} className="flex items-start gap-2.5">
+                              <X aria-hidden="true" className="h-4 w-4 text-red-500/80 shrink-0 mt-0.5" />
+                              <span>{point}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </article>
+                    </TactileCard>
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </section>
 
@@ -476,7 +538,7 @@ export function ComparePage() {
         {/* PRE-FOOTER CALL TO ACTION */}
         {/* ===================================================================== */}
         <section className="border-t border-border/50 bg-muted/15 py-20 text-center px-4 sm:px-6">
-          <div className="max-w-3xl mx-auto space-y-6">
+          <ScrollReveal className="max-w-3xl mx-auto space-y-6">
             <h2 className="text-[clamp(1.625rem,1.2rem+1.6vw,2.5rem)] font-bold tracking-[-0.02em] text-foreground text-balance">
               Klaar om te migreren naar het alles-in-één platform?
             </h2>
@@ -484,28 +546,32 @@ export function ComparePage() {
               Test CRMos 14 dagen gratis en ervaar het verschil van één verbonden commerciële werkomgeving.
             </p>
             <div className="flex flex-col sm:flex-row justify-center items-center gap-3.5 pt-2">
-              <Button
-                size="lg"
-                onClick={() => navigate('/register')}
-                className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
-              >
-                <span>Start gratis proefperiode</span>
-                <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => navigate('/solutions')}
-                className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
-              >
-                <span>Bekijk alle oplossingen</span>
-              </Button>
+              <TactilePress className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  onClick={() => navigate('/register')}
+                  className="w-full sm:w-auto min-h-[48px] rounded-full px-8 text-sm font-medium shadow-md shadow-primary/20"
+                >
+                  <span>Start gratis proefperiode</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 ml-1" />
+                </Button>
+              </TactilePress>
+              <TactilePress className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={() => navigate('/solutions')}
+                  className="w-full sm:w-auto min-h-[48px] rounded-full px-7 text-sm font-medium"
+                >
+                  <span>Bekijk alle oplossingen</span>
+                </Button>
+              </TactilePress>
             </div>
-          </div>
+          </ScrollReveal>
         </section>
       </main>
 
       <Footer hidePreFooter />
-    </div>
+    </PublicPageShell>
   );
 }
